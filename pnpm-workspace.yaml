@@ -1,0 +1,6 @@
+packages:
+  - "."
+
+# protobufjs's postinstall only prints a version warning; we don't need it.
+allowBuilds:
+  protobufjs: false

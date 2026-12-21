@@ -1,0 +1,30 @@
+{
+  "name": "jack-of-peculiar-trades",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Master of none. Assessed on all.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "inngest": "npx inngest-cli@latest dev -u http://localhost:3000/api/inngest",
+    "build": "next build",
+    "start": "next start",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "inngest": "^4",
+    "next": "^16",
+    "react": "^19",
+    "react-dom": "^19"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

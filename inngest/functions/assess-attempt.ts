@@ -1,0 +1,85 @@
+import { RetryAfterError } from "inngest";
+import { writeCoachNote } from "@/lib/coach";
+import { compareToBaseline } from "@/lib/compare";
+import { tracked } from "@/lib/ledger";
+import { rankFor } from "@/lib/rank";
+import * as store from "@/lib/store";
+import { findTrade } from "@/lib/trades";
+import { inngest } from "../client";
+import { attemptSubmitted } from "../events";
+
+export const assessAttempt = inngest.createFunction(
+  { id: "assess-attempt", triggers: [attemptSubmitted] },
+  async ({ event, step }) => {
+    const { attemptId, apprenticeId, features, flakyCoach } = event.data;
+    const trade = findTrade(event.data.trade);
+    if (!trade) throw new Error(`Unknown trade: ${event.data.trade}`);
+
+    // Code outside a step runs again on every retry. The ledger counts it as a "replay".
+    await store.recordReplay(attemptId);
+
+    // Each step.run result is saved once it succeeds, so a retry skips straight past it.
+    await step.run("save-attempt", () =>
+      tracked(attemptId, "save-attempt", async () => {
+        await store.saveAttempt({
+          id: attemptId,
+          apprenticeId,
+          trade: trade.slug,
+          features,
+          submittedAt: new Date().toISOString(),
+        });
+      }),
+    );
+
+    const standing = await step.run("load-baseline", () =>
+      tracked(attemptId, "load-baseline", () => store.getStanding(apprenticeId, trade.slug)),
+    );
+
+    const comparison = await step.run("compare-to-baseline", () =>
+      tracked(attemptId, "compare-to-baseline", async () => {
+        const result = compareToBaseline(features, standing.baseline, standing.assignedDimension);
+        if (result.kind === "first-attempt") {
+          await store.updateStanding(apprenticeId, trade.slug, { baseline: features });
+        }
+        await store.updateAttempt(attemptId, { comparison: result });
+        return result;
+      }),
+    );
+
+    const nextDimension = await step.run("choose-next-note", () =>
+      tracked(attemptId, "choose-next-note", async () => {
+        const dimension = trade.dimensions[Math.floor(Math.random() * trade.dimensions.length)];
+        await store.updateStanding(apprenticeId, trade.slug, { assignedDimension: dimension });
+        await store.updateAttempt(attemptId, { nextDimension: dimension });
+        return dimension;
+      }),
+    );
+
+    const coachNote = await step.run("write-coach-note", () =>
+      tracked(attemptId, "write-coach-note", async (run) => {
+        if ((flakyCoach || process.env.FLAKY_COACH === "1") && run <= 2) {
+          throw new RetryAfterError(`The coach is gathering their thoughts (try ${run} of 3).`, "1s");
+        }
+        const note = await writeCoachNote({ trade, dimension: nextDimension, comparison });
+        await store.updateAttempt(attemptId, { coachNote: note });
+        return note;
+      }),
+    );
+
+    const rank = await step.run("update-rank", () =>
+      tracked(attemptId, "update-rank", async () => {
+        const current = await store.getStanding(apprenticeId, trade.slug);
+        const improved = comparison.kind === "compared" && comparison.improved;
+        const improvements = current.improvements + (improved ? 1 : 0);
+        const updated = await store.updateStanding(apprenticeId, trade.slug, {
+          improvements,
+          rank: rankFor(improvements),
+        });
+        await store.updateAttempt(attemptId, { rank: updated.rank });
+        return updated.rank;
+      }),
+    );
+
+    return { attemptId, comparison, nextDimension, coachNote, rank };
+  },
+);
