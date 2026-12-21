@@ -66,8 +66,9 @@ Its result is memoized, so when `write-coach-note` retries, the function replays
 it already chose. Rolled outside a step, the note would change on every retry, and the coach would
 write about a different note than the one saved.
 
-The flaky coach throws a `RetryAfterError` with a 1 s delay, so the demo finishes in a few seconds
-instead of waiting out Inngest's default backoff.
+The flaky coach throws a plain `Error`, and Inngest's automatic retries do the rest, with their
+default backoff. Locally, the whole demo takes about a minute and a half. Day 2 (Fail fast) brings in
+`RetryAfterError`, which lets a step say when to try again.
 
 ## How it works
 

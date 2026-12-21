@@ -1,4 +1,3 @@
-import { RetryAfterError } from "inngest";
 import { writeCoachNote } from "@/lib/coach";
 import { compareToBaseline } from "@/lib/compare";
 import { tracked } from "@/lib/ledger";
@@ -58,7 +57,7 @@ export const assessAttempt = inngest.createFunction(
     const coachNote = await step.run("write-coach-note", () =>
       tracked(attemptId, "write-coach-note", async (run) => {
         if ((flakyCoach || process.env.FLAKY_COACH === "1") && run <= 2) {
-          throw new RetryAfterError(`The coach is gathering their thoughts (try ${run} of 3).`, "1s");
+          throw new Error(`The coach is gathering their thoughts (try ${run} of 3).`);
         }
         const note = await writeCoachNote({ trade, dimension: nextDimension, comparison });
         await store.updateAttempt(attemptId, { coachNote: note });
