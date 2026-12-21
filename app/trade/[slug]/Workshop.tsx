@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Certificate } from "@/components/Certificate";
+import { FailureNotice } from "@/components/FailureNotice";
 import { LevelMeter } from "@/components/LevelMeter";
 import { UnderTheHood } from "@/components/UnderTheHood";
 import type { AttemptStatusResponse } from "@/lib/api-types";
@@ -55,7 +56,7 @@ export function Workshop({ trade, demoMode }: { trade: Trade; demoMode: boolean 
       if (cancelled || !res?.ok) return;
       const next = (await res.json()) as AttemptStatusResponse;
       setStatus(next);
-      if (next.attempt?.rank || Date.now() - startedAt > GIVE_UP_MS) clearInterval(timer);
+      if (next.attempt?.rank || next.failure || Date.now() - startedAt > GIVE_UP_MS) clearInterval(timer);
     }, POLL_MS);
 
     return () => {
@@ -115,6 +116,7 @@ export function Workshop({ trade, demoMode }: { trade: Trade; demoMode: boolean 
 
   const busy = phase.name === "recording" || phase.name === "measuring" || phase.name === "submitting";
   const assessed = Boolean(status?.attempt?.rank);
+  const failed = Boolean(status?.failure);
 
   return (
     <>
@@ -151,7 +153,7 @@ export function Workshop({ trade, demoMode }: { trade: Trade; demoMode: boolean 
         </div>
 
         <p className="status" role="status" aria-live="polite">
-          {statusLine(phase, elapsed, assessed)}
+          {statusLine(phase, elapsed, assessed, failed)}
         </p>
         {error && (
           <p className="error" role="alert">
@@ -169,7 +171,8 @@ export function Workshop({ trade, demoMode }: { trade: Trade; demoMode: boolean 
 
       {phase.name === "assessing" && (
         <>
-          {status?.attempt && <Certificate trade={trade} attempt={status.attempt} />}
+          {status?.failure && <FailureNotice failure={status.failure} />}
+          {status?.attempt && !status.failure && <Certificate trade={trade} attempt={status.attempt} />}
           <UnderTheHood status={status} />
         </>
       )}
@@ -177,7 +180,7 @@ export function Workshop({ trade, demoMode }: { trade: Trade; demoMode: boolean 
   );
 }
 
-function statusLine(phase: Phase, elapsed: number, assessed: boolean): string {
+function statusLine(phase: Phase, elapsed: number, assessed: boolean, failed: boolean): string {
   switch (phase.name) {
     case "idle":
       return "Ready when you are.";
@@ -190,6 +193,7 @@ function statusLine(phase: Phase, elapsed: number, assessed: boolean): string {
     case "submitting":
       return "Submitting to the guild…";
     case "assessing":
+      if (failed) return "The guild could not assess this attempt.";
       return assessed ? "Assessment complete." : "The guild is assessing your attempt…";
   }
 }

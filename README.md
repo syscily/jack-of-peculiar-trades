@@ -32,7 +32,7 @@ then **Submit for assessment**.
 
 ## See durable steps working: the flaky coach
 
-The assessment is one Inngest function, `assess-attempt`, made of six steps. To prove a retry
+The assessment is one Inngest function, `assess-attempt`, made of seven steps. To prove a retry
 doesn't redo finished work, make the coach unreliable:
 
 - **On the page:** tick **Flaky coach (demo)** on any trade page before submitting. The toggle shows in
@@ -43,6 +43,7 @@ doesn't redo finished work, make the coach unreliable:
 
 | Step | Times run |
 | --- | --- |
+| `inspect-attempt` | 1 |
 | `save-attempt` | 1 |
 | `load-baseline` | 1 |
 | `compare-to-baseline` | 1 |
@@ -66,9 +67,36 @@ Its result is memoized, so when `write-coach-note` retries, the function replays
 it already chose. Rolled outside a step, the note would change on every retry, and the coach would
 write about a different note than the one saved.
 
-The flaky coach throws a plain `Error`, and Inngest's automatic retries do the rest, with their
-default backoff. Locally, the whole demo takes about a minute and a half. Day 2 (Fail fast) brings in
-`RetryAfterError`, which lets a step say when to try again.
+The flaky coach throws a `RetryAfterError` with a 1 s delay (see Day 2 below), so the demo finishes
+in a few seconds. With a plain `Error`, Inngest's default backoff takes about a minute and a half.
+
+## Fail fast: silence is not a trade
+
+Some failures will never succeed, however often you retry. A silent recording is one: try it ten
+times and you get ten silences. So the first step, `inspect-attempt`, checks that there's something
+to assess. If the guild heard nothing (no sound bursts, or never louder than −50 dB), it throws a
+`NonRetriableError`, and Inngest stops at once instead of retrying.
+
+**Try it:** press **Record** on any trade, say nothing, then **Stop** and **Submit**. Within about
+a second:
+
+- the page shows a **Notice of Non-Assessment**: "The guild heard only silence. Silence is not yet a
+  trade."
+- **Under the hood** shows `inspect-attempt` *failed, stopped* after **1** run, and every other step
+  *skipped*,
+- **Attempts on record** doesn't change: the silent attempt was never counted.
+
+An `onFailure` handler runs once after the function fails for good, from any cause. Its one step,
+`record-failure`, files the notice, so the page can stop waiting and say what happened. In the Dev
+Server it appears as a separate run.
+
+The three errors side by side:
+
+| Throw | Means | Used for |
+| --- | --- | --- |
+| `Error` | "Something went wrong; try again later." Inngest retries with backoff. | Anything unexpected. |
+| `RetryAfterError` | "This will work, try again at this time." | The flaky coach (retry in 1 s). |
+| `NonRetriableError` | "This will never work; stop now." | Silent recordings, unknown trades. |
 
 ## How it works
 
@@ -79,12 +107,14 @@ record → lib/audio.ts  ──POST──▶ /api/attempts ──send──▶ a
 (numbers only)                                                     │
                                                                    ▼
 poll every 700 ms ◀──GET── /api/attempts/[id] ◀── lib/store ◀── assess-attempt
+                                                                 inspect-attempt
                                                                  save-attempt
                                                                  load-baseline
                                                                  compare-to-baseline
                                                                  choose-next-note
                                                                  write-coach-note
                                                                  update-rank
+                                                                 └ onFailure: record-failure
 ```
 
 Each step writes its piece of the result to the attempt as it finishes, so the certificate fills in
@@ -96,12 +126,13 @@ while you watch.
 | --- | --- |
 | `inngest/client.ts` | The Inngest client. |
 | `inngest/events.ts` | The `attempt.submitted` event type. |
-| `inngest/functions/assess-attempt.ts` | The workflow: six durable steps. |
+| `inngest/functions/assess-attempt.ts` | The workflow: seven durable steps and a failure handler. |
 | `app/api/inngest/route.ts` | Serves the functions to Inngest. |
 | `app/api/attempts/` | Submit an attempt (sends the event); poll its progress. |
 | `app/api/ranks/route.ts` | Ranks per trade, for the Guild Hall. |
 | `lib/audio.ts` | Feature extraction: loudness, pitch (autocorrelation), bursts, onsets. Pure math, tested. |
 | `lib/recorder.ts` | Browser only: microphone, MediaRecorder, live level meter. |
+| `lib/inspect.ts` | Is there anything to assess? (Fail fast on silence.) |
 | `lib/compare.ts` | Did the attempt improve on the assigned note? |
 | `lib/rank.ts` | Improvements → rank. |
 | `lib/coach.ts` | The coach's note (templates for now). |
@@ -123,7 +154,7 @@ while you watch.
 ## Tests
 
 ```sh
-pnpm test        # vitest: comparison, ranks, audio feature helpers
+pnpm test        # vitest: comparison, ranks, silence check, audio feature helpers
 pnpm typecheck
 pnpm build
 ```
@@ -132,8 +163,8 @@ pnpm build
 
 The twelve from Inngest's 12 Days of Workflows, one per day:
 
-- [x] **Day 1 · Durable steps** (`step.run`): `assess-attempt` is six steps; a failure in one retries only that step (`inngest/functions/assess-attempt.ts`).
-- [ ] **Day 2 · Fail fast** (`NonRetriableError`, `onFailure`)
+- [x] **Day 1 · Durable steps** (`step.run`): `assess-attempt` is seven steps; a failure in one retries only that step (`inngest/functions/assess-attempt.ts`).
+- [x] **Day 2 · Fail fast** (`NonRetriableError`, `onFailure`, plus `RetryAfterError`): `inspect-attempt` stops at once on a silent recording, and `onFailure` files a kind notice (`inngest/functions/assess-attempt.ts`, `lib/inspect.ts`).
 - [ ] **Day 3 · Invoke** (`step.invoke`)
 - [ ] **Day 4 · Wait for event** (`step.waitForEvent`)
 - [ ] **Day 5 · Sleep and cancel** (`step.sleep` / `step.sleepUntil`, `cancelOn`)

@@ -1,4 +1,4 @@
-import type { Attempt, LedgerEntry } from "./store";
+import type { Attempt, Failure, LedgerEntry } from "./store";
 
 /** What GET /api/attempts/[id] returns while the assessment runs. */
 export type AttemptStatusResponse = {
@@ -6,4 +6,6 @@ export type AttemptStatusResponse = {
   ledger: { steps: LedgerEntry[]; replays: number };
   /** How many attempts the guild has on record for this apprentice and trade. */
   attemptsOnRecord: number | null;
+  /** Set if the guild gave up on this attempt. */
+  failure: Failure | null;
 };

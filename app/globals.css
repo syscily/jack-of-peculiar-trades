@@ -339,3 +339,7 @@ footer {
   display: block;
   margin: 0 auto 0.5rem;
 }
+
+.certificate.notice {
+  border-color: var(--ink-soft);
+}

@@ -36,6 +36,9 @@ export type StepStatus = "running" | "completed" | "failed";
 
 export type LedgerEntry = { stepId: string; runs: number; status: StepStatus; lastError?: string };
 
+/** Why an attempt could not be assessed, written by the failure handler. */
+export type Failure = { reason: string; at: string };
+
 type Db = {
   attempts: Map<string, Attempt>;
   standings: Map<string, Standing>;
@@ -43,15 +46,20 @@ type Db = {
   ledger: Map<string, Map<string, LedgerEntry>>;
   /** attemptId -> how many times the function body was entered. */
   replays: Map<string, number>;
+  failures: Map<string, Failure>;
 };
 
-// Next.js may load this module more than once in dev; keep one copy on globalThis.
-const db: Db = ((globalThis as { __guildDb?: Db }).__guildDb ??= {
-  attempts: new Map(),
-  standings: new Map(),
-  ledger: new Map(),
-  replays: new Map(),
-});
+// Next.js may load this module more than once in dev, so keep one copy on globalThis.
+// Missing tables are added on reload, so a new table doesn't need a server restart.
+const db: Db = (() => {
+  const shared = ((globalThis as { __guildDb?: Partial<Db> }).__guildDb ??= {});
+  shared.attempts ??= new Map();
+  shared.standings ??= new Map();
+  shared.ledger ??= new Map();
+  shared.replays ??= new Map();
+  shared.failures ??= new Map();
+  return shared as Db;
+})();
 
 const standingKey = (apprenticeId: string, trade: string) => `${apprenticeId}:${trade}`;
 
@@ -86,6 +94,15 @@ export async function getAttempt(id: string): Promise<Attempt | null> {
 export async function updateAttempt(id: string, patch: Partial<Attempt>): Promise<void> {
   const attempt = db.attempts.get(id);
   if (attempt) db.attempts.set(id, { ...attempt, ...patch });
+}
+
+/** Records that an attempt could not be assessed. Recording it twice keeps the first. */
+export async function recordFailure(attemptId: string, reason: string): Promise<void> {
+  if (!db.failures.has(attemptId)) db.failures.set(attemptId, { reason, at: new Date().toISOString() });
+}
+
+export async function getFailure(attemptId: string): Promise<Failure | null> {
+  return db.failures.get(attemptId) ?? null;
 }
 
 // --- Standings (baseline, assigned note, rank) -------------------------------

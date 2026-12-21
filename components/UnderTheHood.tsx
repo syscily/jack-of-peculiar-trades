@@ -2,6 +2,7 @@ import type { AttemptStatusResponse } from "@/lib/api-types";
 
 /** The step ids of inngest/functions/assess-attempt.ts, in order. */
 const STEPS = [
+  "inspect-attempt",
   "save-attempt",
   "load-baseline",
   "compare-to-baseline",
@@ -13,6 +14,8 @@ const STEPS = [
 /** Shows each durable step, its status, and how many times its work really ran. */
 export function UnderTheHood({ status }: { status: AttemptStatusResponse | null }) {
   const byId = new Map(status?.ledger.steps.map((entry) => [entry.stepId, entry]));
+  const gaveUp = Boolean(status?.failure);
+  const failureHandler = byId.get("record-failure");
 
   return (
     <section className="panel hood" aria-labelledby="hood-heading">
@@ -35,7 +38,7 @@ export function UnderTheHood({ status }: { status: AttemptStatusResponse | null 
         <tbody>
           {STEPS.map((id) => {
             const entry = byId.get(id);
-            const label = entry?.status === "failed" ? "failed, retrying" : (entry?.status ?? "waiting");
+            const label = stepLabel(entry?.status, gaveUp);
             return (
               <tr key={id}>
                 <td>
@@ -52,6 +55,14 @@ export function UnderTheHood({ status }: { status: AttemptStatusResponse | null 
         </tbody>
       </table>
 
+      {failureHandler && (
+        <p className="footnote">
+          Failure handler (<code>onFailure</code>): <code>record-failure</code> {failureHandler.status}, ran{" "}
+          {failureHandler.runs} time{failureHandler.runs === 1 ? "" : "s"}. It runs once, after the function has failed
+          for good.
+        </p>
+      )}
+
       <p className="footnote">
         Function replays (code outside steps, run again on every retry): {status?.ledger.replays ?? 0}.{" "}
         {status?.attemptsOnRecord != null &&
@@ -59,4 +70,10 @@ export function UnderTheHood({ status }: { status: AttemptStatusResponse | null 
       </p>
     </section>
   );
+}
+
+function stepLabel(status: string | undefined, gaveUp: boolean): string {
+  if (status === "failed") return gaveUp ? "failed, stopped" : "failed, retrying";
+  if (!status) return gaveUp ? "skipped" : "waiting";
+  return status;
 }

@@ -1,5 +1,7 @@
+import { NonRetriableError, RetryAfterError } from "inngest";
 import { writeCoachNote } from "@/lib/coach";
 import { compareToBaseline } from "@/lib/compare";
+import { reasonNotToAssess } from "@/lib/inspect";
 import { tracked } from "@/lib/ledger";
 import { rankFor } from "@/lib/rank";
 import * as store from "@/lib/store";
@@ -8,16 +10,34 @@ import { inngest } from "../client";
 import { attemptSubmitted } from "../events";
 
 export const assessAttempt = inngest.createFunction(
-  { id: "assess-attempt", triggers: [attemptSubmitted] },
+  {
+    id: "assess-attempt",
+    triggers: [attemptSubmitted],
+    // Runs once the assessment has failed for good, so the apprentice isn't left waiting.
+    onFailure: async ({ event, error, step }) => {
+      const { attemptId } = event.data.event.data;
+      await step.run("record-failure", () =>
+        tracked(attemptId, "record-failure", () => store.recordFailure(attemptId, error.message)),
+      );
+    },
+  },
   async ({ event, step }) => {
     const { attemptId, apprenticeId, features, flakyCoach } = event.data;
     const trade = findTrade(event.data.trade);
-    if (!trade) throw new Error(`Unknown trade: ${event.data.trade}`);
+    // A failure that will happen on every try: stop now instead of retrying.
+    if (!trade) throw new NonRetriableError(`The guild offers no such trade: ${event.data.trade}.`);
 
     // Code outside a step runs again on every retry. The ledger counts it as a "replay".
     await store.recordReplay(attemptId);
 
     // Each step.run result is saved once it succeeds, so a retry skips straight past it.
+    await step.run("inspect-attempt", () =>
+      tracked(attemptId, "inspect-attempt", async () => {
+        const reason = reasonNotToAssess(features);
+        if (reason) throw new NonRetriableError(reason);
+      }),
+    );
+
     await step.run("save-attempt", () =>
       tracked(attemptId, "save-attempt", async () => {
         await store.saveAttempt({
@@ -57,7 +77,8 @@ export const assessAttempt = inngest.createFunction(
     const coachNote = await step.run("write-coach-note", () =>
       tracked(attemptId, "write-coach-note", async (run) => {
         if ((flakyCoach || process.env.FLAKY_COACH === "1") && run <= 2) {
-          throw new Error(`The coach is gathering their thoughts (try ${run} of 3).`);
+          // A failure that will pass soon: say when to try again instead of waiting out the default backoff.
+          throw new RetryAfterError(`The coach is gathering their thoughts (try ${run} of 3).`, "1s");
         }
         const note = await writeCoachNote({ trade, dimension: nextDimension, comparison });
         await store.updateAttempt(attemptId, { coachNote: note });
