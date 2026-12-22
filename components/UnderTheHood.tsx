@@ -4,6 +4,7 @@ import type { LedgerEntry } from "@/lib/store";
 /** The step ids of inngest/functions/assess-attempt.ts, in order. */
 const STEPS = [
   "inspect-attempt",
+  "announce-attempt",
   "save-attempt",
   "load-baseline",
   "compare-to-baseline",
@@ -20,10 +21,25 @@ const INVOKE = { stepId: "write-coach-note", functionId: "coach-apprentice", chi
 /** await-response is a step.waitForEvent: it pauses the run until note.responded arrives, or times out. */
 const WAIT = { stepId: "await-response", event: "note.responded" };
 
+/** announce-attempt sends an event that cancels any summons waiting in this trade. */
+const ANNOUNCE = { stepId: "announce-attempt", event: "attempt.heard" };
+
+/** start-practice sends an event that starts a second function, which sleeps and then files a summons. */
+const PRACTICE = {
+  stepId: "start-practice",
+  event: "attempt.assessed",
+  functionId: "summon-apprentice",
+  deadlineStep: "set-deadline",
+  sleepStep: "practice-period",
+  summonsStep: "file-summons",
+};
+
 /** Shows each durable step, its status, and how many times its work really ran. */
 export function UnderTheHood({ status }: { status: AttemptStatusResponse | null }) {
   const byId = new Map(status?.ledger.steps.map((entry) => [entry.stepId, entry]));
   const gaveUp = Boolean(status?.failure);
+  const practicing = byId.get(PRACTICE.deadlineStep)?.status === "completed";
+  const practiceOver = byId.has(PRACTICE.summonsStep);
   const failureHandler = byId.get("record-failure");
 
   return (
@@ -47,6 +63,25 @@ export function UnderTheHood({ status }: { status: AttemptStatusResponse | null 
         </thead>
         <tbody>
           {STEPS.flatMap((id) => {
+            if (id === ANNOUNCE.stepId) {
+              const sent = byId.has("save-attempt");
+              return [
+                <tr key={id}>
+                  <td>
+                    <code>{id}</code>
+                    <div className="footnote">
+                      sends <code>{ANNOUNCE.event}</code>
+                    </div>
+                  </td>
+                  <td>
+                    <span className={`step-status ${sent ? "completed" : ""}`}>
+                      {sent ? "completed" : gaveUp ? "skipped" : "waiting"}
+                    </span>
+                  </td>
+                  <td className="num">—</td>
+                </tr>,
+              ];
+            }
             if (id === INVOKE.stepId) {
               const child = byId.get(INVOKE.childStep);
               return [
@@ -88,6 +123,36 @@ export function UnderTheHood({ status }: { status: AttemptStatusResponse | null 
             }
             return [<StepRow key={id} id={id} entry={byId.get(id)} gaveUp={gaveUp} />];
           })}
+          <tr>
+            <td>
+              <code>{PRACTICE.stepId}</code>
+              <div className="footnote">
+                sends <code>{PRACTICE.event}</code>, which starts <code>{PRACTICE.functionId}</code>
+              </div>
+            </td>
+            <td>
+              <span className={`step-status ${practicing ? "completed" : ""}`}>
+                {practicing ? "completed" : gaveUp ? "skipped" : "waiting"}
+              </span>
+            </td>
+            <td className="num">—</td>
+          </tr>
+          <StepRow id={`↳ ${PRACTICE.deadlineStep}`} entry={byId.get(PRACTICE.deadlineStep)} gaveUp={gaveUp} />
+          <tr>
+            <td>
+              <code>↳ {PRACTICE.sleepStep}</code>
+              <div className="footnote">
+                cancelled by a new <code>attempt.heard</code> in this trade
+              </div>
+            </td>
+            <td>
+              <span className={`step-status ${practiceOver ? "completed" : ""}`}>
+                {practiceOver ? "completed" : practicing ? "sleeping" : gaveUp ? "skipped" : "waiting"}
+              </span>
+            </td>
+            <td className="num">—</td>
+          </tr>
+          <StepRow id={`↳ ${PRACTICE.summonsStep}`} entry={byId.get(PRACTICE.summonsStep)} gaveUp={gaveUp} />
         </tbody>
       </table>
 

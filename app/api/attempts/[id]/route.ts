@@ -7,5 +7,5 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   const { id } = await params;
   const [attempt, ledger, failure] = await Promise.all([getAttempt(id), getLedger(id), getFailure(id)]);
   const attemptsOnRecord = attempt ? (await getStanding(attempt.apprenticeId, attempt.trade)).attempts : null;
-  return NextResponse.json<AttemptStatusResponse>({ attempt, ledger, attemptsOnRecord, failure });
+  return NextResponse.json<AttemptStatusResponse>({ attempt, ledger, attemptsOnRecord, failure, now: new Date().toISOString() });
 }

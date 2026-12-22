@@ -14,6 +14,28 @@ export const attemptSubmitted = eventType("attempt.submitted", {
   schema: staticSchema<AttemptSubmitted>(),
 });
 
+export type AttemptHeard = {
+  attemptId: string;
+  apprenticeId: string;
+  trade: string;
+};
+
+/** Sent once an attempt passes inspection. Silent attempts never get this far. */
+export const attemptHeard = eventType("attempt.heard", {
+  schema: staticSchema<AttemptHeard>(),
+});
+
+export type AttemptAssessed = {
+  attemptId: string;
+  apprenticeId: string;
+  trade: string;
+};
+
+/** Sent when an assessment is finished. The apprentice's practice period starts here. */
+export const attemptAssessed = eventType("attempt.assessed", {
+  schema: staticSchema<AttemptAssessed>(),
+});
+
 export type CoachRequest = {
   attemptId: string;
   trade: string;

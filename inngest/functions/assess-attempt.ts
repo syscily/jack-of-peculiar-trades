@@ -6,7 +6,7 @@ import { rankFor } from "@/lib/rank";
 import * as store from "@/lib/store";
 import { findTrade } from "@/lib/trades";
 import { inngest } from "../client";
-import { attemptSubmitted, noteResponded } from "../events";
+import { attemptAssessed, attemptHeard, attemptSubmitted, noteResponded } from "../events";
 import { coachApprentice } from "./coach-apprentice";
 
 export const assessAttempt = inngest.createFunction(
@@ -37,6 +37,9 @@ export const assessAttempt = inngest.createFunction(
         if (reason) throw new NonRetriableError(reason);
       }),
     );
+
+    // The guild heard something, so this counts as practice: it cancels any summons waiting in this trade.
+    await step.sendEvent("announce-attempt", attemptHeard.create({ attemptId, apprenticeId, trade: trade.slug }));
 
     await step.run("save-attempt", () =>
       tracked(attemptId, "save-attempt", async () => {
@@ -108,6 +111,9 @@ export const assessAttempt = inngest.createFunction(
         return answer;
       }),
     );
+
+    // Start the practice period in its own run, so a new attempt can cancel it without touching this one.
+    await step.sendEvent("start-practice", attemptAssessed.create({ attemptId, apprenticeId, trade: trade.slug }));
 
     return { attemptId, comparison, nextDimension, coachNote, rank, response };
   },

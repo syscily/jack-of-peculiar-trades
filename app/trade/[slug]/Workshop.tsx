@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Certificate } from "@/components/Certificate";
 import { FailureNotice } from "@/components/FailureNotice";
 import { LevelMeter } from "@/components/LevelMeter";
+import { type Practice, PracticeNotice } from "@/components/PracticeNotice";
 import { UnderTheHood } from "@/components/UnderTheHood";
 import type { AttemptStatusResponse } from "@/lib/api-types";
 import { getApprenticeId } from "@/lib/apprentice";
@@ -32,6 +33,8 @@ export function Workshop({ trade, demoMode }: { trade: Trade; demoMode: boolean 
   const [elapsed, setElapsed] = useState(0);
   const [flakyCoach, setFlakyCoach] = useState(false);
   const [status, setStatus] = useState<AttemptStatusResponse | null>(null);
+  // Kept across recordings and silent attempts: only an audible attempt ends a practice period.
+  const [practice, setPractice] = useState<Practice | null>(null);
   const recording = useRef<Recording | null>(null);
 
   // Clock for the recording window: Stop unlocks at 2 s, and we stop for you at 6 s.
@@ -56,7 +59,8 @@ export function Workshop({ trade, demoMode }: { trade: Trade; demoMode: boolean 
       if (cancelled || !res?.ok) return;
       const next = (await res.json()) as AttemptStatusResponse;
       setStatus(next);
-      if (next.attempt?.response || next.failure || Date.now() - startedAt > GIVE_UP_MS) clearInterval(timer);
+      if (next.attempt) setPractice((current) => practiceFor(next, phase.attemptId, current));
+      if (next.attempt?.practiceEndsAt || next.failure || Date.now() - startedAt > GIVE_UP_MS) clearInterval(timer);
     }, POLL_MS);
 
     return () => {
@@ -64,6 +68,33 @@ export function Workshop({ trade, demoMode }: { trade: Trade; demoMode: boolean 
       clearInterval(timer);
     };
   }, [phase]);
+
+  // Once the practice period should be over, ask whether the summons has been filed.
+  useEffect(() => {
+    if (!practice || practice.summoned) return;
+    const { attemptId, endsAt } = practice;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout>;
+
+    const check = async () => {
+      const res = await fetch(`/api/attempts/${attemptId}`, { cache: "no-store" }).catch(() => null);
+      const next = res?.ok ? ((await res.json()) as AttemptStatusResponse) : null;
+      if (cancelled) return;
+      if (next?.attempt?.summonedAt) {
+        setPractice({ attemptId, endsAt, summoned: true });
+        // Refresh the panels too, if they still show this attempt.
+        setStatus((current) => (current?.attempt?.id === attemptId ? next : current));
+      } else if (Date.now() - endsAt < GIVE_UP_MS) {
+        timer = setTimeout(check, POLL_MS);
+      }
+    };
+    timer = setTimeout(check, Math.max(0, endsAt - Date.now()));
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [practice]);
 
   // Let go of the microphone if the apprentice leaves mid-take.
   useEffect(() => () => recording.current?.cancel(), []);
@@ -180,6 +211,8 @@ export function Workshop({ trade, demoMode }: { trade: Trade; demoMode: boolean 
         )}
       </section>
 
+      {practice && <PracticeNotice practice={practice} />}
+
       {phase.name === "assessing" && (
         <>
           {status?.failure && <FailureNotice failure={status.failure} />}
@@ -195,6 +228,18 @@ export function Workshop({ trade, demoMode }: { trade: Trade; demoMode: boolean 
       )}
     </>
   );
+}
+
+/** The practice period to show, given the latest news of an attempt the guild has heard. */
+function practiceFor(
+  { attempt, now }: AttemptStatusResponse,
+  attemptId: string,
+  current: Practice | null,
+): Practice | null {
+  if (current?.attemptId === attemptId) return current;
+  if (!attempt?.practiceEndsAt) return null; // heard, so the previous practice period is over
+  const msLeft = Date.parse(attempt.practiceEndsAt) - Date.parse(now);
+  return { attemptId, endsAt: Date.now() + msLeft, summoned: Boolean(attempt.summonedAt) };
 }
 
 function statusLine(phase: Phase, elapsed: number, assessed: boolean, failed: boolean): string {

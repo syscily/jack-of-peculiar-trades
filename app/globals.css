@@ -353,3 +353,15 @@ footer {
 .controls.center {
   justify-content: center;
 }
+
+.practice {
+  text-align: center;
+}
+
+.countdown {
+  font-size: 3rem;
+  line-height: 1;
+  margin: 0.5rem 0;
+  color: var(--oxblood);
+  font-variant-numeric: tabular-nums;
+}

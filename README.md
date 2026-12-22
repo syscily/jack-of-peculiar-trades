@@ -32,7 +32,7 @@ then **Submit for assessment**.
 
 ## See durable steps working: the flaky coach
 
-The assessment is one Inngest function, `assess-attempt`, made of nine steps. To prove a retry
+The assessment is one Inngest function, `assess-attempt`, made of eleven steps. To prove a retry
 doesn't redo finished work, make the coach unreliable:
 
 - **On the page:** tick **Flaky coach (demo)** on any trade page before submitting. The toggle shows in
@@ -52,14 +52,15 @@ tries. Watch the **Under the hood** panel:
 | `write-coach-note` → `draft-note` | **3** |
 | `update-rank` | 1 |
 | `record-response` | 1 |
+| `file-summons` | 1, once the practice period ends |
 
 The **Times run** column comes from a small ledger in the store that each step's body writes to
 when it really executes. A step Inngest has already saved is never executed again, so its count stays
 at 1. The panel also shows:
 
 - **Assessment replays**: code *outside* steps runs again on every retry or resume. The function
-  replays; the finished steps don't. (Since Day 3 the coach retries in its own run, so this stays
-  at 2 even when the coach is flaky.)
+  replays; the finished steps don't. (Since Day 3 the coach retries in its own run, so this is
+  the same whether the coach is calm or flaky: 3, as of Day 5.)
 - **Attempts on record**: goes up by exactly one per submission, however many retries happened.
 
 The Dev Server (http://localhost:8288 → Runs) shows the same story: `draft-note` failing twice,
@@ -120,8 +121,8 @@ function, and it types the coach's `event.data`.
 
 **Try it:** turn on **Flaky coach (demo)** and submit. In **Under the hood**, `write-coach-note` shows
 *waiting on the coach* while `↳ draft-note` fails twice and then succeeds, and **Assessment replays**
-stays at 2, the same as a calm coach. Before Day 3, the same flaky coach cost the assessment 4
-replays. In the Dev Server there are now two runs: `assess-attempt` waits on `write-coach-note`,
+is the same as with a calm coach. On Day 3 that was 2 replays; before it, the same flaky coach cost
+the assessment 4. In the Dev Server there are now two runs: `assess-attempt` waits on `write-coach-note`,
 and `coach-apprentice` does the retrying. Click through from the parent step to the child run.
 
 The coach's function is also where the real LLM will go: its retries, and later its concurrency
@@ -154,6 +155,50 @@ In **Under the hood**, `await-response` shows *waiting for you* while the run is
 `record-response` runs once. In the Dev Server, the run sits at `await-response`, using no compute,
 until the event arrives or the timeout passes.
 
+## Sleep and cancel: you have not practiced
+
+When an assessment finishes, its last step, `start-practice`, sends an `attempt.assessed` event. That
+starts a separate function, `summon-apprentice`, which gives you 10 seconds to practice, with a
+countdown on the page, and then files a summons. Make another audible attempt at the same trade in
+time and the sleeping run is cancelled.
+
+```ts
+cancelOn: [
+  {
+    event: attemptHeard,
+    if: "async.data.apprenticeId == event.data.apprenticeId && async.data.trade == event.data.trade",
+  },
+],
+// …
+const deadline = await step.run("set-deadline", …);
+await step.sleepUntil("practice-period", deadline);
+```
+
+- **Silence is not practice.** The run is cancelled by `attempt.heard`, which `assess-attempt` sends
+  only after `inspect-attempt` passes. A silent attempt never gets that far, so the countdown carries
+  on and the summons is still filed.
+- **Both the apprentice and the trade must match.** In the `if`, `event` is the event that started the
+  run and `async` is the new one. Practicing your cackle doesn't excuse your clap.
+- **One deadline.** `set-deadline` saves the time once; the page counts down to it and `sleepUntil`
+  wakes at it.
+- **It is a separate function because `cancelOn` cancels a whole run.** On `assess-attempt`, a new
+  attempt could cancel an assessment that was still in progress.
+
+**Try it:** submit an attempt and let its note be answered. When the countdown starts:
+
+- do nothing: at 0:00 the **Summons** appears,
+- submit a silent recording: you get a Notice of Non-Assessment, and the summons still comes,
+- or submit an audible attempt in time: no summons, and the Dev Server shows the first
+  `summon-apprentice` run as *Cancelled*.
+
+In **Under the hood**, `practice-period` shows *sleeping*, then `file-summons` runs once. Set
+`PRACTICE_SECONDS` for a more patient guild. The countdown lives in the page, so reloading hides it,
+though the summons is still filed.
+
+One gap: the practice period starts only once the note is answered or times out. If you submit again
+before that, the first attempt's summons isn't cancelled. It is filed on the first attempt, which the
+page no longer shows.
+
 ## How it works
 
 ```
@@ -164,6 +209,7 @@ record → lib/audio.ts  ──POST──▶ /api/attempts ──send──▶ a
                                                                    ▼
 poll every 700 ms ◀──GET── /api/attempts/[id] ◀── lib/store ◀── assess-attempt
                                                                  inspect-attempt
+                                                                 announce-attempt ──▶ attempt.heard
                                                                  save-attempt
                                                                  load-baseline
                                                                  compare-to-baseline
@@ -173,6 +219,11 @@ poll every 700 ms ◀──GET── /api/attempts/[id] ◀── lib/store ◀�
                                                                  update-rank
                                                                  await-response ◀── note.responded
                                                                  record-response    (Accept / Contest)
+                                                                 start-practice ──attempt.assessed──▶ summon-apprentice
+                                                                                                        set-deadline
+                                                                                                        practice-period (sleep)
+                                                                                                        file-summons
+                                                                                                        ✕ cancelled by attempt.heard
                                                                  └ onFailure: record-failure
 ```
 
@@ -184,9 +235,10 @@ while you watch.
 | Path | What it does |
 | --- | --- |
 | `inngest/client.ts` | The Inngest client. |
-| `inngest/events.ts` | The `attempt.submitted` and `note.responded` events, and the coach's invoke-only trigger. |
+| `inngest/events.ts` | The `attempt.submitted`, `attempt.heard`, `note.responded` and `attempt.assessed` events, and the coach's invoke-only trigger. |
 | `inngest/functions/assess-attempt.ts` | The workflow: its steps, a wait for the apprentice, and a failure handler. |
 | `inngest/functions/coach-apprentice.ts` | The coach: its own function and retries, invoked by `write-coach-note`. |
+| `inngest/functions/summon-apprentice.ts` | Sleeps through the practice period, then files a summons, unless a new audible attempt cancels it. |
 | `app/api/inngest/route.ts` | Serves the functions to Inngest. |
 | `app/api/attempts/` | Submit an attempt (sends the event); poll its progress; accept or contest the note. |
 | `app/api/ranks/route.ts` | Ranks per trade, for the Guild Hall. |
@@ -227,7 +279,7 @@ The twelve from Inngest's 12 Days of Workflows, one per day:
 - [x] **Day 2 · Fail fast** (`NonRetriableError`, `onFailure`, plus `RetryAfterError`): `inspect-attempt` stops at once on a silent recording, and `onFailure` files a kind notice (`inngest/functions/assess-attempt.ts`, `lib/inspect.ts`).
 - [x] **Day 3 · Invoke** (`step.invoke`): `write-coach-note` invokes `coach-apprentice`, which has its own retries (`inngest/functions/coach-apprentice.ts`).
 - [x] **Day 4 · Wait for event** (`step.waitForEvent`): `await-response` pauses until the apprentice accepts or contests the note, or 4 s pass (`inngest/functions/assess-attempt.ts`).
-- [ ] **Day 5 · Sleep and cancel** (`step.sleep` / `step.sleepUntil`, `cancelOn`)
+- [x] **Day 5 · Sleep and cancel** (`step.sleepUntil`, `cancelOn`): `summon-apprentice` sleeps through the practice period, then files a summons unless a new audible attempt in the same trade cancels it (`inngest/functions/summon-apprentice.ts`).
 - [ ] **Day 6 · Concurrency keys** (`concurrency` with a `key`)
 - [ ] **Day 7 · Throttling** (`throttle`)
 - [ ] **Day 8 · Debounce** (`debounce`)

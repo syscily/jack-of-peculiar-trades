@@ -9,7 +9,7 @@ export function FailureNotice({ failure }: { failure: Failure }) {
       <p className="eyebrow">Notice of Non-Assessment</p>
       <h2 id="notice-heading">This attempt could not be assessed</h2>
       <p className="coach-note">{failure.reason}</p>
-      <p>Nothing has been counted against you. The guild does not hold silence against anyone.</p>
+      <p>Nothing has been counted against you, or toward your practice. The guild does not hold silence against anyone.</p>
     </section>
   );
 }

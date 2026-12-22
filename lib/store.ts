@@ -21,6 +21,10 @@ export type Attempt = {
   coachNote?: string;
   rank?: Rank;
   response?: NoteResponse;
+  /** When the practice period ends (ISO time). Set once the assessment is finished. */
+  practiceEndsAt?: string;
+  /** Set if the practice period ran out without another attempt. */
+  summonedAt?: string;
 };
 
 /** One apprentice's standing in one trade. */

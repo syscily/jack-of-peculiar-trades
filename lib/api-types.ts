@@ -8,4 +8,6 @@ export type AttemptStatusResponse = {
   attemptsOnRecord: number | null;
   /** Set if the guild gave up on this attempt. */
   failure: Failure | null;
+  /** The server's clock (ISO time), so the page can count down correctly if its own clock is off. */
+  now: string;
 };
