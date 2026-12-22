@@ -6,7 +6,7 @@ type Step = { id: string; primitive: string; about: string };
 const GRADE_LAUGH: Step[] = [
   { id: "open-assessment", primitive: "Durable step", about: "Opens your file." },
   { id: "wait-for-evidence", primitive: "Wait for event", about: "Pauses until your laugh arrives." },
-  { id: "check-evidence", primitive: "Fail fast", about: "Stops at once if there was no laugh, or no face." },
+  { id: "check-evidence", primitive: "Fail fast", about: "Stops at once if a take can never be graded." },
   { id: "measure-laugh", primitive: "Durable step", about: "Rates the laugh from 0 to 1." },
   { id: "measure-smile", primitive: "Durable step", about: "Finds your biggest smile, and when." },
   { id: "score-deadpan", primitive: "Agent evals", about: "Laugh strength, less any smiling. Scored in Inngest." },
@@ -52,6 +52,9 @@ function StepList({ steps, progress }: { steps: Step[]; progress: AssessmentResp
               <p>
                 {primitive}. {about}
               </p>
+              {status === "failed" && progress?.assessment?.dismissal && (
+                <p className="failure">Stopped without retrying: {progress.assessment.dismissal}</p>
+              )}
             </div>
             <span className="step-status">{status}</span>
           </li>

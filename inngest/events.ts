@@ -15,8 +15,9 @@ export const assessmentStarted = eventType("assessment.started", {
 type EvidenceSubmitted = {
   assessmentId: string;
   apprenticeId: string;
-  laugh: Laugh;
-  smile: Smile | null;
+  /** Straight from the browser. The check-evidence step decides whether to believe it. */
+  laugh: unknown;
+  smile: unknown;
 };
 
 /** Sent when the laugh has been measured in the browser. */

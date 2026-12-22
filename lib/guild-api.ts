@@ -1,5 +1,5 @@
 import { getApprenticeId } from "./apprentice";
-import type { AssessmentResponse, Laugh, Research, Smile } from "./types";
+import type { AssessmentResponse, Evidence, Research } from "./types";
 
 const STUCK = "The guild's door is stuck. Please try again in a moment.";
 
@@ -7,8 +7,6 @@ export async function startAssessment(): Promise<string> {
   const { assessmentId } = await post<{ assessmentId: string }>("/api/assessments", {});
   return assessmentId;
 }
-
-export type Evidence = { laugh: Laugh; smile: Smile };
 
 /** Hands over take 1. */
 export async function submitEvidence(assessmentId: string, evidence: Evidence): Promise<void> {

@@ -193,6 +193,22 @@ code {
   cursor: default;
 }
 
+.reviewing {
+  animation: ponder 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes ponder {
+  to {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reviewing {
+    animation: none;
+  }
+}
+
 .status {
   margin-top: 0.75rem;
   color: var(--ink-soft);
@@ -270,7 +286,16 @@ code {
   margin-bottom: 0;
 }
 
+.unverified {
+  color: var(--ink-soft);
+}
+
 /* --- Under the hood --- */
+
+.steps .failure {
+  color: var(--oxblood);
+  font-weight: 600;
+}
 
 .next-function {
   margin-top: 1.25rem;

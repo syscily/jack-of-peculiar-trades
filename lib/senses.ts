@@ -5,10 +5,12 @@ import type { SmileReading } from "./smile";
 export type Moment = { frame: Frame; smile: number | null };
 export type Take = { frames: Frame[]; smileTimeline: SmileReading[] };
 
-/** An open camera and microphone. They are watched and listened to, never recorded. */
+/** An open camera and microphone. Nothing they pick up is ever sent. */
 export type Senses = {
   /** Takes readings for a while, reporting each one as it happens. */
   observe: (ms: number, onMoment: (moment: Moment) => void) => Promise<Take>;
+  /** Holds on to the sound until stopped, so it can be classified. Null if this browser can't. */
+  recordSound: () => () => Promise<Blob | null>;
   close: () => void;
 };
 
@@ -66,7 +68,24 @@ export async function openSenses(video: HTMLVideoElement): Promise<Senses> {
         }, FRAME_MS);
       });
 
-    return { observe, close };
+    const microphone = new MediaStream(stream.getAudioTracks());
+    const recordSound: Senses["recordSound"] = () => {
+      try {
+        const recorder = new MediaRecorder(microphone);
+        const finished = new Promise<Blob>((resolve) => {
+          recorder.ondataavailable = (event) => resolve(event.data);
+        });
+        recorder.start();
+        return () => {
+          recorder.stop();
+          return finished;
+        };
+      } catch {
+        return async () => null;
+      }
+    };
+
+    return { observe, recordSound, close };
   } catch (error) {
     close();
     throw error;
@@ -88,7 +107,7 @@ async function askForDevices(): Promise<MediaStream> {
 function explain(error: unknown): string {
   const name = error instanceof DOMException ? error.name : "";
   if (name === "NotAllowedError") {
-    return "The guild can't see or hear you: access was declined, which is entirely your right. To be assessed, allow the camera and microphone in your browser's site settings and press Start again.";
+    return "The guild needs to see and hear you not smiling. You declined, which is entirely your right. To be assessed, allow the camera and microphone in your browser's site settings and press Start again.";
   }
   if (name === "NotFoundError") {
     return "The guild needs both a camera and a microphone, and couldn't find one of them.";

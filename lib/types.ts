@@ -11,6 +11,10 @@ export type Laugh = {
   peakDb: number;
   /** The middle note, or null if there was no clear one. */
   pitchHz: number | null;
+  /** How sure the sound classifier is that this was laughter, from 0 to 1. Null if it couldn't run. */
+  laughConfidence: number | null;
+  /** The strongest sound that wasn't laughter, such as "Music". */
+  heardInstead: string | null;
 };
 
 /** What the camera measured, on a scale of 0 to 1. No picture ever leaves the page. */
@@ -19,6 +23,9 @@ export type Smile = {
   /** One reading for each moment a face was in view. */
   smileTimeline: SmileReading[];
 };
+
+/** Everything the browser sends about one take. */
+export type Evidence = { laugh: Laugh; smile: Smile };
 
 export type AssessmentStatus = "waiting" | "grading" | "issued" | "dismissed";
 

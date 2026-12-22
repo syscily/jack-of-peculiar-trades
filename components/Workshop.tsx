@@ -2,12 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import { type Frame, measureLaugh, roomLoudness } from "@/lib/audio";
+import { listenForLaughter, loadSoundModel } from "@/lib/ears";
 import { loadFaceModel } from "@/lib/face";
 import { directionOf, inUnits } from "@/lib/assignment";
-import { type Evidence, startAssessment, submitAttempt, submitEvidence } from "@/lib/guild-api";
+import { startAssessment, submitAttempt, submitEvidence } from "@/lib/guild-api";
 import { TAKE_MS } from "@/lib/scoring";
 import { type Moment, openSenses, type Senses } from "@/lib/senses";
 import { biggestSmile } from "@/lib/smile";
+import type { Evidence } from "@/lib/types";
 import { AssignmentReport } from "./AssignmentReport";
 import { Certificate } from "./Certificate";
 import { Dismissal } from "./Dismissal";
@@ -18,7 +20,7 @@ import { useAssessmentProgress } from "./use-assessment-progress";
 
 const PANEL_PATIENCE_MS = 45_000;
 
-type Phase = "idle" | "opening" | "countdown" | "laughing" | "submitting" | "submitted";
+type Phase = "idle" | "opening" | "countdown" | "laughing" | "reviewing" | "submitting" | "submitted";
 
 export function Workshop() {
   const [phase, setPhase] = useState<Phase>("idle");
@@ -40,8 +42,11 @@ export function Workshop() {
   const take2IsOpen = progress?.steps["wait-for-attempt"] === "waiting";
   const readyForEvidence = take === 2 || assessment?.status === "waiting";
 
-  // Fetch the face model while the apprentice reads the page. If it fails, Start tries again.
-  useEffect(() => void loadFaceModel().catch(() => {}), []);
+  // Fetch the models while the apprentice reads the page. The face goes first: it's needed sooner.
+  useEffect(() => {
+    const ignore = () => {}; // whichever fails is tried again when it's needed
+    void loadFaceModel().catch(ignore).then(loadSoundModel).catch(ignore);
+  }, []);
 
   // Let go of the camera and microphone if the apprentice leaves mid-laugh.
   useEffect(() => () => senses.current?.close(), []);
@@ -90,13 +95,20 @@ export function Workshop() {
       setPhase("laughing");
       setSecondsLeft(TAKE_MS / 1000);
       const startedAt = Date.now();
+      const stopRecording = opened.recordSound();
       const { frames, smileTimeline } = await opened.observe(TAKE_MS, (now) => {
         setMoment(now);
         setSecondsLeft(Math.max(1, Math.ceil((TAKE_MS - (Date.now() - startedAt)) / 1000)));
       });
 
+      setPhase("reviewing");
+      const recording = await stopRecording();
+      opened.close();
+      setMoment(null);
+      const hearing = await listenForLaughter(recording);
+
       setEvidence({
-        laugh: measureLaugh(frames, TAKE_MS, roomLoudness(room)),
+        laugh: { ...measureLaugh(frames, TAKE_MS, roomLoudness(room)), ...hearing },
         smile: { maxSmile: biggestSmile(smileTimeline).smile, smileTimeline },
       });
       setPhase("submitting");
@@ -111,6 +123,7 @@ export function Workshop() {
 
   const isWatching = phase === "countdown" || phase === "laughing";
   const canStart = phase === "idle" || settled;
+  const isReviewing = !canStart && (phase === "reviewing" || phase === "submitting" || phase === "submitted");
   const offersTake2 = canStart && take2IsOpen && !attempt;
 
   function statusLine() {
@@ -140,6 +153,8 @@ export function Workshop() {
         {phase === "countdown" && <p className="big-number">{secondsLeft}</p>}
         {phase === "laughing" && <p className="big-number">Laugh. {secondsLeft}</p>}
 
+        {isReviewing && <p className="big-number reviewing">Hm.</p>}
+
         <video ref={video} className="mirror" muted playsInline hidden={!isWatching} aria-label="Your own face" />
         <Meter label="Laugh" tone="laugh" percent={moment ? (moment.frame.rmsDb + 60) * 2 : 0} />
         <Meter label="Smile" tone="smile" percent={(moment?.smile ?? 0) * 100} />
@@ -168,7 +183,7 @@ export function Workshop() {
             {error}
           </p>
         )}
-        <p className="privacy">Your camera and microphone stay on your device. We only receive numbers.</p>
+        <p className="privacy">Your camera and microphone stay on your device. We only receive measurements.</p>
       </section>
 
       {assignment && attempt && <AssignmentReport assignment={assignment} attempt={attempt} />}
@@ -186,6 +201,7 @@ const STATUS: Record<Phase, string> = {
   opening: "Waking the panel…",
   countdown: "Compose your face.",
   laughing: "The panel is watching, and listening.",
-  submitting: "Handing your laugh to the panel…",
-  submitted: "The panel is deliberating…",
+  reviewing: "The panel is reviewing…",
+  submitting: "The panel is reviewing…",
+  submitted: "The panel is reviewing…",
 };

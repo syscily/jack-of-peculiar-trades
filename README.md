@@ -11,7 +11,8 @@ It does one simple thing (grade one laugh) in the most complicated way that work
 **12 Days of Workflows** build-a-thon.
 
 **Privacy:** your camera and microphone stay on your device. The browser measures the laugh and the smile, and sends
-only numbers. (It does download Google's face model, about 4 MB plus the code to run it.)
+only measurements: numbers, and the name of the loudest sound that wasn't a laugh. (It does download two of Google's
+models, one for faces and one for sounds, plus the code to run them.)
 
 ## Run it locally
 
@@ -50,12 +51,15 @@ numbers only ────────────▶  /api/assessments/[id]/atte
                                                                  grade-attempt → scores for take 1's run
 ```
 
-- **Laugh strength** is half loudness, half time spent laughing. The countdown measures the room first, so a noisy
-  fan doesn't count as a laugh.
+- **Is it a laugh?** After the take, a sound classifier (YAMNet) scores each second against 521 everyday sounds. Its six
+  kinds of laughter are added up into one confidence, and below 0.1 it isn't a laugh. In a test on 40 recorded laughs
+  that passed 39; music and speech scored 0. Crying babies can fool it. If it can't load, the panel goes by loudness and
+  the certificate says "Laughter unverified."
+- **Laugh strength** is half that confidence (0.5 or more earns full marks) and half time spent laughing. The live
+  meter only shows loudness; it's just for fun.
 - **Deadpan Score** is laugh strength × (1 − biggest smile). MediaPipe's Face Landmarker scores the
   corners of your mouth about ten times a second, in the browser.
-- Keep your face in view. Vanishing for more than 1.5 seconds ends the assessment, because it would be a good way to
-  hide a smile.
+- Keep your face in view for at least half of the take.
 - The page sends its numbers only once the panel is waiting for it. An event sent before a `waitForEvent` starts is
   missed.
 
@@ -75,7 +79,8 @@ pitch) and asks you to change it, still without smiling.
 The thing being evaluated is the guild's coaching. Which advice helps people improve: do the **opposite** of your most
 extreme trait, or **more** of the same?
 
-1. **Score now.** `step.score` records take 1's `laugh-strength`, `deadpan-score` and `no-smile-detected`.
+1. **Score now.** `step.score` records take 1's `real-laugh`, `laugh-strength`, `deadpan-score` and
+   `no-smile-detected`.
 2. **Experiment.** `group.experiment` gives each run one of the two strategies at random, and it keeps it on retries.
 3. **Score later.** Nobody knows yet whether the coaching worked, so `grade-laugh` defers a scorer and ends. The scorer
    waits for take 2, then credits `improvement` (and its two parts) to take 1's run and to its strategy.
@@ -89,7 +94,7 @@ store. With few attempts, a lead is mostly luck.
 | --- | --- | --- |
 | Durable steps | Each step's result is saved, so a retry never regrades finished work | `inngest/functions/grade-laugh.ts` |
 | Wait for event | The run pauses until your laugh arrives, or 60 seconds pass and the panel goes home | `wait-for-evidence` in `grade-laugh.ts` |
-| Fail fast | Silence, or no face, throws `NonRetriableError`: it would be the same on the fourth try. `onFailure` then tells you why | `check-evidence` in `grade-laugh.ts` |
+| Fail fast | `NonRetriableError` stops a take that can never be graded: a sound that isn't laughter, silence, no face for most of it, or missing or broken data. Retrying would only hear the same music again. `onFailure` then tells you why | `check-evidence` in `grade-laugh.ts`; the rules are in `lib/scoring.ts` |
 | Agent evals | Scores each take, and tests which of two coaching strategies improves take 2 | `step.score` and `choose-coaching` in `grade-laugh.ts`; the deferred scorer in `score-improvement.ts` |
 
 Still to come: invoke, throttling, debounce, concurrency keys, priority, fan-out, batching, and sleep
@@ -104,7 +109,9 @@ and cancel.
 | `components/Workshop.tsx` | The assessment, from Start to certificate |
 | `lib/senses.ts` | Opens the camera and microphone, and takes readings from both |
 | `lib/audio.ts`, `lib/face.ts`, `lib/smile.ts` | Measuring the laugh and the smile |
-| `lib/scoring.ts`, `lib/verdict.ts` | Take 1's marks and the panel's words |
+| `lib/ears.ts`, `lib/laughter.ts` | Deciding whether it was a laugh at all |
+| `public/models/yamnet.tflite` | The sound classifier, by Google (Apache 2.0) |
+| `lib/scoring.ts`, `lib/verdict.ts` | What can be graded, take 1's marks and the panel's words |
 | `lib/assignment.ts` | Choosing the assignment, and grading take 2 |
 | `lib/store.ts` | What the guild remembers, for 24 hours (90 days for the research): Upstash Redis, or memory in local dev |
 

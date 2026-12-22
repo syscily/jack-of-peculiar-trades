@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { chooseAssignment, directionOf, gradeAttempt, inUnits } from "@/lib/assignment";
 import type { Laugh, Smile } from "@/lib/types";
 
-const ordinary: Laugh = { durationMs: 2500, avgDb: -30, peakDb: -15, pitchHz: 300 };
+const ordinary: Laugh = { durationMs: 2500, avgDb: -30, peakDb: -15, pitchHz: 300, laughConfidence: 0.9, heardInstead: null };
 const face = (smile: number): Smile => ({ maxSmile: smile, smileTimeline: [0, 1, 2].map((i) => ({ atMs: i * 100, smile })) });
 
 describe("chooseAssignment", () => {
@@ -27,7 +27,7 @@ describe("chooseAssignment", () => {
   });
 
   it("copes without a clear note", () => {
-    expect(chooseAssignment("opposite", { durationMs: 5000, avgDb: -30, peakDb: -15, pitchHz: null }).trait).toBe("loudness");
+    expect(chooseAssignment("opposite", { ...ordinary, durationMs: 5000, pitchHz: null }).trait).toBe("loudness");
   });
 });
 

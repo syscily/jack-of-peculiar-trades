@@ -1,4 +1,4 @@
-import type { Laugh, Smile } from "./types";
+import type { Evidence, Laugh, Smile } from "./types";
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
@@ -6,14 +6,14 @@ export function isUuid(value: unknown): value is string {
   return typeof value === "string" && UUID.test(value);
 }
 
-/** The laugh and smile from a request, or null if they don't look right. */
-export function readEvidence(body: { laugh?: unknown; smile?: unknown } | null): { laugh: Laugh; smile: Smile } | null {
-  if (!isLaugh(body?.laugh) || !isSmile(body.smile)) return null;
-  const { durationMs, avgDb, peakDb, pitchHz } = body.laugh;
-  const { maxSmile, smileTimeline } = body.smile;
+/** The laugh and smile the browser sent, or null if anything is missing or malformed. */
+export function readEvidence(sent: { laugh?: unknown; smile?: unknown } | null): Evidence | null {
+  if (!isLaugh(sent?.laugh) || !isSmile(sent.smile)) return null;
+  const { durationMs, avgDb, peakDb, pitchHz, laughConfidence, heardInstead } = sent.laugh;
+  const { maxSmile, smileTimeline } = sent.smile;
   // Copied field by field, so nothing extra rides along.
   return {
-    laugh: { durationMs, avgDb, peakDb, pitchHz },
+    laugh: { durationMs, avgDb, peakDb, pitchHz, laughConfidence, heardInstead },
     smile: { maxSmile, smileTimeline: smileTimeline.map(({ atMs, smile }) => ({ atMs, smile })) },
   };
 }
@@ -21,12 +21,14 @@ export function readEvidence(body: { laugh?: unknown; smile?: unknown } | null):
 /** Checks that numbers from the browser are ones a microphone could have measured. */
 function isLaugh(value: unknown): value is Laugh {
   if (typeof value !== "object" || value === null) return false;
-  const { durationMs, avgDb, peakDb, pitchHz } = value as Record<string, unknown>;
+  const { durationMs, avgDb, peakDb, pitchHz, laughConfidence, heardInstead } = value as Record<string, unknown>;
   return (
     isBetween(durationMs, 0, 10_000) &&
     isBetween(avgDb, -100, 0) &&
     isBetween(peakDb, -100, 0) &&
-    (pitchHz === null || isBetween(pitchHz, 50, 2000))
+    (pitchHz === null || isBetween(pitchHz, 50, 2000)) &&
+    (laughConfidence === null || isBetween(laughConfidence, 0, 1)) &&
+    (heardInstead === null || (typeof heardInstead === "string" && heardInstead.length <= 80))
   );
 }
 

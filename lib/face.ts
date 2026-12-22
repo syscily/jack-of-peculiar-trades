@@ -1,4 +1,5 @@
 import type { FaceLandmarker } from "@mediapipe/tasks-vision";
+import { withoutFalseAlarms } from "./mediapipe";
 
 // Google's face model runs inside the browser. Only the model is downloaded; no picture is ever sent.
 const WASM_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/wasm"; // same version as package.json
@@ -19,21 +20,13 @@ export function loadFaceModel(): Promise<FaceLandmarker> {
 async function load(): Promise<FaceLandmarker> {
   const { FaceLandmarker, FilesetResolver } = await import("@mediapipe/tasks-vision");
   const files = await FilesetResolver.forVisionTasks(WASM_URL);
-
-  // MediaPipe reports even good news through console.error, and keeps whichever one it finds while
-  // loading. Lend it one that sends its "INFO" lines to console.info, then put the real one back.
-  const consoleError = console.error;
-  console.error = (...args: unknown[]) =>
-    String(args[0]).startsWith("INFO:") ? console.info(...args) : consoleError(...args);
-  try {
-    return await FaceLandmarker.createFromOptions(files, {
+  return withoutFalseAlarms(() =>
+    FaceLandmarker.createFromOptions(files, {
       baseOptions: { modelAssetPath: MODEL_URL, delegate: "CPU" },
       runningMode: "VIDEO",
       outputFaceBlendshapes: true,
-    });
-  } finally {
-    console.error = consoleError;
-  }
+    }),
+  );
 }
 
 /** How much the face in the video is smiling, from 0 to 1, or null if there's no face. */

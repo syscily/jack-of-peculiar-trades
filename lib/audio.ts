@@ -1,5 +1,8 @@
 import type { Laugh } from "./types";
 
+/** The part of a laugh that can be measured without knowing what made the sound. */
+export type Loudness = Omit<Laugh, "laughConfidence" | "heardInstead">;
+
 /** One reading from the microphone, taken every FRAME_MS. */
 export type Frame = { rmsDb: number; peakDb: number; pitchHz: number | null };
 
@@ -64,7 +67,7 @@ export function roomLoudness(frames: Frame[]): number {
 }
 
 /** Measures the laugh: only the parts clearly louder than the room count. */
-export function measureLaugh(frames: Frame[], takeMs: number, roomDb: number): Laugh {
+export function measureLaugh(frames: Frame[], takeMs: number, roomDb: number): Loudness {
   // The -30 cap forgives apprentices who start laughing during the countdown.
   const threshold = Math.max(-50, Math.min(roomDb, -30) + 8);
   const laughing = frames.filter((frame) => frame.rmsDb >= threshold);

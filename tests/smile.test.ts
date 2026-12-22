@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { biggestSmile, longestAbsence } from "@/lib/smile";
+import { biggestSmile, faceTime } from "@/lib/smile";
 import { writeVerdict } from "@/lib/verdict";
 
 const timeline = (...smiles: number[]) => smiles.map((smile, i) => ({ atMs: i * 100, smile }));
@@ -18,10 +18,11 @@ describe("biggestSmile", () => {
   });
 });
 
-describe("longestAbsence", () => {
-  it("counts gaps at the start, middle and end", () => {
-    expect(longestAbsence([], 5000)).toBe(5000);
-    expect(longestAbsence([{ atMs: 2000, smile: 0 }], 5000)).toBe(3000);
+describe("faceTime", () => {
+  it("adds up the time in view, leaving out the gaps", () => {
+    expect(faceTime([])).toBe(0);
+    const inAndOut = [0, 100, 200, 3000, 3100].map((atMs) => ({ atMs, smile: 0 }));
+    expect(faceTime(inAndOut)).toBe(300);
   });
 });
 

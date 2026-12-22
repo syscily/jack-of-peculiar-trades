@@ -15,6 +15,7 @@ export function Certificate({ assessment }: { assessment: Assessment }) {
         <span className="score-label">Deadpan Score, out of 100</span>
       </p>
       <p className="verdict">“{assessment.verdict}”</p>
+      {laugh?.laughConfidence === null && <p className="unverified">Laughter unverified.</p>}
       <dl>
         <div>
           <dt>Laugh strength</dt>

@@ -1,35 +1,63 @@
 import { describe, expect, it } from "vitest";
-import { deadpanScore, laughStrength, reasonToDismiss } from "@/lib/scoring";
+import { deadpanScore, inspectEvidence, laughStrength } from "@/lib/scoring";
+import type { Laugh, Smile } from "@/lib/types";
 import { readEvidence } from "@/lib/validate";
 
-const hearty = { durationMs: 4000, avgDb: -15, peakDb: -3, pitchHz: 300 };
-const silence = { durationMs: 0, avgDb: -100, peakDb: -100, pitchHz: null };
+const hearty: Laugh = { durationMs: 4000, avgDb: -15, peakDb: -3, pitchHz: 300, laughConfidence: 0.9, heardInstead: "Speech" };
+const readings = Array.from({ length: 50 }, (_, i) => ({ atMs: i * 100, smile: 0.1 }));
+const seen: Smile = { maxSmile: 0.1, smileTimeline: readings };
+const reasonFor = (laugh: unknown, smile: unknown = seen) => inspectEvidence({ laugh, smile }).reason;
 
-describe("reasonToDismiss", () => {
-  const readings = Array.from({ length: 50 }, (_, i) => ({ atMs: i * 100, smile: 0.1 }));
-  const seen = { maxSmile: 0.1, smileTimeline: readings };
-
-  it("dismisses silence and accepts a laugh with a face", () => {
-    expect(reasonToDismiss(silence, seen)).toBe("Silence is not a laugh.");
-    expect(reasonToDismiss(hearty, seen)).toBeNull();
+describe("inspectEvidence", () => {
+  it("accepts a laugh with a face", () => {
+    expect(inspectEvidence({ laugh: hearty, smile: seen })).toEqual({ evidence: { laugh: hearty, smile: seen }, reason: null });
   });
 
-  it("needs to see a face, for the whole take", () => {
-    const lookedAway = { ...seen, smileTimeline: readings.filter(({ atMs }) => atMs < 1000 || atMs > 3000) };
-    expect(reasonToDismiss(hearty, null)).toMatch("We need to see you not smiling.");
-    expect(reasonToDismiss(hearty, { maxSmile: 0, smileTimeline: [] })).toMatch("We need to see you not smiling.");
-    expect(reasonToDismiss(hearty, lookedAway)).toMatch("We need to see you not smiling.");
+  it("rejects sounds that aren't laughter, and names them", () => {
+    const music = { ...hearty, laughConfidence: 0.09, heardInstead: "Music" };
+    expect(reasonFor(music)).toBe("That sounded like music. The guild only grades laughter.");
+    expect(reasonFor({ ...music, heardInstead: null })).toBe("That didn't sound like a laugh. The guild only grades laughter.");
+    expect(reasonFor({ ...music, durationMs: 0 })).toMatch("music");
+    expect(reasonFor({ ...music, laughConfidence: 0.1 })).toBeNull();
+  });
+
+  it("goes by loudness if the classifier couldn't run", () => {
+    expect(reasonFor({ ...hearty, laughConfidence: null, heardInstead: null })).toBeNull();
+  });
+
+  it("rejects silence, and takes too short to be a laugh", () => {
+    expect(reasonFor({ ...hearty, durationMs: 0, avgDb: -100, peakDb: -100 })).toBe("Silence is not a laugh.");
+    expect(reasonFor({ ...hearty, durationMs: 150 })).toBe("Silence is not a laugh.");
+  });
+
+  it("rejects a take with no face for most of it", () => {
+    const facing = (from: number, to: number) => ({
+      ...seen,
+      smileTimeline: readings.filter(({ atMs }) => atMs >= from && atMs <= to),
+    });
+    expect(reasonFor(hearty, { maxSmile: 0, smileTimeline: [] })).toMatch("We need to see you not smiling.");
+    expect(reasonFor(hearty, facing(0, 2000))).toMatch("We need to see you not smiling.");
+    expect(reasonFor(hearty, facing(0, 3000))).toBeNull();
+  });
+
+  it("rejects missing and broken data", () => {
+    expect(inspectEvidence(null).reason).toMatch("went missing");
+    expect(reasonFor(null)).toMatch("went missing");
+    expect(reasonFor(hearty, null)).toMatch("went missing");
+    const { laughConfidence: _, ...unclassified } = hearty;
+    expect(reasonFor(unclassified)).toMatch("went missing");
   });
 });
 
 describe("laughStrength", () => {
-  it("runs from 0 to 1", () => {
-    expect(laughStrength(silence)).toBe(0);
-    expect(laughStrength(hearty)).toBe(1);
+  it("lets a quiet real laugh score well", () => {
+    expect(laughStrength({ ...hearty, avgDb: -48 })).toBe(1);
   });
 
-  it("weighs loudness and staying power equally", () => {
-    expect(laughStrength({ durationMs: 1500, avgDb: -35, peakDb: -20, pitchHz: null })).toBe(0.5);
+  it("gives loudness no credit unless the classifier couldn't run", () => {
+    expect(laughStrength({ ...hearty, laughConfidence: 0 })).toBe(0.5);
+    expect(laughStrength({ ...hearty, laughConfidence: null })).toBe(1);
+    expect(laughStrength({ ...hearty, laughConfidence: null, avgDb: -35, durationMs: 1500 })).toBe(0.5);
   });
 });
 
@@ -56,6 +84,11 @@ describe("readEvidence", () => {
     expect(readEvidence({ laugh: { ...hearty, pitchHz: 0 }, smile })).toBeNull();
     expect(readEvidence({ laugh: null, smile })).toBeNull();
     expect(readEvidence(null)).toBeNull();
+  });
+
+  it("rejects impossible classifier results", () => {
+    expect(readEvidence({ laugh: { ...hearty, laughConfidence: 7 }, smile })).toBeNull();
+    expect(readEvidence({ laugh: { ...hearty, heardInstead: "la".repeat(50) }, smile })).toBeNull();
   });
 
   it("rejects impossible smiles", () => {

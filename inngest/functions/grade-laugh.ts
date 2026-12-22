@@ -1,9 +1,11 @@
 import { experiment, NonRetriableError } from "inngest";
 import { chooseAssignment, type Strategy } from "@/lib/assignment";
-import { deadpanScore, laughStrength, reasonToDismiss } from "@/lib/scoring";
+import { LAUGH_THRESHOLD } from "@/lib/laughter";
+import { deadpanScore, inspectEvidence, laughStrength } from "@/lib/scoring";
 import { showStep } from "@/lib/show-step";
 import { biggestSmile, SMILE_THRESHOLD } from "@/lib/smile";
 import { saveAssessment, saveStepStatus } from "@/lib/store";
+import { readEvidence } from "@/lib/validate";
 import { writeVerdict } from "@/lib/verdict";
 import { inngest } from "../client";
 import { assessmentStarted, certificateIssued, evidenceSubmitted } from "../events";
@@ -33,13 +35,13 @@ export const gradeLaugh = inngest.createFunction(
     );
 
     // Wait for event: the run pauses here, using no compute, until this apprentice has laughed.
-    const evidence = await step.waitForEvent("wait-for-evidence", {
+    const submitted = await step.waitForEvent("wait-for-evidence", {
       event: evidenceSubmitted,
       if: "async.data.assessmentId == event.data.assessmentId",
       timeout: process.env.EVIDENCE_TIMEOUT ?? "60s",
     });
 
-    if (!evidence) {
+    if (!submitted) {
       await step.run("send-panel-home", async () => {
         await saveStepStatus(assessmentId, "wait-for-evidence", "timed out");
         await saveAssessment(assessmentId, {
@@ -50,15 +52,21 @@ export const gradeLaugh = inngest.createFunction(
       return { assessmentId, outcome: "never laughed" };
     }
 
-    const { laugh, smile } = evidence.data;
+    // Agent evals, part 1: attach scores to this run, so Inngest can chart them over time.
+    // This one comes before the check, so takes that turn out to be music are counted too.
+    const laughConfidence = readEvidence(submitted.data)?.laugh.laughConfidence ?? null;
+    if (laughConfidence !== null) {
+      await step.score("record-real-laugh", { name: "real-laugh", value: laughConfidence >= LAUGH_THRESHOLD });
+    }
 
-    await step.run("check-evidence", async () => {
+    const { laugh, smile } = await step.run("check-evidence", async () => {
       await saveStepStatus(assessmentId, "wait-for-evidence", "completed");
-      await showStep(assessmentId, "check-evidence", async () => {
-        await saveAssessment(assessmentId, { status: "grading", laugh });
-        const reason = reasonToDismiss(laugh, smile);
-        // Fail fast: silence (or an empty chair) will be the same on the fourth try, so don't retry.
-        if (reason) throw new NonRetriableError(reason);
+      return showStep(assessmentId, "check-evidence", async () => {
+        const { evidence, reason } = inspectEvidence(submitted.data);
+        // Fail fast: music, silence or an empty chair will be the same on the fourth try, so don't retry.
+        if (!evidence) throw new NonRetriableError(reason);
+        await saveAssessment(assessmentId, { status: "grading", laugh: evidence.laugh });
+        return evidence;
       });
     });
 
@@ -72,7 +80,7 @@ export const gradeLaugh = inngest.createFunction(
 
     const { maxSmile } = await step.run("measure-smile", () =>
       showStep(assessmentId, "measure-smile", async () => {
-        const { smile: maxSmile, atMs: maxSmileAtMs } = biggestSmile(smile?.smileTimeline ?? []);
+        const { smile: maxSmile, atMs: maxSmileAtMs } = biggestSmile(smile.smileTimeline);
         await saveAssessment(assessmentId, { maxSmile, maxSmileAtMs });
         return { maxSmile, maxSmileAtMs };
       }),
@@ -86,7 +94,6 @@ export const gradeLaugh = inngest.createFunction(
       }),
     );
 
-    // Agent evals, part 1: attach what we know now to this run, so Inngest can chart it over time.
     await step.score("record-laugh-strength", { name: "laugh-strength", value: strength });
     await step.score("record-deadpan-score", { name: "deadpan-score", value: score });
     await step.score("record-straight-face", { name: "no-smile-detected", value: maxSmile < SMILE_THRESHOLD });

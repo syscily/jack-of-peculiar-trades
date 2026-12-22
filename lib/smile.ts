@@ -15,8 +15,13 @@ export function biggestSmile(timeline: SmileReading[]): SmileReading {
   return biggest;
 }
 
-/** The longest stretch with no face in view, counting the start and end of the take. */
-export function longestAbsence(timeline: SmileReading[], takeMs: number): number {
-  const times = [0, ...timeline.map((reading) => reading.atMs), takeMs];
-  return Math.max(...times.slice(1).map((time, i) => time - times[i]));
+/** Readings further apart than this mean the face was out of view in between. */
+const LONGEST_BLINK_MS = 750;
+
+/** How much of the take had a face in view. */
+export function faceTime(timeline: SmileReading[]): number {
+  return timeline.slice(1).reduce((total, { atMs }, i) => {
+    const gap = atMs - timeline[i].atMs;
+    return gap > 0 && gap <= LONGEST_BLINK_MS ? total + gap : total;
+  }, 0);
 }
