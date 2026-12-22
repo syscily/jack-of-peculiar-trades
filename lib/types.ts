@@ -41,6 +41,7 @@ export type Assessment = {
   maxSmile?: number;
   /** When the biggest smile happened, in ms from the start of the take. */
   maxSmileAtMs?: number;
+  smileTimeMs?: number;
   deadpanScore?: number;
   verdict?: string;
   assignment?: Assignment;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { biggestSmile, faceTime } from "@/lib/smile";
+import { biggestSmile, faceTime, smileTime } from "@/lib/smile";
 import { writeVerdict } from "@/lib/verdict";
 
 const timeline = (...smiles: number[]) => smiles.map((smile, i) => ({ atMs: i * 100, smile }));
@@ -23,6 +23,14 @@ describe("faceTime", () => {
     expect(faceTime([])).toBe(0);
     const inAndOut = [0, 100, 200, 3000, 3100].map((atMs) => ({ atMs, smile: 0 }));
     expect(faceTime(inAndOut)).toBe(300);
+  });
+});
+
+describe("smileTime", () => {
+  it("counts only the time spent smiling", () => {
+    expect(smileTime(timeline(0.1, 0.1, 0.6, 0.7, 0.6, 0.1, 0.1))).toBe(300);
+    expect(smileTime(timeline(0.1, 0.1, 0.9, 0.1, 0.1))).toBe(0);
+    expect(smileTime([])).toBe(0);
   });
 });
 

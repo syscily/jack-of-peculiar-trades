@@ -5,7 +5,7 @@ import { Seal } from "./Seal";
 type Assessment = NonNullable<AssessmentResponse["assessment"]>;
 
 export function Certificate({ assessment }: { assessment: Assessment }) {
-  const { laugh, laughStrength = 0, maxSmile = 0, maxSmileAtMs = 0, deadpanScore = 0 } = assessment;
+  const { laugh, laughStrength = 0, maxSmile = 0, maxSmileAtMs = 0, smileTimeMs = 0, deadpanScore = 0 } = assessment;
   return (
     <section className="certificate" aria-labelledby="certificate-heading">
       <p className="eyebrow">Certificate of Assessment</p>
@@ -30,8 +30,8 @@ export function Certificate({ assessment }: { assessment: Assessment }) {
           <dd>{maxSmile >= SMILE_THRESHOLD ? `Detected at ${(maxSmileAtMs / 1000).toFixed(1)} s` : "None detected"}</dd>
         </div>
         <div>
-          <dt>Most smiling at any moment</dt>
-          <dd>{percent(maxSmile)} / 100</dd>
+          <dt>Time spent smiling</dt>
+          <dd>{(smileTimeMs / 1000).toFixed(1)} s</dd>
         </div>
       </dl>
       <Seal className="seal" />

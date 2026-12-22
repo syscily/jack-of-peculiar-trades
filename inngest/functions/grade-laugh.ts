@@ -3,7 +3,7 @@ import { chooseAssignment, type Strategy } from "@/lib/assignment";
 import { LAUGH_THRESHOLD } from "@/lib/laughter";
 import { deadpanScore, inspectEvidence, laughStrength } from "@/lib/scoring";
 import { showStep } from "@/lib/show-step";
-import { biggestSmile, SMILE_THRESHOLD } from "@/lib/smile";
+import { biggestSmile, SMILE_THRESHOLD, smileTime } from "@/lib/smile";
 import { saveAssessment, saveStepStatus } from "@/lib/store";
 import { readEvidence } from "@/lib/validate";
 import { writeVerdict } from "@/lib/verdict";
@@ -81,7 +81,7 @@ export const gradeLaugh = inngest.createFunction(
     const { maxSmile } = await step.run("measure-smile", () =>
       showStep(assessmentId, "measure-smile", async () => {
         const { smile: maxSmile, atMs: maxSmileAtMs } = biggestSmile(smile.smileTimeline);
-        await saveAssessment(assessmentId, { maxSmile, maxSmileAtMs });
+        await saveAssessment(assessmentId, { maxSmile, maxSmileAtMs, smileTimeMs: smileTime(smile.smileTimeline) });
         return { maxSmile, maxSmileAtMs };
       }),
     );
