@@ -45,7 +45,7 @@ numbers only ────────────▶  /api/assessments/[id]/evid
 polls every 700 ms ◀──────  /api/assessments/[id] ◀── store      announce-certificate ──▶ certificate.issued
                                                                  defer(…)
 
-                                                               Inngest: score-improvement
+                                                               Inngest: score-take-2
 "Now laugh quieter." 5 s                                         wait-for-attempt   (paused)
 numbers only ────────────▶  /api/assessments/[id]/attempt ──▶   … assignment.attempted
                                                                  grade-attempt → scores for take 1's run
@@ -54,12 +54,12 @@ numbers only ────────────▶  /api/assessments/[id]/atte
 - **Is it a laugh?** After the take, a sound classifier (YAMNet) scores each second against 521 everyday sounds. Its six
   kinds of laughter are added up into one confidence, and below 0.02 it isn't a laugh. That's low because it is shy
   about quiet, straight-faced laughs; in tests, music and speech never passed 0.004. Crying babies can fool it.
-- **Benefit of the doubt.** Some real laughs sound like speech to it, so speech is graded instead of dismissed, for
-  half marks at most. Then, or if the classifier can't load, the certificate says "Laughter unverified."
-- **Laugh strength** is half how much it sounded like a laugh (loudness, if the classifier couldn't load) and half time
-  spent laughing. The live meter only shows loudness; it's just for fun.
-- **Deadpan Score** is laugh strength × (1 − biggest smile). MediaPipe's Face Landmarker scores the
-  corners of your mouth about ten times a second, in the browser.
+- **Deadpan Score** is out of 100: **70 for a straight face** (less your biggest smile, which MediaPipe's Face Landmarker
+  reads about ten times a second) and **30 for how sure the panel is that you laughed**. Any recognized laugh gets at
+  least 15 of those 30, since the classifier is so shy.
+- **Benefit of the doubt.** Some real laughs sound like speech to it, so speech is graded instead of dismissed, but
+  scores 50 at most. If the classifier can't load, the panel goes by loudness. Either way the certificate says
+  "Laughter unverified." The live meter only shows loudness; it's just for fun.
 - Keep your face in view for at least half of the take.
 - The page sends its numbers only once the panel is waiting for it. An event sent before a `waitForEvent` starts is
   missed.
@@ -70,23 +70,25 @@ A master can laugh any way on command. So the guild finds the most extreme thing
 pitch) and asks you to change it, still without smiling.
 
 - Every assignment has a target: 10 dB louder or quieter, twice or half as long, half as high again or a third lower.
-  A trait with no room to move both ways is skipped, so neither coaching strategy gets an impossible job.
-- **Improvement** is the share of the way you got to the target, from 0 to 1. Smile, or move the wrong way, and it's 0.
+  Only a trait with that much room both ways is picked, so every assignment is equally big, whichever coaching
+  strategy sets it.
+- Take 2 is a **hit** if it reaches the target, or goes past it, with a straight face. Anything else is a **miss**, and
+  the report says why: "Missed by 4 dB." A smile is always a miss, even on target.
 - If a take can't be graded (silence, no face), you may try it again. If you never try, no score is written: the guild
   doesn't know whether its coaching worked, which isn't the same as knowing it failed.
 
 ## Agent evals, in full
 
-The thing being evaluated is the guild's coaching. Which advice helps people improve: do the **opposite** of your most
-extreme trait, or **more** of the same?
+The thing being evaluated is the guild's coaching. Which advice hits the target more often: do the **opposite** of your
+most extreme trait, or **more** of the same?
 
-1. **Score now.** `step.score` records take 1's `real-laugh`, `laugh-strength`, `deadpan-score` and
+1. **Score now.** `step.score` records take 1's `real-laugh`, `laugh-certainty`, `deadpan-score` and
    `no-smile-detected`.
 2. **Experiment.** `group.experiment` gives each run one of the two strategies at random, and it keeps it on retries.
 3. **Score later.** Nobody knows yet whether the coaching worked, so `grade-laugh` defers a scorer and ends. The scorer
-   waits for take 2, then credits `improvement` (and its two parts) to take 1's run and to its strategy.
+   waits for take 2, then returns one yes or no, `hit-target`. Inngest credits it to take 1's run and to its strategy.
 
-Inngest Cloud shows scores by strategy. The page's **Ongoing research** panel shows the same averages from our own
+Inngest Cloud shows scores by strategy. The page's **Ongoing research** panel shows the same hit rates from our own
 store. With few attempts, a lead is mostly luck.
 
 ## The primitives so far
@@ -96,7 +98,7 @@ store. With few attempts, a lead is mostly luck.
 | Durable steps | Each step's result is saved, so a retry never regrades finished work | `inngest/functions/grade-laugh.ts` |
 | Wait for event | The run pauses until your laugh arrives, or 60 seconds pass and the panel goes home | `wait-for-evidence` in `grade-laugh.ts` |
 | Fail fast | `NonRetriableError` stops a take that can never be graded: a sound that isn't laughter, silence, no face for most of it, or missing or broken data. Retrying would only hear the same music again. `onFailure` then tells you why | `check-evidence` in `grade-laugh.ts`; the rules are in `lib/scoring.ts` |
-| Agent evals | Scores each take, and tests which of two coaching strategies improves take 2 | `step.score` and `choose-coaching` in `grade-laugh.ts`; the deferred scorer in `score-improvement.ts` |
+| Agent evals | Scores each take, and tests which of two coaching strategies gets more hits in take 2 | `step.score` and `choose-coaching` in `grade-laugh.ts`; the deferred scorer in `score-take-2.ts` |
 
 Still to come: invoke, throttling, debounce, concurrency keys, priority, fan-out, batching, and sleep
 and cancel.

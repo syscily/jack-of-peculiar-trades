@@ -1,7 +1,7 @@
 import { experiment, NonRetriableError } from "inngest";
 import { chooseAssignment, type Strategy } from "@/lib/assignment";
 import { isLaughter } from "@/lib/laughter";
-import { deadpanScore, inspectEvidence, laughStrength } from "@/lib/scoring";
+import { deadpanScore, inspectEvidence, laughCertainty } from "@/lib/scoring";
 import { showStep } from "@/lib/show-step";
 import { biggestSmile, SMILE_THRESHOLD, smileTime } from "@/lib/smile";
 import { saveAssessment, saveStepStatus } from "@/lib/store";
@@ -9,7 +9,7 @@ import { readEvidence } from "@/lib/validate";
 import { writeVerdict } from "@/lib/verdict";
 import { inngest } from "../client";
 import { assessmentStarted, certificateIssued, evidenceSubmitted } from "../events";
-import { scoreImprovement } from "./score-improvement";
+import { scoreTake2 } from "./score-take-2";
 
 export const gradeLaugh = inngest.createFunction(
   {
@@ -72,8 +72,8 @@ export const gradeLaugh = inngest.createFunction(
 
     const strength = await step.run("measure-laugh", () =>
       showStep(assessmentId, "measure-laugh", async () => {
-        const result = laughStrength(laugh);
-        await saveAssessment(assessmentId, { laughStrength: result });
+        const result = laughCertainty(laugh);
+        await saveAssessment(assessmentId, { laughCertainty: result });
         return result;
       }),
     );
@@ -94,12 +94,12 @@ export const gradeLaugh = inngest.createFunction(
       }),
     );
 
-    await step.score("record-laugh-strength", { name: "laugh-strength", value: strength });
+    await step.score("record-laugh-certainty", { name: "laugh-certainty", value: strength });
     await step.score("record-deadpan-score", { name: "deadpan-score", value: score });
     await step.score("record-straight-face", { name: "no-smile-detected", value: maxSmile < SMILE_THRESHOLD });
 
     const verdict = await step.run("write-verdict", () =>
-      showStep(assessmentId, "write-verdict", async () => writeVerdict({ laughStrength: strength, maxSmile })),
+      showStep(assessmentId, "write-verdict", async () => writeVerdict({ laughCertainty: strength, maxSmile })),
     );
 
     const assignBy = (strategy: Strategy) =>
@@ -129,7 +129,7 @@ export const gradeLaugh = inngest.createFunction(
 
     // Starts when this run ends. Its score is credited to this run and to the strategy it was given.
     defer("score-take-2", {
-      function: scoreImprovement,
+      function: scoreTake2,
       data: { assessmentId, assignment },
       experiment: experimentRef,
     });

@@ -37,7 +37,7 @@ export type Assessment = {
   apprenticeId: string;
   status: AssessmentStatus;
   laugh?: Laugh;
-  laughStrength?: number;
+  laughCertainty?: number;
   maxSmile?: number;
   /** When the biggest smile happened, in ms from the start of the take. */
   maxSmileAtMs?: number;
@@ -50,8 +50,8 @@ export type Assessment = {
   dismissal?: string;
 };
 
-/** Attempts so far under each coaching strategy, and their average improvement. */
-export type Research = Record<Strategy, { attempts: number; average: number }>;
+/** Attempts so far under each coaching strategy, and how many were hits. */
+export type Research = Record<Strategy, { attempts: number; hits: number }>;
 
 export type StepStatuses = Record<string, StepStatus>;
 

@@ -70,15 +70,14 @@ export async function getStepStatuses(assessmentId: string): Promise<StepStatuse
 }
 
 /** Filed under the assessment's id, so a retried step can't count the same attempt twice. */
-export async function saveImprovement(strategy: Strategy, assessmentId: string, improvement: number): Promise<void> {
-  await write(`research:${strategy}`, { [assessmentId]: improvement }, 90 * ONE_DAY);
+export async function saveResult(strategy: Strategy, assessmentId: string, hit: boolean): Promise<void> {
+  await write(`hits:${strategy}`, { [assessmentId]: hit }, 90 * ONE_DAY);
 }
 
 export async function getResearch(): Promise<Research> {
   const summarize = async (strategy: Strategy) => {
-    const improvements = Object.values((await read<Record<string, number>>(`research:${strategy}`)) ?? {});
-    const total = improvements.reduce((sum, improvement) => sum + improvement, 0);
-    return { attempts: improvements.length, average: total / (improvements.length || 1) };
+    const results = Object.values((await read<Record<string, boolean>>(`hits:${strategy}`)) ?? {});
+    return { attempts: results.length, hits: results.filter(Boolean).length };
   };
   const [opposite, more] = await Promise.all([summarize("opposite"), summarize("more")]);
   return { opposite, more };

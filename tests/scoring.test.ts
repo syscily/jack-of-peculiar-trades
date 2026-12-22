@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deadpanScore, inspectEvidence, laughStrength } from "@/lib/scoring";
+import { deadpanScore, inspectEvidence, laughCertainty } from "@/lib/scoring";
 import type { Laugh, Smile } from "@/lib/types";
 import { readEvidence } from "@/lib/validate";
 
@@ -53,28 +53,32 @@ describe("inspectEvidence", () => {
   });
 });
 
-describe("laughStrength", () => {
-  it("lets a quiet real laugh score well", () => {
-    expect(laughStrength({ ...hearty, avgDb: -48 })).toBe(1);
+describe("laughCertainty", () => {
+  it("gives any recognized laugh at least half, however quiet", () => {
+    expect(laughCertainty({ ...hearty, laughConfidence: 0.04, avgDb: -48 })).toBe(0.54);
+    expect(laughCertainty(hearty)).toBe(1);
   });
 
-  it("gives a shy but recognized laugh more than one that sounded like speech", () => {
-    expect(laughStrength({ ...hearty, laughConfidence: 0.04 })).toBe(0.77);
-    expect(laughStrength({ ...hearty, laughConfidence: 0 })).toBe(0.5);
+  it("gives nothing for speech", () => {
+    expect(laughCertainty({ ...hearty, laughConfidence: 0 })).toBe(0);
   });
 
-  it("gives loudness no credit unless the classifier couldn't run", () => {
-    expect(laughStrength({ ...hearty, laughConfidence: 0 })).toBe(0.5);
-    expect(laughStrength({ ...hearty, laughConfidence: null })).toBe(1);
-    expect(laughStrength({ ...hearty, laughConfidence: null, avgDb: -35, durationMs: 1500 })).toBe(0.5);
+  it("goes by loudness if the classifier couldn't run", () => {
+    expect(laughCertainty({ ...hearty, laughConfidence: null, avgDb: -35 })).toBe(0.5);
   });
 });
 
 describe("deadpanScore", () => {
-  it("rewards laughing and punishes smiling", () => {
-    expect(deadpanScore(0.8, 0)).toBe(0.8);
-    expect(deadpanScore(0.8, 0.5)).toBe(0.4);
-    expect(deadpanScore(0.8, 1)).toBe(0);
+  it("is 70 points for a straight face and 30 for laughing", () => {
+    expect(deadpanScore(1, 0)).toBe(1);
+    expect(deadpanScore(1, 1)).toBe(0.3);
+    expect(deadpanScore(0.54, 0)).toBe(0.86);
+    expect(deadpanScore(1, 0.33)).toBe(0.77);
+  });
+
+  it("stops at 50 for speech", () => {
+    expect(deadpanScore(0, 0)).toBe(0.5);
+    expect(deadpanScore(0, 0.8)).toBe(0.14);
   });
 });
 

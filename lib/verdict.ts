@@ -1,11 +1,11 @@
 import { SMILE_THRESHOLD } from "./smile";
 
 /** The panel's verdict on take 1, from a template. */
-export function writeVerdict({ laughStrength, maxSmile }: { laughStrength: number; maxSmile: number }): string {
+export function writeVerdict({ laughCertainty, maxSmile }: { laughCertainty: number; maxSmile: number }): string {
   if (maxSmile >= SMILE_THRESHOLD) {
     return "A smile was observed. The panel does not take this personally, but it has taken it down.";
   }
-  if (laughStrength < 0.4) {
+  if (laughCertainty < 0.4) {
     return "The face was correct. The laugh was closer to a rumor. The panel requests more of it.";
   }
   return "A real laugh on an unmoved face. The panel finds nothing to correct, which is itself irritating.";

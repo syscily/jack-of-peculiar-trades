@@ -27,9 +27,9 @@ export function measureFrame(samples: Float32Array, sampleRate: number): Frame {
   };
 }
 
-/** The note, from 80 to 1000 Hz, or null for noise. Finds how far the sound must shift to line up with itself. */
+/** The note, from 80 to 1600 Hz, or null if there is no clear one. Finds how far the sound must shift to line up with itself. */
 export function measurePitch(samples: Float32Array, sampleRate: number): number | null {
-  const shortest = Math.floor(sampleRate / 1000);
+  const shortest = Math.floor(sampleRate / 1600);
   const longest = Math.min(Math.ceil(sampleRate / 80), samples.length >> 1);
   const match = (shift: number) => {
     let product = 0;
@@ -46,7 +46,7 @@ export function measurePitch(samples: Float32Array, sampleRate: number): number 
   let start = 0;
   while (matches[start + 1] <= matches[start]) start++;
   const best = Math.max(...matches.slice(start));
-  if (best < 0.6) return null;
+  if (best < 0.8) return null;
 
   // Two whole waves line up as well as one, so take the first good match and climb to its top.
   let peak = matches.findIndex((value, i) => i >= start && value >= best * 0.9);

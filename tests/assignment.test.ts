@@ -1,8 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { chooseAssignment, directionOf, gradeAttempt, inUnits } from "@/lib/assignment";
+import {
+  type Assignment,
+  changeSince,
+  chooseAssignment,
+  directionOf,
+  explain,
+  gradeAttempt,
+  inUnits,
+  type Trait,
+} from "@/lib/assignment";
 import type { Laugh, Smile } from "@/lib/types";
 
-const ordinary: Laugh = { durationMs: 2500, avgDb: -30, peakDb: -15, pitchHz: 300, laughConfidence: 0.9, heardInstead: null };
+const ordinary: Laugh = { durationMs: 1500, avgDb: -30, peakDb: -15, pitchHz: 300, laughConfidence: 0.9, heardInstead: null };
 const face = (smile: number): Smile => ({ maxSmile: smile, smileTimeline: [0, 1, 2].map((i) => ({ atMs: i * 100, smile })) });
 
 describe("chooseAssignment", () => {
@@ -15,15 +24,17 @@ describe("chooseAssignment", () => {
     expect(directionOf(chooseAssignment("opposite", short))).toBe("longer");
     expect(directionOf(chooseAssignment("more", short))).toBe("shorter");
 
-    const high = { ...ordinary, pitchHz: 600 };
+    const high = { ...ordinary, pitchHz: 500 };
     expect(directionOf(chooseAssignment("opposite", high))).toBe("lower");
     expect(directionOf(chooseAssignment("more", high))).toBe("higher");
   });
 
-  it("never asks for more than a take or a voice allows", () => {
-    expect(chooseAssignment("more", { ...ordinary, durationMs: 4000 }).target).toBe(5000);
-    expect(chooseAssignment("more", { ...ordinary, durationMs: 5000 }).trait).not.toBe("length");
-    expect(chooseAssignment("more", { ...ordinary, pitchHz: 1000 }).trait).not.toBe("pitch");
+  it("only picks a trait with a whole step of room both ways", () => {
+    const long = (durationMs: number) => chooseAssignment("more", { ...ordinary, durationMs });
+    expect(long(2500)).toMatchObject({ trait: "length", target: 5000 });
+    expect(long(2600).trait).not.toBe("length");
+    expect(chooseAssignment("opposite", { ...ordinary, durationMs: 500 }).trait).not.toBe("length");
+    expect(chooseAssignment("more", { ...ordinary, pitchHz: 700 }).trait).not.toBe("pitch");
   });
 
   it("copes without a clear note", () => {
@@ -32,21 +43,48 @@ describe("chooseAssignment", () => {
 });
 
 describe("gradeAttempt", () => {
-  const quieter = { strategy: "opposite", trait: "loudness", before: -12, target: -22 } as const;
+  const louder = { strategy: "opposite", trait: "loudness", before: -36, target: -26 } as const;
+  const report = (assignment: Assignment, laugh: Partial<Laugh>, smile = face(0.1)) => {
+    const attempt = gradeAttempt(assignment, { ...ordinary, ...laugh }, smile);
+    return [attempt.hit ? "HIT" : "MISS", explain(assignment, attempt)];
+  };
 
-  it("scores the share of the way to the target", () => {
-    expect(gradeAttempt(quieter, { ...ordinary, avgDb: -17 }, face(0.1)).improvement).toBe(0.5);
-    expect(gradeAttempt(quieter, { ...ordinary, avgDb: -40 }, face(0.1)).improvement).toBe(1);
+  it("is a hit at the target or beyond, with a straight face", () => {
+    const hit = ["HIT", "You reached the target with a straight face."];
+    expect(report(louder, { avgDb: -26 })).toEqual(hit);
+    expect(report(louder, { avgDb: -20 })).toEqual(hit);
+    expect(report({ ...louder, before: -16 }, { avgDb: -30 })).toEqual(hit);
+    expect(report({ ...louder, trait: "length", before: 1200, target: 600 }, { durationMs: 550 })).toEqual(hit);
+    expect(report({ ...louder, trait: "pitch", before: 300, target: 450 }, { pitchHz: 460 })).toEqual(hit);
   });
 
-  it("gives nothing for the wrong direction, or for barely moving", () => {
-    expect(gradeAttempt(quieter, { ...ordinary, avgDb: -6 }, face(0.1))).toMatchObject({ moved: false, improvement: 0 });
-    expect(gradeAttempt(quieter, { ...ordinary, avgDb: -12.5 }, face(0.1))).toMatchObject({ moved: false, improvement: 0 });
+  it("is a miss by distance, in the trait's own units", () => {
+    expect(report(louder, { avgDb: -30 })).toEqual(["MISS", "Missed by 4 dB."]);
+    expect(report(louder, { avgDb: -40 })).toEqual(["MISS", "Missed by 14 dB."]);
+    expect(report({ ...louder, trait: "length", before: 1200, target: 2400 }, { durationMs: 1800 })[1]).toBe("Missed by 0.6 s.");
+    expect(report({ ...louder, trait: "pitch", before: 300, target: 450 }, { pitchHz: 401 })[1]).toBe("Missed by 2 semitones.");
+    expect(report({ ...louder, trait: "pitch", before: 300, target: 450 }, { pitchHz: 445 })[1]).toBe("Missed by less than a semitone.");
   });
 
-  it("gives nothing if the face gave way", () => {
-    const smiled = gradeAttempt(quieter, { ...ordinary, avgDb: -22 }, face(0.8));
-    expect(smiled).toMatchObject({ moved: true, straightFace: false, improvement: 0 });
+  it("never misses a target it appears to have reached", () => {
+    expect(report(louder, { avgDb: -26.4 })[0]).toBe("HIT");
+    expect(report(louder, { avgDb: -26.6 })).toEqual(["MISS", "Missed by 1 dB."]);
+  });
+
+  it("is a miss by smile, even at the target", () => {
+    const grin = { maxSmile: 0.8, smileTimeline: [0.1, 0.8, 0.8, 0.1].map((smile, i) => ({ atMs: 2200 + i * 100, smile })) };
+    expect(report(louder, { avgDb: -26 }, grin)).toEqual(["MISS", "Target reached, but you smiled at 2.3 s."]);
+    expect(report(louder, { avgDb: -30 }, grin)).toEqual(["MISS", "You smiled at 2.3 s, and missed by 4 dB."]);
+  });
+});
+
+describe("changeSince", () => {
+  it("says what changed since take 1", () => {
+    const from = (trait: Trait, before: number) => ({ strategy: "more", trait, before, target: 0 }) as const;
+    expect(changeSince(from("loudness", -36), -30)).toBe("6 dB louder");
+    expect(changeSince(from("length", 1200), 800)).toBe("0.4 s shorter");
+    expect(changeSince(from("pitch", 300), 400)).toBe("5 semitones higher");
+    expect(changeSince(from("loudness", -36), -36.2)).toBe("no change");
   });
 });
 

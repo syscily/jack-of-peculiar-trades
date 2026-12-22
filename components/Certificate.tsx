@@ -1,12 +1,13 @@
 import { isLaughter } from "@/lib/laughter";
 import type { AssessmentResponse } from "@/lib/types";
+import { FACE_POINTS, facePoints, LAUGH_POINTS, laughPoints, SPEECH_CAP } from "@/lib/scoring";
 import { SMILE_THRESHOLD } from "@/lib/smile";
 import { Seal } from "./Seal";
 
 type Assessment = NonNullable<AssessmentResponse["assessment"]>;
 
 export function Certificate({ assessment }: { assessment: Assessment }) {
-  const { laugh, laughStrength = 0, maxSmile = 0, maxSmileAtMs = 0, smileTimeMs = 0, deadpanScore = 0 } = assessment;
+  const { laugh, laughCertainty = 0, maxSmile = 0, maxSmileAtMs = 0, smileTimeMs = 0, deadpanScore = 0 } = assessment;
   return (
     <section className="certificate" aria-labelledby="certificate-heading">
       <p className="eyebrow">Certificate of Assessment</p>
@@ -16,11 +17,23 @@ export function Certificate({ assessment }: { assessment: Assessment }) {
         <span className="score-label">Deadpan Score, out of 100</span>
       </p>
       <p className="verdict">“{assessment.verdict}”</p>
-      {laugh && !isLaughter(laugh) && <p className="unverified">Laughter unverified.</p>}
+      {laugh && !isLaughter(laugh) && (
+        <p className="unverified">
+          Laughter unverified.{laugh.laughConfidence !== null && ` It sounded like speech, which scores ${SPEECH_CAP} at most.`}
+        </p>
+      )}
       <dl>
         <div>
-          <dt>Laugh strength</dt>
-          <dd>{percent(laughStrength)} / 100</dd>
+          <dt>For a straight face</dt>
+          <dd>
+            {facePoints(maxSmile)} / {FACE_POINTS}
+          </dd>
+        </div>
+        <div>
+          <dt>For laughing</dt>
+          <dd>
+            {laughPoints(laughCertainty)} / {LAUGH_POINTS}
+          </dd>
         </div>
         <div>
           <dt>Time spent laughing</dt>

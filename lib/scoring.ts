@@ -5,8 +5,11 @@ import { readEvidence } from "./validate";
 
 export const TAKE_MS = 5000;
 
-/** Three seconds of solid laughter is plenty. */
-const FULL_LAUGH_MS = 3000;
+/** The Deadpan Score is out of 100: mostly for not smiling, the rest for laughing. */
+export const FACE_POINTS = 70;
+export const LAUGH_POINTS = 30;
+export const SPEECH_CAP = 50;
+
 const QUIETEST_DB = -50;
 const LOUDEST_DB = -20;
 /** YAMNet is rarely surer than this, even about a hearty laugh, so this earns full marks. */
@@ -38,20 +41,29 @@ function reasonToDismiss({ laugh, smile }: Evidence): string | null {
   return null;
 }
 
-/** How much of a laugh it was, from 0 to 1: half for sounding like one, half for staying power. */
-export function laughStrength(laugh: Laugh): number {
-  return round((likeness(laugh) + clamp(laugh.durationMs / FULL_LAUGH_MS)) / 2);
+/**
+ * How sure the panel is that it was a laugh, from 0 to 1. A recognized laugh gets at least half, because YAMNet is
+ * shy about real ones, and one that sounded like speech gets nothing. Goes by loudness if YAMNet couldn't run.
+ */
+export function laughCertainty(laugh: Laugh): number {
+  if (laugh.laughConfidence === null) return round(clamp((laugh.avgDb - QUIETEST_DB) / (LOUDEST_DB - QUIETEST_DB)));
+  return isLaughter(laugh) ? round(0.5 + clamp(laugh.laughConfidence / FULL_CONFIDENCE) / 2) : 0;
 }
 
-/** A recognized laugh earns at least half of these marks, and one that sounded like speech earns none. */
-function likeness(laugh: Laugh): number {
-  if (laugh.laughConfidence === null) return clamp((laugh.avgDb - QUIETEST_DB) / (LOUDEST_DB - QUIETEST_DB));
-  return isLaughter(laugh) ? 0.5 + clamp(laugh.laughConfidence / FULL_CONFIDENCE) / 2 : 0;
+/** Points for a straight face, out of 70. */
+export function facePoints(maxSmile: number): number {
+  return Math.round(FACE_POINTS * (1 - clamp(maxSmile)));
 }
 
-/** A strong laugh with no smile scores 1. Smiling takes it away again. */
-export function deadpanScore(strength: number, maxSmile: number): number {
-  return round(strength * (1 - clamp(maxSmile)));
+/** Points for laughing, out of 30. */
+export function laughPoints(certainty: number): number {
+  return Math.round(LAUGH_POINTS * clamp(certainty));
+}
+
+/** The two added together, from 0 to 1. Talking with a straight face shouldn't score well, so speech is capped. */
+export function deadpanScore(certainty: number, maxSmile: number): number {
+  const points = facePoints(maxSmile) + laughPoints(certainty);
+  return (certainty === 0 ? Math.min(points, SPEECH_CAP) : points) / 100;
 }
 
 function clamp(value: number): number {

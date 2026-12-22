@@ -16,18 +16,14 @@ export function Research({ graded }: { graded: boolean }) {
   return (
     <section className="panel" aria-labelledby="research-heading">
       <h2 id="research-heading">Ongoing research</h2>
-      <p>After take 1, the guild coaches each apprentice in one of two ways, at random. Which one helps more?</p>
+      <p>After take 1, the guild coaches each apprentice in one of two ways, at random. Which one hits the target more often?</p>
       <ul className="steps">
         {STRATEGIES.map(({ id, name }) => {
-          const { attempts, average } = findings?.[id] ?? { attempts: 0, average: 0 };
+          const { attempts, hits } = findings?.[id] ?? { attempts: 0, hits: 0 };
           return (
             <li key={id}>
               <span>{name}</span>
-              <span>
-                {attempts === 0
-                  ? "No attempts yet"
-                  : `${Math.round(average * 100)} / 100 over ${attempts} ${attempts === 1 ? "attempt" : "attempts"}`}
-              </span>
+              <span>{attempts === 0 ? "No attempts yet" : `${hits} of ${attempts} hit`}</span>
             </li>
           );
         })}
