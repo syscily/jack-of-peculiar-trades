@@ -88,8 +88,7 @@ most extreme trait, or **more** of the same?
 3. **Score later.** Nobody knows yet whether the coaching worked, so `grade-laugh` defers a scorer and ends. The scorer
    waits for take 2, then returns one yes or no, `hit-target`. Inngest credits it to take 1's run and to its strategy.
 
-Inngest Cloud shows scores by strategy. The page's **Ongoing research** panel shows the same hit rates from our own
-store. With few attempts, a lead is mostly luck.
+Inngest Cloud shows the hit rate for each strategy. With few attempts, a lead is mostly luck.
 
 ## The primitives so far
 
@@ -116,7 +115,7 @@ and cancel.
 | `public/models/yamnet.tflite` | The sound classifier, by Google (Apache 2.0) |
 | `lib/scoring.ts`, `lib/verdict.ts` | What can be graded, take 1's marks and the panel's words |
 | `lib/assignment.ts` | Choosing the assignment, and grading take 2 |
-| `lib/store.ts` | What the guild remembers, for 24 hours (90 days for the research): Upstash Redis, or memory in local dev |
+| `lib/store.ts` | What the guild remembers, for 24 hours: Upstash Redis, or memory in local dev |
 
 ## Checks
 

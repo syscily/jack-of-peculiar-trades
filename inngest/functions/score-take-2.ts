@@ -2,7 +2,7 @@ import { staticSchema } from "inngest";
 import { createScorer } from "inngest/experimental";
 import { type Assignment, gradeAttempt } from "@/lib/assignment";
 import { showStep } from "@/lib/show-step";
-import { saveAssessment, saveResult, saveStepStatus } from "@/lib/store";
+import { saveAssessment, saveStepStatus } from "@/lib/store";
 import { inngest } from "../client";
 import { assignmentAttempted } from "../events";
 
@@ -32,7 +32,6 @@ export const scoreTake2 = createScorer(
       await saveStepStatus(assessmentId, "wait-for-attempt", "completed");
       return showStep(assessmentId, "grade-attempt", async () => {
         const result = gradeAttempt(assignment, attempt.data.laugh, attempt.data.smile);
-        await saveResult(assignment.strategy, assessmentId, result.hit);
         await saveAssessment(assessmentId, { attempt: result });
         return result;
       });

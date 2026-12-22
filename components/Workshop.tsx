@@ -14,7 +14,6 @@ import { AssignmentReport } from "./AssignmentReport";
 import { Certificate } from "./Certificate";
 import { Dismissal } from "./Dismissal";
 import { Meter } from "./Meter";
-import { Research } from "./Research";
 import { UnderTheHood } from "./UnderTheHood";
 import { useAssessmentProgress } from "./use-assessment-progress";
 
@@ -190,7 +189,6 @@ export function Workshop() {
       {assessment?.status === "issued" && <Certificate assessment={assessment} />}
       {assessment?.status === "dismissed" && <Dismissal reason={assessment.dismissal} />}
 
-      <Research graded={Boolean(attempt)} />
       <UnderTheHood progress={progress} />
     </>
   );

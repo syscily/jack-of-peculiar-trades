@@ -1,4 +1,4 @@
-import type { Assignment, Attempt, Strategy } from "./assignment";
+import type { Assignment, Attempt } from "./assignment";
 import type { SmileReading } from "./smile";
 
 /** What the microphone measured. No audio ever leaves the page, only these numbers. */
@@ -49,9 +49,6 @@ export type Assessment = {
   /** Why no certificate was issued. */
   dismissal?: string;
 };
-
-/** Attempts so far under each coaching strategy, and how many were hits. */
-export type Research = Record<Strategy, { attempts: number; hits: number }>;
 
 export type StepStatuses = Record<string, StepStatus>;
 

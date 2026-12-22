@@ -1,6 +1,5 @@
 import { Redis } from "@upstash/redis";
-import type { Strategy } from "./assignment";
-import type { Assessment, Research, StepStatus, StepStatuses } from "./types";
+import type { Assessment, StepStatus, StepStatuses } from "./types";
 
 /*
  * Everything the guild remembers. Uses Upstash Redis when its env vars are set,
@@ -26,9 +25,9 @@ function memory(): Map<string, Fields> {
   return (shared.__guildMemory ??= new Map());
 }
 
-async function write(key: string, fields: Fields, keepSeconds = ONE_DAY): Promise<void> {
+async function write(key: string, fields: Fields): Promise<void> {
   if (redis) {
-    await redis.multi().hset(key, box(fields)).expire(key, keepSeconds).exec();
+    await redis.multi().hset(key, box(fields)).expire(key, ONE_DAY).exec();
   } else {
     memory().set(key, { ...memory().get(key), ...fields });
   }
@@ -67,20 +66,6 @@ export async function saveStepStatus(assessmentId: string, stepId: string, statu
 
 export async function getStepStatuses(assessmentId: string): Promise<StepStatuses> {
   return (await read<StepStatuses>(`steps:${assessmentId}`)) ?? {};
-}
-
-/** Filed under the assessment's id, so a retried step can't count the same attempt twice. */
-export async function saveResult(strategy: Strategy, assessmentId: string, hit: boolean): Promise<void> {
-  await write(`hits:${strategy}`, { [assessmentId]: hit }, 90 * ONE_DAY);
-}
-
-export async function getResearch(): Promise<Research> {
-  const summarize = async (strategy: Strategy) => {
-    const results = Object.values((await read<Record<string, boolean>>(`hits:${strategy}`)) ?? {});
-    return { attempts: results.length, hits: results.filter(Boolean).length };
-  };
-  const [opposite, more] = await Promise.all([summarize("opposite"), summarize("more")]);
-  return { opposite, more };
 }
 
 /** Notes that this apprentice has been here, and says whether it was their first time. */
