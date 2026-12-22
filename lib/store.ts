@@ -68,10 +68,10 @@ export async function getStepStatuses(assessmentId: string): Promise<StepStatuse
   return (await read<StepStatuses>(`steps:${assessmentId}`)) ?? {};
 }
 
-/** Notes that this apprentice has been here, and says whether it was their first time. */
-export async function isFirstVisit(apprenticeId: string): Promise<boolean> {
+/** Notes that this apprentice has begun an assessment, and returns the id of their last one, or null if this is the first. */
+export async function recordVisit(apprenticeId: string, assessmentId: string): Promise<string | null> {
   const key = `apprentice:${apprenticeId}`;
-  const seen = await read(key);
-  await write(key, { lastSeenAt: new Date().toISOString() });
-  return seen === null;
+  const last = await read<{ assessmentId?: string }>(key);
+  await write(key, { assessmentId });
+  return last?.assessmentId ?? null;
 }

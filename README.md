@@ -45,6 +45,10 @@ numbers only ────────────▶  /api/assessments/[id]/evid
 polls every 700 ms ◀──────  /api/assessments/[id] ◀── store      announce-certificate ──▶ certificate.issued
                                                                  defer(…)
 
+                                                               Inngest: schedule-retake
+Halftime, 10 s                                                   sleepUntil the stored wake time
+"I'm ready now" ─────────▶  /api/assessments/[id]/ready ─────▶ retake.started-early  (cancels it)
+
                                                                Inngest: score-take-2
 "Now laugh quieter." 5 s                                         wait-for-attempt   (paused)
 numbers only ────────────▶  /api/assessments/[id]/attempt ──▶   … assignment.attempted
@@ -100,15 +104,16 @@ Inngest Cloud shows the hit rate for each strategy. With few attempts, a lead is
 | Agent evals | Scores each take, and tests which of two coaching strategies gets more hits in take 2 | `step.score` and `choose-coaching` in `grade-laugh.ts`; the deferred scorer in `score-take-2.ts` |
 | Invoke | `grade-laugh` calls `panel-chair` for the verdict and waits for the answer. The chair has its own retries, so a stumble never regrades the laugh | `ask-panel-chair` in `grade-laugh.ts` |
 | Throttling | The chair writes 10 verdicts a minute. In a rush, the first 10 are quick and then it takes one every 6 seconds. The rest wait in line instead of being turned away | `throttle` in `inngest/functions/panel-chair.ts` |
+| Sleep and cancel | Halftime. After your certificate, `schedule-retake` stores a wake time 10 seconds away and uses `sleepUntil` to pause until then, so a refresh rejoins the same countdown. "I'm ready now" cancels it (`match` on the assessment), and so does starting over (`if` on the apprentice) | `inngest/functions/schedule-retake.ts` |
+| Cancel, again | Starting over also cancels a grading run you abandoned. Its `if` compares the assessments too, so a new run can't cancel itself | `cancelOn` in `grade-laugh.ts` |
 
-Still to come: debounce, concurrency keys, priority, fan-out, batching, and sleep
-and cancel.
+Still to come: debounce, concurrency keys, priority, fan-out and batching.
 
 ## Files
 
 | Path | What it does |
 | --- | --- |
-| `inngest/` | The client, the events and the three functions |
+| `inngest/` | The client, the events and the four functions |
 | `app/api/` | Serves Inngest; starts an assessment, accepts evidence, reports progress |
 | `components/Workshop.tsx` | The assessment, from Start to certificate |
 | `lib/senses.ts` | Opens the camera and microphone, and takes readings from both |
@@ -117,6 +122,7 @@ and cancel.
 | `public/models/yamnet.tflite` | The sound classifier, by Google (Apache 2.0) |
 | `lib/scoring.ts`, `lib/verdict.ts` | What can be graded, take 1's marks and the panel's words |
 | `lib/assignment.ts` | Choosing the assignment, and grading take 2 |
+| `lib/halftime.ts`, `lib/progress.ts` | The coach's speeches and the countdown; what the page says about a cancelled run |
 | `lib/store.ts` | What the guild remembers, for 24 hours: Upstash Redis, or memory in local dev |
 
 ## Checks

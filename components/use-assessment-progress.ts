@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { fetchAssessment } from "@/lib/guild-api";
+import { wasReplaced } from "@/lib/progress";
 import type { AssessmentResponse } from "@/lib/types";
 
 const POLL_MS = 700;
@@ -36,6 +37,7 @@ export function useAssessmentProgress(assessmentId: string | null): AssessmentRe
 }
 
 function isFinished({ assessment, steps }: AssessmentResponse): boolean {
+  if (wasReplaced(assessment)) return true;
   const take2IsOver = Boolean(assessment?.attempt) || steps["wait-for-attempt"] === "timed out";
   const settled = assessment?.status === "dismissed" || (assessment?.status === "issued" && take2IsOver);
   return settled && !Object.values(steps).includes("running");

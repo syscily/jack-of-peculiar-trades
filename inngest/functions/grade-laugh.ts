@@ -1,5 +1,5 @@
 import { experiment, NonRetriableError } from "inngest";
-import { chooseAssignment, type Strategy } from "@/lib/assignment";
+import { chooseAssignment, directionOf, type Strategy } from "@/lib/assignment";
 import { isLaughter } from "@/lib/laughter";
 import { deadpanScore, inspectEvidence, laughCertainty } from "@/lib/scoring";
 import { showStep } from "@/lib/show-step";
@@ -15,6 +15,13 @@ export const gradeLaugh = inngest.createFunction(
   {
     id: "grade-laugh",
     triggers: [assessmentStarted],
+    // Cancel: starting again abandons the last attempt. The second condition keeps a run from cancelling itself.
+    cancelOn: [
+      {
+        event: assessmentStarted,
+        if: "event.data.apprenticeId == async.data.apprenticeId && event.data.assessmentId != async.data.assessmentId",
+      },
+    ],
     // Runs once if grading fails for good, so the apprentice is told why.
     onFailure: async ({ event, error, step }) => {
       const { assessmentId } = event.data.event.data;
@@ -129,7 +136,13 @@ export const gradeLaugh = inngest.createFunction(
 
     await step.sendEvent(
       "announce-certificate",
-      certificateIssued.create({ assessmentId, apprenticeId, deadpanScore: score, verdict }),
+      certificateIssued.create({
+        assessmentId,
+        apprenticeId,
+        deadpanScore: score,
+        verdict,
+        direction: directionOf(assignment),
+      }),
     );
 
     // Starts when this run ends. Its score is credited to this run and to the strategy it was given.

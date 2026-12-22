@@ -1,3 +1,4 @@
+import { retakeStatus, wasReplaced } from "@/lib/progress";
 import type { AssessmentResponse } from "@/lib/types";
 
 type Step = { id: string; primitive: string; about: string };
@@ -29,6 +30,10 @@ const SCORE_TAKE_2: Step[] = [
 
 /** Shows each step of the workflow as Inngest runs it. */
 export function UnderTheHood({ progress }: { progress: AssessmentResponse | null }) {
+  const retake = (progress && retakeStatus(progress, (iso) => new Date(iso).toLocaleTimeString())) ?? {
+    status: "not started",
+    about: "Sleeps through halftime, then opens take 2.",
+  };
   return (
     <section className="panel" aria-labelledby="hood-heading">
       <h2 id="hood-heading">Under the hood</h2>
@@ -41,7 +46,19 @@ export function UnderTheHood({ progress }: { progress: AssessmentResponse | null
       </p>
       <StepList steps={PANEL_CHAIR} progress={progress} />
       <p className="next-function">
-        When it ends, it starts another to grade take 2: <code>score-take-2</code>.
+        Its certificate wakes this one, which runs halftime: <code>schedule-retake</code>.
+      </p>
+      <ol className="steps">
+        <li data-status={retake.status}>
+          <div>
+            <code>halftime</code>
+            <p>Sleep and cancel. {retake.about}</p>
+          </div>
+          <span className="step-status">{retake.status}</span>
+        </li>
+      </ol>
+      <p className="next-function">
+        When <code>grade-laugh</code> ends, it starts another to grade take 2: <code>score-take-2</code>.
       </p>
       <StepList steps={SCORE_TAKE_2} progress={progress} />
     </section>
@@ -49,11 +66,13 @@ export function UnderTheHood({ progress }: { progress: AssessmentResponse | null
 }
 
 function StepList({ steps, progress }: { steps: Step[]; progress: AssessmentResponse | null }) {
-  const isOver = progress?.assessment?.status === "dismissed" || progress?.steps["wait-for-attempt"] === "timed out";
+  const replaced = wasReplaced(progress?.assessment);
+  const isOver = replaced || progress?.assessment?.status === "dismissed" || progress?.steps["wait-for-attempt"] === "timed out";
   return (
     <ol className="steps">
       {steps.map(({ id, primitive, about }) => {
-        const status = progress?.steps[id] ?? (isOver ? "skipped" : "not started");
+        const saved = progress?.steps[id] ?? (isOver ? "skipped" : "not started");
+        const status = replaced && (saved === "waiting" || saved === "running") ? "cancelled" : saved;
         return (
           <li key={id} data-status={status}>
             <div>

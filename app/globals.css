@@ -188,6 +188,24 @@ code {
   color: var(--oxblood);
 }
 
+.halftime {
+  margin: 1rem 0;
+  padding: 1rem;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+}
+
+.halftime-count {
+  font-family: var(--display);
+  font-size: 1.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.halftime-note {
+  margin: 0.25rem 0 0;
+  font-style: italic;
+}
+
 .button:disabled {
   opacity: 0.5;
   cursor: default;
@@ -328,12 +346,14 @@ code {
 }
 
 [data-status="running"] .step-status,
-[data-status="waiting"] .step-status {
+[data-status="waiting"] .step-status,
+[data-status="sleeping"] .step-status {
   color: var(--brass);
   font-weight: 700;
 }
 
-[data-status="completed"] .step-status {
+[data-status="completed"] .step-status,
+[data-status="woke up"] .step-status {
   color: var(--ok);
 }
 

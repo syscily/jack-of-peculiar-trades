@@ -42,9 +42,21 @@ type CertificateIssued = {
   apprenticeId: string;
   deadpanScore: number;
   verdict: string;
+  /** What take 2 asks for, such as "louder". */
+  direction: string;
 };
 
 /** Sent when the panel has reached its verdict. */
 export const certificateIssued = eventType("certificate.issued", {
   schema: staticSchema<CertificateIssued>(),
+});
+
+type RetakeStartedEarly = {
+  assessmentId: string;
+  apprenticeId: string;
+};
+
+/** Sent when the apprentice is ready for take 2 before halftime is over. */
+export const retakeStartedEarly = eventType("retake.started-early", {
+  schema: staticSchema<RetakeStartedEarly>(),
 });

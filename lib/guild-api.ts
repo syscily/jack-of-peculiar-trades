@@ -13,6 +13,11 @@ export async function submitEvidence(assessmentId: string, evidence: Evidence): 
   await post(`/api/assessments/${assessmentId}/evidence`, evidence);
 }
 
+/** Skips the rest of halftime. */
+export async function startRetakeEarly(assessmentId: string): Promise<void> {
+  await post(`/api/assessments/${assessmentId}/ready`, {});
+}
+
 /** Hands over take 2. */
 export async function submitAttempt(assessmentId: string, evidence: Evidence): Promise<void> {
   await post(`/api/assessments/${assessmentId}/attempt`, evidence);

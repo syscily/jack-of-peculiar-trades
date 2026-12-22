@@ -5,7 +5,8 @@ import { type Frame, measureLaugh, roomLoudness } from "@/lib/audio";
 import { listenForLaughter, loadSoundModel } from "@/lib/ears";
 import { loadFaceModel } from "@/lib/face";
 import { directionOf, inUnits } from "@/lib/assignment";
-import { startAssessment, submitAttempt, submitEvidence } from "@/lib/guild-api";
+import { startAssessment, startRetakeEarly, submitAttempt, submitEvidence } from "@/lib/guild-api";
+import { wasReplaced } from "@/lib/progress";
 import { TAKE_MS } from "@/lib/scoring";
 import { type Moment, openSenses, type Senses } from "@/lib/senses";
 import { biggestSmile } from "@/lib/smile";
@@ -13,6 +14,7 @@ import type { Evidence } from "@/lib/types";
 import { AssignmentReport } from "./AssignmentReport";
 import { Certificate } from "./Certificate";
 import { Dismissal } from "./Dismissal";
+import { Halftime } from "./Halftime";
 import { Meter } from "./Meter";
 import { UnderTheHood } from "./UnderTheHood";
 import { useAssessmentProgress } from "./use-assessment-progress";
@@ -20,6 +22,9 @@ import { useAssessmentProgress } from "./use-assessment-progress";
 const PANEL_PATIENCE_MS = 45_000;
 /** Waiting in line for the panel chair isn't a sign of trouble. */
 const PATIENCE_IN_LINE_MS = 180_000;
+
+/** Remembered for this tab, so a refresh at halftime picks up where it left off. */
+const CERTIFICATE_KEY = "jack.lastCertificate";
 
 type Phase = "idle" | "opening" | "countdown" | "laughing" | "reviewing" | "submitting" | "submitted";
 
@@ -33,22 +38,41 @@ export function Workshop() {
   const [error, setError] = useState<string | null>(null);
   const video = useRef<HTMLVideoElement>(null);
   const senses = useRef<Senses | null>(null);
+  const take2StartedFor = useRef<string | null>(null);
 
   const progress = useAssessmentProgress(assessmentId);
   const assessment = progress?.assessment;
   const assignment = assessment?.assignment;
   const attempt = assessment?.attempt;
   const take1IsOver = assessment?.status === "issued" || assessment?.status === "dismissed";
-  const settled = take === 1 ? take1IsOver : Boolean(attempt);
+  const replaced = wasReplaced(assessment);
+  const settled = take === 1 ? take1IsOver || replaced : Boolean(attempt);
   const inLine = progress?.steps["ask-panel-chair"] === "waiting";
-  const take2IsOpen = progress?.steps["wait-for-attempt"] === "waiting";
-  const readyForEvidence = take === 2 || assessment?.status === "waiting";
+  const readyForEvidence = take === 2 || (assessment?.status === "waiting" && !replaced);
+
+  const canStart = phase === "idle" || (settled && (phase === "submitting" || phase === "submitted"));
+  const awaitsTake2 = canStart && Boolean(assessment?.wakeAt) && !attempt && progress?.steps["wait-for-attempt"] !== "timed out";
+  const offersTake2 = awaitsTake2 && Boolean(assessment?.take2);
+  const isHalftime = awaitsTake2 && !assessment?.take2;
 
   // Fetch the models while the apprentice reads the page. The face goes first: it's needed sooner.
   useEffect(() => {
     const ignore = () => {}; // whichever fails is tried again when it's needed
     void loadFaceModel().catch(ignore).then(loadSoundModel).catch(ignore);
   }, []);
+
+  useEffect(() => setAssessmentId(sessionStorage.getItem(CERTIFICATE_KEY)), []);
+  useEffect(() => {
+    if (assessmentId && assessment?.status === "issued") sessionStorage.setItem(CERTIFICATE_KEY, assessmentId);
+  }, [assessmentId, assessment?.status]);
+
+  // Start take 2 when it opens, but only for someone who is here: browsers want a click before they allow sound.
+  useEffect(() => {
+    if (!offersTake2 || take2StartedFor.current === assessmentId) return;
+    if (document.hidden || !navigator.userActivation?.hasBeenActive) return;
+    take2StartedFor.current = assessmentId;
+    void record(2);
+  }, [offersTake2, assessmentId]);
 
   // Let go of the camera and microphone if the apprentice leaves mid-laugh.
   useEffect(() => () => senses.current?.close(), []);
@@ -81,7 +105,10 @@ export function Workshop() {
     setTake(nextTake);
     setError(null);
     setEvidence(null);
-    if (nextTake === 1) setAssessmentId(null);
+    if (nextTake === 1) {
+      setAssessmentId(null);
+      sessionStorage.removeItem(CERTIFICATE_KEY);
+    }
     try {
       const opened = await openSenses(video.current);
       senses.current = opened;
@@ -124,13 +151,20 @@ export function Workshop() {
   }
 
   const isWatching = phase === "countdown" || phase === "laughing";
-  const canStart = phase === "idle" || settled;
   const isReviewing = !canStart && (phase === "reviewing" || phase === "submitting" || phase === "submitted");
-  const offersTake2 = canStart && take2IsOpen && !attempt;
+
+  function startTake2Early() {
+    if (!assessmentId) return;
+    take2StartedFor.current = assessmentId;
+    void startRetakeEarly(assessmentId).catch(() => {}); // if this gets lost, the countdown opens take 2 instead
+    void record(2);
+  }
 
   function statusLine() {
     if (!canStart) return inLine ? "Waiting for the panel chair…" : STATUS[phase];
+    if (replaced) return "You started a newer assessment, so the panel put this one away.";
     if (attempt) return "The panel has finished.";
+    if (isHalftime) return "Your certificate is below. When the countdown ends, your camera comes back on.";
     if (offersTake2) return "Your certificate is below. The guild has one assignment for you.";
     if (progress?.steps["wait-for-attempt"] === "timed out") return "The guild notes your absence.";
     return take1IsOver ? "The panel has finished." : STATUS.idle;
@@ -140,13 +174,19 @@ export function Workshop() {
     <>
       <section className="panel stage" aria-labelledby="stage-heading">
         <h2 id="stage-heading">Your assessment</h2>
-        {assignment && (take === 2 || offersTake2) ? (
+        {assignment && (take === 2 || awaitsTake2) ? (
           <>
             <p className="assignment">Now laugh {directionOf(assignment)}. Still don’t smile.</p>
             <p>
               Take 1 was {inUnits(assignment.trait, assignment.before)}. Aim for{" "}
               {inUnits(assignment.trait, assignment.target)}.
             </p>
+            {isHalftime && assessment?.wakeAt && (
+              <Halftime wakeAt={assessment.wakeAt} speech={assessment.speech} onReady={startTake2Early} />
+            )}
+            {assessment?.take2 === "started early" && !attempt && (
+              <p className="halftime-note">Countdown cancelled: you were ready.</p>
+            )}
           </>
         ) : (
           <p>Press Start, wait for the count, then laugh for five seconds. Do not smile.</p>
@@ -164,11 +204,11 @@ export function Workshop() {
         <div className="buttons">
           {offersTake2 && (
             <button className="button" type="button" onClick={() => record(2)}>
-              Record take 2
+              Start take 2
             </button>
           )}
           <button
-            className={offersTake2 ? "button quiet" : "button"}
+            className={awaitsTake2 ? "button quiet" : "button"}
             type="button"
             onClick={() => record(1)}
             disabled={!canStart}
