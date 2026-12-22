@@ -14,11 +14,15 @@ describe("inspectEvidence", () => {
   });
 
   it("rejects sounds that aren't laughter, and names them", () => {
-    const music = { ...hearty, laughConfidence: 0.09, heardInstead: "Music" };
+    const music = { ...hearty, laughConfidence: 0.01, heardInstead: "Music" };
     expect(reasonFor(music)).toBe("That sounded like music. The guild only grades laughter.");
     expect(reasonFor({ ...music, heardInstead: null })).toBe("That didn't sound like a laugh. The guild only grades laughter.");
     expect(reasonFor({ ...music, durationMs: 0 })).toMatch("music");
-    expect(reasonFor({ ...music, laughConfidence: 0.1 })).toBeNull();
+    expect(reasonFor({ ...music, laughConfidence: 0.02 })).toBeNull();
+  });
+
+  it("gives anything that sounded like speech the benefit of the doubt", () => {
+    expect(reasonFor({ ...hearty, laughConfidence: 0, heardInstead: "Speech" })).toBeNull();
   });
 
   it("goes by loudness if the classifier couldn't run", () => {
@@ -52,6 +56,11 @@ describe("inspectEvidence", () => {
 describe("laughStrength", () => {
   it("lets a quiet real laugh score well", () => {
     expect(laughStrength({ ...hearty, avgDb: -48 })).toBe(1);
+  });
+
+  it("gives a shy but recognized laugh more than one that sounded like speech", () => {
+    expect(laughStrength({ ...hearty, laughConfidence: 0.04 })).toBe(0.77);
+    expect(laughStrength({ ...hearty, laughConfidence: 0 })).toBe(0.5);
   });
 
   it("gives loudness no credit unless the classifier couldn't run", () => {

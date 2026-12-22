@@ -8,10 +8,10 @@ const LAUGHTER = ["Laughter", "Baby laughter", "Giggle", "Snicker", "Belly laugh
 const BACKDROP = /^(Silence|Inside|Outside)/;
 
 /**
- * At least this sure, or it wasn't a laugh. It looks low, but YAMNet is shy about laughs: of 40 recorded
- * laughs this passes 39 (0.3 passes only 28), while music and speech score 0.
+ * At least this sure, or it wasn't a laugh. It looks low, but YAMNet is shy about laughs, above all quiet and
+ * straight-faced ones, which can score 0.04. In tests, music and speech never scored above 0.004.
  */
-export const LAUGH_THRESHOLD = 0.1;
+export const LAUGH_THRESHOLD = 0.02;
 
 export type Hearing = { laughConfidence: number | null; heardInstead: string | null };
 
@@ -36,4 +36,13 @@ export function judgeSound(seconds: Heard[][]): Hearing {
     laughConfidence: Math.round(Math.min(1, Math.max(...laughter)) * 100) / 100,
     heardInstead: strongest?.[0] ?? null,
   };
+}
+
+export function isLaughter({ laughConfidence }: Hearing): boolean {
+  return laughConfidence !== null && laughConfidence >= LAUGH_THRESHOLD;
+}
+
+/** YAMNet mistakes some real laughs for speech, so those are graded, for fewer marks, rather than dismissed. */
+export function mightBeLaughter(hearing: Hearing): boolean {
+  return isLaughter(hearing) || hearing.laughConfidence === null || hearing.heardInstead === "Speech";
 }

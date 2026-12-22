@@ -52,11 +52,12 @@ numbers only ────────────▶  /api/assessments/[id]/atte
 ```
 
 - **Is it a laugh?** After the take, a sound classifier (YAMNet) scores each second against 521 everyday sounds. Its six
-  kinds of laughter are added up into one confidence, and below 0.1 it isn't a laugh. In a test on 40 recorded laughs
-  that passed 39; music and speech scored 0. Crying babies can fool it. If it can't load, the panel goes by loudness and
-  the certificate says "Laughter unverified."
-- **Laugh strength** is half that confidence (0.5 or more earns full marks) and half time spent laughing. The live
-  meter only shows loudness; it's just for fun.
+  kinds of laughter are added up into one confidence, and below 0.02 it isn't a laugh. That's low because it is shy
+  about quiet, straight-faced laughs; in tests, music and speech never passed 0.004. Crying babies can fool it.
+- **Benefit of the doubt.** Some real laughs sound like speech to it, so speech is graded instead of dismissed, for
+  half marks at most. Then, or if the classifier can't load, the certificate says "Laughter unverified."
+- **Laugh strength** is half how much it sounded like a laugh (loudness, if the classifier couldn't load) and half time
+  spent laughing. The live meter only shows loudness; it's just for fun.
 - **Deadpan Score** is laugh strength × (1 − biggest smile). MediaPipe's Face Landmarker scores the
   corners of your mouth about ten times a second, in the browser.
 - Keep your face in view for at least half of the take.

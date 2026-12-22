@@ -1,4 +1,4 @@
-import { LAUGH_THRESHOLD } from "./laughter";
+import { isLaughter, mightBeLaughter } from "./laughter";
 import { faceTime } from "./smile";
 import type { Evidence, Laugh } from "./types";
 import { readEvidence } from "./validate";
@@ -26,8 +26,7 @@ export function inspectEvidence(sent: { laugh?: unknown; smile?: unknown } | nul
 
 function reasonToDismiss({ laugh, smile }: Evidence): string | null {
   if (laugh.peakDb < -45) return SILENCE;
-  // Null means the classifier couldn't run, which isn't the apprentice's fault.
-  if (laugh.laughConfidence !== null && laugh.laughConfidence < LAUGH_THRESHOLD) {
+  if (!mightBeLaughter(laugh)) {
     const heard = laugh.heardInstead ? `sounded like ${laugh.heardInstead.toLowerCase()}` : "didn't sound like a laugh";
     return `That ${heard}. The guild only grades laughter.`;
   }
@@ -39,14 +38,15 @@ function reasonToDismiss({ laugh, smile }: Evidence): string | null {
   return null;
 }
 
-/** How much of a laugh it was, from 0 to 1: half for sounding like one (or, failing that, loudness), half for staying power. */
-export function laughStrength({ avgDb, durationMs, laughConfidence }: Laugh): number {
-  const quality =
-    laughConfidence === null
-      ? clamp((avgDb - QUIETEST_DB) / (LOUDEST_DB - QUIETEST_DB))
-      : clamp(laughConfidence / FULL_CONFIDENCE);
-  const stamina = clamp(durationMs / FULL_LAUGH_MS);
-  return round((quality + stamina) / 2);
+/** How much of a laugh it was, from 0 to 1: half for sounding like one, half for staying power. */
+export function laughStrength(laugh: Laugh): number {
+  return round((likeness(laugh) + clamp(laugh.durationMs / FULL_LAUGH_MS)) / 2);
+}
+
+/** A recognized laugh earns at least half of these marks, and one that sounded like speech earns none. */
+function likeness(laugh: Laugh): number {
+  if (laugh.laughConfidence === null) return clamp((laugh.avgDb - QUIETEST_DB) / (LOUDEST_DB - QUIETEST_DB));
+  return isLaughter(laugh) ? 0.5 + clamp(laugh.laughConfidence / FULL_CONFIDENCE) / 2 : 0;
 }
 
 /** A strong laugh with no smile scores 1. Smiling takes it away again. */

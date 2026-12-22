@@ -1,6 +1,6 @@
 import { experiment, NonRetriableError } from "inngest";
 import { chooseAssignment, type Strategy } from "@/lib/assignment";
-import { LAUGH_THRESHOLD } from "@/lib/laughter";
+import { isLaughter } from "@/lib/laughter";
 import { deadpanScore, inspectEvidence, laughStrength } from "@/lib/scoring";
 import { showStep } from "@/lib/show-step";
 import { biggestSmile, SMILE_THRESHOLD, smileTime } from "@/lib/smile";
@@ -54,9 +54,9 @@ export const gradeLaugh = inngest.createFunction(
 
     // Agent evals, part 1: attach scores to this run, so Inngest can chart them over time.
     // This one comes before the check, so takes that turn out to be music are counted too.
-    const laughConfidence = readEvidence(submitted.data)?.laugh.laughConfidence ?? null;
-    if (laughConfidence !== null) {
-      await step.score("record-real-laugh", { name: "real-laugh", value: laughConfidence >= LAUGH_THRESHOLD });
+    const heard = readEvidence(submitted.data)?.laugh;
+    if (heard && heard.laughConfidence !== null) {
+      await step.score("record-real-laugh", { name: "real-laugh", value: isLaughter(heard) });
     }
 
     const { laugh, smile } = await step.run("check-evidence", async () => {

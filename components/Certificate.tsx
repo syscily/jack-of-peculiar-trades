@@ -1,3 +1,4 @@
+import { isLaughter } from "@/lib/laughter";
 import type { AssessmentResponse } from "@/lib/types";
 import { SMILE_THRESHOLD } from "@/lib/smile";
 import { Seal } from "./Seal";
@@ -15,7 +16,7 @@ export function Certificate({ assessment }: { assessment: Assessment }) {
         <span className="score-label">Deadpan Score, out of 100</span>
       </p>
       <p className="verdict">“{assessment.verdict}”</p>
-      {laugh?.laughConfidence === null && <p className="unverified">Laughter unverified.</p>}
+      {laugh && !isLaughter(laugh) && <p className="unverified">Laughter unverified.</p>}
       <dl>
         <div>
           <dt>Laugh strength</dt>
