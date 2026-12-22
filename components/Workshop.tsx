@@ -7,7 +7,7 @@ import { loadFaceModel } from "@/lib/face";
 import { directionOf, inUnits } from "@/lib/assignment";
 import { reportLaugh, startAssessment, startRetakeEarly, submitAttempt, waitForPanel } from "@/lib/guild-api";
 import { wasReplaced } from "@/lib/progress";
-import { measureTake, reportEverySecond, reportSoFar } from "@/lib/reports";
+import { finalReport, reportEverySecond, reportSoFar } from "@/lib/reports";
 import { TAKE_MS } from "@/lib/scoring";
 import { type Moment, openSenses, type Senses, type Take } from "@/lib/senses";
 import type { LaughReport } from "@/lib/types";
@@ -149,7 +149,7 @@ export function Workshop() {
       const hearing = await listenForLaughter(recording);
 
       await stopReporting();
-      setEvidence({ elapsedMs: TAKE_MS, isFinal: true, ...measureTake(wholeTake, room, TAKE_MS, hearing) });
+      setEvidence(finalReport(wholeTake, room, hearing));
       setPhase("submitting");
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : "Something went wrong. Please press Start again.");

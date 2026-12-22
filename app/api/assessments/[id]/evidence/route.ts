@@ -9,8 +9,8 @@ const MAX_CHARACTERS = 20_000;
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const body = await request.json().catch(() => null);
-  const { laugh = null, smile = null } = body ?? {};
-  if (JSON.stringify({ laugh, smile }).length > MAX_CHARACTERS) {
+  const { laugh = null, smile = null, reading = null } = body ?? {};
+  if (JSON.stringify({ laugh, smile, reading }).length > MAX_CHARACTERS) {
     return Response.json({ error: "That is too much laugh for one envelope." }, { status: 413 });
   }
 
@@ -27,6 +27,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       apprenticeId: assessment.apprenticeId,
       elapsedMs: Number(body.elapsedMs) || 0,
       isFinal: body.isFinal === true,
+      reading,
       laugh,
       smile,
     }),

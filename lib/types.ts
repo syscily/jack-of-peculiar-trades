@@ -28,7 +28,24 @@ export type Smile = {
 export type Evidence = { laugh: Laugh; smile: Smile };
 
 /** Sent every second during take 1. Always covers the whole laugh so far, since only the last one is graded. */
-export type LaughReport = Evidence & { elapsedMs: number; isFinal: boolean };
+export type LaughReport = Evidence & { elapsedMs: number; isFinal: boolean; reading: Reading };
+
+/** One point on the timeline: how the second before it went. Levels are from 0 to 1. */
+export type Reading = {
+  elapsedMs: number;
+  laugh: number;
+  /** Left out if no face was in view. */
+  smile?: number;
+  /** When that second first counted as a smile, if it did. */
+  smiledAtMs?: number;
+};
+
+export type Timeline = {
+  readings: Reading[];
+  /** How many reports it took, and how many writes. Batching keeps the second number small. */
+  received: number;
+  writes: number;
+};
 
 export type AssessmentStatus = "waiting" | "grading" | "issued" | "dismissed";
 
@@ -49,6 +66,8 @@ export type Assessment = {
   verdict?: string;
   assignment?: Assignment;
   attempt?: Attempt;
+  /** How the take went, second by second. */
+  timeline?: Timeline;
   /** When halftime ends, as an ISO time. */
   wakeAt?: string;
   /** What the coach says at halftime. */
@@ -75,7 +94,7 @@ export type Tally = { laughs: number; straightFaces: number };
 /** What a listener says about itself. Each has its own, so one's trouble never shows up on the other. */
 export type ListenerReport =
   | { status: "retrying" | "recovered" | "failed" }
-  | ({ status: "done"; batchSize: number } & Tally);
+  | ({ status: "done" } & Tally);
 
 export type ListenerReports = Partial<Record<Listener, ListenerReport>>;
 

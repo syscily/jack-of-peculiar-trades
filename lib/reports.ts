@@ -3,6 +3,7 @@ import { type Hearing, UNVERIFIED } from "./laughter";
 import { TAKE_MS } from "./scoring";
 import type { Take } from "./senses";
 import { biggestSmile } from "./smile";
+import { latestReading } from "./timeline";
 import type { Evidence, LaughReport } from "./types";
 
 const REPORT_MS = 1000;
@@ -18,7 +19,13 @@ export function measureTake({ frames, smileTimeline }: Take, room: Frame[], ms: 
 /** Covers everything so far, not just the latest second. The sound is only classified after the take. */
 export function reportSoFar(take: Take, room: Frame[], elapsedMs: number): LaughReport {
   const ms = Math.min(TAKE_MS, elapsedMs);
-  return { elapsedMs: ms, isFinal: false, ...measureTake(take, room, ms, UNVERIFIED) };
+  const reading = latestReading(take, ms, TAKE_MS);
+  return { elapsedMs: ms, isFinal: false, reading, ...measureTake(take, room, ms, UNVERIFIED) };
+}
+
+export function finalReport(take: Take, room: Frame[], hearing: Hearing): LaughReport {
+  const reading = latestReading(take, TAKE_MS, TAKE_MS);
+  return { elapsedMs: TAKE_MS, isFinal: true, reading, ...measureTake(take, room, TAKE_MS, hearing) };
 }
 
 /** Sends a report every second, one at a time. Stopping waits for the last to land, so it can't overtake the final one. */

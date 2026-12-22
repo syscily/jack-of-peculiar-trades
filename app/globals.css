@@ -308,6 +308,89 @@ code {
   color: var(--ink-soft);
 }
 
+/* --- The timeline. The meters' brass and oxblood are too alike for thin lines, so these are lighter. --- */
+
+.timeline {
+  --laugh: #a8761c;
+  --smile: #9a2a2a;
+  max-width: 28rem;
+  margin: 1.5rem auto;
+}
+
+.timeline svg {
+  display: block;
+  width: 100%;
+}
+
+.timeline text {
+  fill: var(--ink-soft);
+  font-size: 12px;
+}
+
+.timeline-key {
+  margin: 0;
+  font-variant: small-caps;
+}
+
+.timeline-key span::first-letter {
+  color: var(--laugh);
+}
+
+.timeline-key .smile::first-letter {
+  color: var(--smile);
+}
+
+.timeline-key span {
+  display: inline-block;
+  margin: 0 0.5rem;
+}
+
+.timeline .axis {
+  stroke: var(--rule);
+}
+
+.timeline .threshold {
+  stroke: var(--ink-soft);
+  stroke-dasharray: 3 3;
+}
+
+.timeline .crept-in {
+  stroke: var(--smile);
+}
+
+.timeline polyline {
+  fill: none;
+  stroke-width: 2;
+}
+
+.timeline .laugh polyline {
+  stroke: var(--laugh);
+}
+
+.timeline .smile polyline {
+  stroke: var(--smile);
+}
+
+.timeline g circle,
+.timeline g rect {
+  fill: var(--laugh);
+  stroke: var(--paper);
+  stroke-width: 2;
+}
+
+.timeline .smile rect {
+  fill: var(--smile);
+}
+
+.timeline g .target {
+  fill: transparent;
+  stroke: none;
+}
+
+.timeline figcaption {
+  font-style: italic;
+}
+
 /* --- Under the hood --- */
 
 .steps .failure {
@@ -348,7 +431,6 @@ code {
 [data-status="running"] .step-status,
 [data-status="waiting"] .step-status,
 [data-status="sleeping"] .step-status,
-[data-status="batched"] .step-status,
 [data-status="retrying"] .step-status {
   color: var(--brass);
   font-weight: 700;
@@ -357,6 +439,7 @@ code {
 [data-status="completed"] .step-status,
 [data-status="settled"] .step-status,
 [data-status="done"] .step-status,
+[data-status="batched"] .step-status,
 [data-status="woke up"] .step-status {
   color: var(--ok);
 }

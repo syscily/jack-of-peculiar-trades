@@ -56,18 +56,18 @@ describe("the certificate's two listeners", () => {
 
   it("progress on their own", () => {
     expect(tallyStatus(progress({ status: "grading" }))).toBeNull();
-    expect(both({})).toEqual(["sleeping", "batched"]);
-    const done = { status: "done", batchSize: 2, laughs: 41, straightFaces: 12 } as const;
+    expect(both({})).toEqual(["sleeping", "running"]);
+    const done = { status: "done", laughs: 41, straightFaces: 12 } as const;
     expect(both({ "tally-certificates": done })).toEqual(["sleeping", "done"]);
     expect(tallyStatus(progress({}, { "tally-certificates": done }))?.about).toBe(
-      "Counted in a batch of 2. All laughs so far: 41 graded, 12 straight-faced.",
+      "Counted. Laughs graded so far: 41. Straight faces kept: 12.",
     );
   });
 
   it("stumble on their own", () => {
     expect(both({ "tally-certificates": { status: "retrying" } })).toEqual(["sleeping", "retrying"]);
-    expect(both({ "schedule-retake": { status: "failed" } })).toEqual(["failed", "batched"]);
-    expect(both({ "schedule-retake": { status: "recovered" } })).toEqual(["sleeping", "batched"]);
+    expect(both({ "schedule-retake": { status: "failed" } })).toEqual(["failed", "running"]);
+    expect(both({ "schedule-retake": { status: "recovered" } })).toEqual(["sleeping", "running"]);
   });
 });
 

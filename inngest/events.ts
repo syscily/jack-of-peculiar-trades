@@ -18,6 +18,8 @@ type LaughReported = {
   elapsedMs: number;
   /** The last report, sent once the sound has been classified. */
   isFinal: boolean;
+  /** How the latest second went, for the timeline. */
+  reading: unknown;
   laugh: unknown;
   smile: unknown;
 };

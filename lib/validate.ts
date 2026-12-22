@@ -1,4 +1,4 @@
-import type { Evidence, Laugh, Smile } from "./types";
+import type { Evidence, Laugh, Reading, Smile } from "./types";
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
@@ -15,6 +15,19 @@ export function readEvidence(sent: { laugh?: unknown; smile?: unknown } | null):
   return {
     laugh: { durationMs, avgDb, peakDb, pitchHz, laughConfidence, heardInstead },
     smile: { maxSmile, smileTimeline: smileTimeline.map(({ atMs, smile }) => ({ atMs, smile })) },
+  };
+}
+
+/** One point for the timeline, or null if it's malformed. */
+export function readReading(sent: unknown): Reading | null {
+  if (typeof sent !== "object" || sent === null) return null;
+  const { elapsedMs, laugh, smile, smiledAtMs } = sent as Record<string, unknown>;
+  if (!isBetween(elapsedMs, 0, 10_000) || !isBetween(laugh, 0, 1)) return null;
+  return {
+    elapsedMs,
+    laugh,
+    ...(isBetween(smile, 0, 1) && { smile }),
+    ...(isBetween(smiledAtMs, 0, 10_000) && { smiledAtMs }),
   };
 }
 
@@ -43,6 +56,6 @@ function isSmile(value: unknown): value is Smile {
   );
 }
 
-function isBetween(value: unknown, min: number, max: number): boolean {
+function isBetween(value: unknown, min: number, max: number): value is number {
   return typeof value === "number" && value >= min && value <= max;
 }

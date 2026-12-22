@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { gradeLaugh } from "@/inngest/functions/grade-laugh";
 import { panelChair } from "@/inngest/functions/panel-chair";
+import { recordLaughTimeline } from "@/inngest/functions/record-laugh-timeline";
 import { scheduleRetake } from "@/inngest/functions/schedule-retake";
 import { scoreTake2 } from "@/inngest/functions/score-take-2";
 import { addNote, getFile, recordVisit, saveAssessment, saveStepStatus } from "@/lib/store";
@@ -44,7 +45,9 @@ describe("an assessment's file", () => {
   });
 });
 
-it.each([gradeLaugh, panelChair, scheduleRetake, scoreTake2])("every function that writes to the file shares one clerk", (fn) => {
+const writers = [gradeLaugh, panelChair, recordLaughTimeline, scheduleRetake, scoreTake2];
+
+it.each(writers)("every function that writes to the file shares one clerk", (fn) => {
   expect(fn.opts.concurrency).toEqual({ scope: "env", key: "event.data.assessmentId", limit: 1 });
 });
 

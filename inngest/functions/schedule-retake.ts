@@ -20,7 +20,7 @@ export const scheduleRetake = inngest.createFunction(
   async ({ event, step, attempt, maxAttempts }) => {
     const { assessmentId, direction } = event.data;
     const save = (fields: Partial<Assessment>) =>
-      reportListener("schedule-retake", [assessmentId], { attempt, maxAttempts }, () => saveAssessment(assessmentId, fields));
+      reportListener("schedule-retake", assessmentId, { attempt, maxAttempts }, () => saveAssessment(assessmentId, fields));
 
     const wakeAt = await step.run("note-wake-time", async () => {
       const time = new Date(Date.now() + HALFTIME_MS).toISOString();

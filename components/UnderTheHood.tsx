@@ -1,4 +1,4 @@
-import { debounceStatus, retakeStatus, tallyStatus, wasReplaced } from "@/lib/progress";
+import { debounceStatus, retakeStatus, tallyStatus, timelineStatus, wasReplaced } from "@/lib/progress";
 import type { AssessmentResponse } from "@/lib/types";
 
 type Step = { id: string; primitive: string; about: string };
@@ -41,7 +41,11 @@ export function UnderTheHood({ progress, isReporting }: { progress: AssessmentRe
   };
   const tally = (progress && tallyStatus(progress)) ?? {
     status: "not started",
-    about: "Counts certificates, up to 5 at a time.",
+    about: "Adds your certificate to the guild’s count.",
+  };
+  const timeline = (progress && timelineStatus(progress, isReporting)) ?? {
+    status: "not started",
+    about: "Saves your readings 5 at a time.",
   };
   return (
     <section className="panel" aria-labelledby="hood-heading">
@@ -59,6 +63,10 @@ export function UnderTheHood({ progress, isReporting }: { progress: AssessmentRe
       </p>
       <OneStep id="submit-final-take" status={debounce.status} about={`Debounce. ${debounce.about}`} />
       <p className="next-function">
+        The same reports go to this one, which records how it went: <code>record-laugh-timeline</code>.
+      </p>
+      <OneStep id="save-timeline" status={timeline.status} about={`Batching. ${timeline.about}`} />
+      <p className="next-function">
         <code>grade-laugh</code> asks this one for the verdict: <code>panel-chair</code>.
       </p>
       <StepList steps={PANEL_CHAIR} progress={progress} />
@@ -72,7 +80,7 @@ export function UnderTheHood({ progress, isReporting }: { progress: AssessmentRe
       <p className="next-function">
         And this one keeps count: <code>tally-certificates</code>.
       </p>
-      <OneStep id="count-certificates" status={tally.status} about={`Batching. ${tally.about}`} />
+      <OneStep id="count-certificate" status={tally.status} about={`Fan-out. ${tally.about}`} />
       <p className="next-function">
         When <code>grade-laugh</code> ends, it starts another to grade take 2: <code>score-take-2</code>.
       </p>

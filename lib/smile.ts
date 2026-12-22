@@ -4,7 +4,7 @@ export type SmileReading = { atMs: number; smile: number };
 export const SMILE_THRESHOLD = 0.4;
 
 /** Swaps each reading for the middle one of itself and its neighbors, so one odd frame can't convict. */
-function steady(timeline: SmileReading[]): SmileReading[] {
+export function steady(timeline: SmileReading[]): SmileReading[] {
   return timeline.map(({ atMs, smile }, i) => {
     const before = timeline[i - 1]?.smile ?? smile;
     const after = timeline[i + 1]?.smile ?? smile;

@@ -1,10 +1,12 @@
 import { Redis } from "@upstash/redis";
+import { addToTimeline } from "./timeline";
 import type {
   Assessment,
   AssessmentNotes,
   Listener,
   ListenerReport,
   ListenerReports,
+  Reading,
   StepStatus,
   StepStatuses,
   Tally,
@@ -51,23 +53,31 @@ const fileKey = (assessmentId: string) => `file:${assessmentId}`;
 const notesKey = (assessmentId: string) => `notes:${assessmentId}`;
 const listenerKey = (assessmentId: string, listener: Listener) => `${listener}:${assessmentId}`;
 
-async function updateFile(assessmentId: string, changes: Partial<AssessmentFile>): Promise<void> {
-  const file = await read<AssessmentFile>(fileKey(assessmentId));
+async function updateFile(id: string, change: (file: AssessmentFile) => Partial<AssessmentFile>): Promise<void> {
+  const file = (await read<AssessmentFile>(fileKey(id))) ?? { assessment: {}, steps: {} };
   if (SLOW_CLERK_MS) await new Promise((resolve) => setTimeout(resolve, SLOW_CLERK_MS));
-  await write(fileKey(assessmentId), {
-    assessment: { ...file?.assessment, ...changes.assessment },
-    steps: { ...file?.steps, ...changes.steps },
+  const { assessment, steps } = change(file);
+  await write(fileKey(id), {
+    assessment: { ...file.assessment, ...assessment },
+    steps: { ...file.steps, ...steps },
   });
 }
 
 /** For Inngest functions only: they take turns. */
 export async function saveAssessment(assessmentId: string, fields: Partial<Assessment>): Promise<void> {
-  await updateFile(assessmentId, { assessment: fields });
+  await updateFile(assessmentId, () => ({ assessment: fields }));
 }
 
 /** For Inngest functions only: they take turns. */
 export async function saveStepStatus(assessmentId: string, stepId: string, status: StepStatus): Promise<void> {
-  await updateFile(assessmentId, { steps: { [stepId]: status } });
+  await updateFile(assessmentId, () => ({ steps: { [stepId]: status } }));
+}
+
+/** For Inngest functions only: they take turns. Adds a whole batch in one write. */
+export async function saveReadings(assessmentId: string, batch: Reading[]): Promise<void> {
+  await updateFile(assessmentId, ({ assessment }) => ({
+    assessment: { timeline: addToTimeline(assessment.timeline, batch) },
+  }));
 }
 
 /** For API routes, which don't take turns with the functions. So their notes are kept beside the file, not in it. */
@@ -76,8 +86,8 @@ export async function addNote(assessmentId: string, note: AssessmentNotes): Prom
 }
 
 /** What a certificate's listener says about itself. Kept beside the file, so it needs no clerk. */
-export async function saveListenerReport(listener: Listener, ids: string[], report: ListenerReport): Promise<void> {
-  await Promise.all(ids.map((id) => write(listenerKey(id, listener), report)));
+export async function saveListenerReport(listener: Listener, id: string, report: ListenerReport): Promise<void> {
+  await write(listenerKey(id, listener), report);
 }
 
 type FileAndNotes = { assessment: Assessment | null; steps: StepStatuses; listeners: ListenerReports };
@@ -101,27 +111,21 @@ export async function getFile(assessmentId: string): Promise<FileAndNotes> {
   };
 }
 
-type Certificate = { assessmentId: string; keptStraightFace: boolean };
-
-/** Adds certificates to the running count, which is kept for good. Counting one twice changes nothing, so retries are safe. */
-export async function countCertificates(certificates: Certificate[]): Promise<Tally> {
-  const straight = certificates.filter(({ keptStraightFace }) => keptStraightFace);
-  const laughs = await addToSet("tally:laughs", certificates);
-  const straightFaces = await addToSet("tally:straight-faces", straight);
-  return { laughs, straightFaces };
-}
-
-/** Adds each certificate's id, and returns how many different ones the set now holds. */
-async function addToSet(key: string, certificates: Certificate[]): Promise<number> {
-  const ids = certificates.map(({ assessmentId }) => assessmentId);
+/** Counts one certificate, atomically, so certificates needn't take turns. The count is kept for good. */
+export async function countCertificate(keptStraightFace: boolean): Promise<Tally> {
+  const straight = keptStraightFace ? 1 : 0;
   if (redis) {
-    if (ids.length > 0) await redis.sadd(key, ids[0], ...ids.slice(1));
-    return redis.scard(key);
+    const [laughs, straightFaces] = await redis
+      .pipeline()
+      .hincrby("tally", "laughs", 1)
+      .hincrby("tally", "straightFaces", straight)
+      .exec<[number, number]>();
+    return { laughs, straightFaces };
   }
-  const set = (memory().get(key) as Set<string> | undefined) ?? new Set<string>();
-  ids.forEach((id) => set.add(id));
-  memory().set(key, set);
-  return set.size;
+  const { laughs, straightFaces } = (memory().get("tally") as Tally | undefined) ?? { laughs: 0, straightFaces: 0 };
+  const tally = { laughs: laughs + 1, straightFaces: straightFaces + straight };
+  memory().set("tally", tally);
+  return tally;
 }
 
 /** Notes that this apprentice has begun an assessment, and returns the id of their last one, if any. */

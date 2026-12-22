@@ -2,6 +2,7 @@ import { isLaughter } from "@/lib/laughter";
 import type { AssessmentResponse } from "@/lib/types";
 import { FACE_POINTS, facePoints, LAUGH_POINTS, laughPoints, SPEECH_CAP } from "@/lib/scoring";
 import { SMILE_THRESHOLD } from "@/lib/smile";
+import { LaughTimeline } from "./LaughTimeline";
 import { Seal } from "./Seal";
 
 type Assessment = NonNullable<AssessmentResponse["assessment"]>;
@@ -21,6 +22,9 @@ export function Certificate({ assessment }: { assessment: Assessment }) {
         <p className="unverified">
           Laughter unverified.{laugh.laughConfidence !== null && ` It sounded like speech, which scores ${SPEECH_CAP} at most.`}
         </p>
+      )}
+      {assessment.timeline && assessment.timeline.readings.length > 1 && (
+        <LaughTimeline readings={assessment.timeline.readings} maxSmile={maxSmile} maxSmileAtMs={maxSmileAtMs} />
       )}
       <dl>
         <div>

@@ -22,16 +22,24 @@ export function retakeStatus({ assessment, listeners }: Progress, showTime: (iso
   return { status: "sleeping", about: `Sleeping until ${showTime(assessment.wakeAt)}.` };
 }
 
-/** Where tally-certificates is. A batch has no run until it closes, so until then this goes by the certificate. */
+/** Where tally-certificates is. */
 export function tallyStatus({ assessment, listeners }: Progress): ListenerStatus | null {
   const report = listeners["tally-certificates"];
   if (report?.status === "done") {
-    const batch = report.batchSize === 1 ? "in a batch of its own" : `in a batch of ${report.batchSize}`;
-    const count = `${report.laughs} graded, ${report.straightFaces} straight-faced`;
-    return { status: "done", about: `Counted ${batch}. All laughs so far: ${count}.` };
+    const { laughs, straightFaces } = report;
+    return { status: "done", about: `Counted. Laughs graded so far: ${laughs}. Straight faces kept: ${straightFaces}.` };
   }
   if (assessment?.status !== "issued") return null;
-  return trouble(report) ?? { status: "batched", about: "Waiting for 5 certificates, or 10 seconds." };
+  return trouble(report) ?? { status: "running", about: "Counting your certificate." };
+}
+
+/** Where record-laugh-timeline is. A batch has no run until it closes, so this goes by what has been written. */
+export function timelineStatus({ assessment }: Pick<Progress, "assessment">, isReporting: boolean): ListenerStatus | null {
+  const { received = 0, writes = 0 } = assessment?.timeline ?? {};
+  if (writes > 0) {
+    return { status: "batched", about: `Batched ${received} readings into ${writes} write${writes === 1 ? "" : "s"}.` };
+  }
+  return isReporting ? { status: "waiting", about: "Collecting 5 readings, or 5 seconds’ worth." } : null;
 }
 
 export type DebounceStatus = { status: "waiting" | "settled"; about: string };
