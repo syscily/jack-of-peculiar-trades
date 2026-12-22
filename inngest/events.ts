@@ -1,5 +1,5 @@
-import { eventType, staticSchema } from "inngest";
-import type { Features } from "@/lib/types";
+import { eventType, invoke, staticSchema } from "inngest";
+import type { Comparison, Dimension, Features } from "@/lib/types";
 
 export type AttemptSubmitted = {
   attemptId: string;
@@ -13,3 +13,14 @@ export type AttemptSubmitted = {
 export const attemptSubmitted = eventType("attempt.submitted", {
   schema: staticSchema<AttemptSubmitted>(),
 });
+
+export type CoachRequest = {
+  attemptId: string;
+  trade: string;
+  dimension: Dimension;
+  comparison: Comparison;
+  flakyCoach: boolean;
+};
+
+/** The coach can only be invoked by another function, never triggered by an event. */
+export const coachInvoked = invoke(staticSchema<CoachRequest>());

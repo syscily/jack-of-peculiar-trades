@@ -1,5 +1,4 @@
-import { NonRetriableError, RetryAfterError } from "inngest";
-import { writeCoachNote } from "@/lib/coach";
+import { NonRetriableError } from "inngest";
 import { compareToBaseline } from "@/lib/compare";
 import { reasonNotToAssess } from "@/lib/inspect";
 import { tracked } from "@/lib/ledger";
@@ -8,6 +7,7 @@ import * as store from "@/lib/store";
 import { findTrade } from "@/lib/trades";
 import { inngest } from "../client";
 import { attemptSubmitted } from "../events";
+import { coachApprentice } from "./coach-apprentice";
 
 export const assessAttempt = inngest.createFunction(
   {
@@ -74,17 +74,11 @@ export const assessAttempt = inngest.createFunction(
       }),
     );
 
-    const coachNote = await step.run("write-coach-note", () =>
-      tracked(attemptId, "write-coach-note", async (run) => {
-        if ((flakyCoach || process.env.FLAKY_COACH === "1") && run <= 2) {
-          // A failure that will pass soon: say when to try again instead of waiting out the default backoff.
-          throw new RetryAfterError(`The coach is gathering their thoughts (try ${run} of 3).`, "1s");
-        }
-        const note = await writeCoachNote({ trade, dimension: nextDimension, comparison });
-        await store.updateAttempt(attemptId, { coachNote: note });
-        return note;
-      }),
-    );
+    // Hand the note to the coach's own function and wait for it, as if it were a step.
+    const coachNote = await step.invoke("write-coach-note", {
+      function: coachApprentice,
+      data: { attemptId, trade: trade.slug, dimension: nextDimension, comparison, flakyCoach },
+    });
 
     const rank = await step.run("update-rank", () =>
       tracked(attemptId, "update-rank", async () => {

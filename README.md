@@ -39,7 +39,8 @@ doesn't redo finished work, make the coach unreliable:
   dev, or anywhere `NEXT_PUBLIC_DEMO_MODE=1` is set.
 - **For every attempt:** start the app with `FLAKY_COACH=1 pnpm dev`.
 
-`write-coach-note` then throws on its first two tries. Watch the **Under the hood** panel:
+The coach (`draft-note`, inside the coach's own function since Day 3) then throws on its first two
+tries. Watch the **Under the hood** panel:
 
 | Step | Times run |
 | --- | --- |
@@ -48,22 +49,23 @@ doesn't redo finished work, make the coach unreliable:
 | `load-baseline` | 1 |
 | `compare-to-baseline` | 1 |
 | `choose-next-note` | 1 |
-| `write-coach-note` | **3** |
+| `write-coach-note` → `draft-note` | **3** |
 | `update-rank` | 1 |
 
 The **Times run** column comes from a small ledger in the store that each step's body writes to
 when it really executes. A step Inngest has already saved is never executed again, so its count stays
 at 1. The panel also shows:
 
-- **Function replays**: code *outside* steps runs again on every retry, so this number climbs.
-  That's the contrast: the function replays, the finished steps don't.
+- **Assessment replays**: code *outside* steps runs again on every retry or resume. The function
+  replays; the finished steps don't. (Since Day 3 the coach retries in its own run, so this stays
+  at 2 even when the coach is flaky.)
 - **Attempts on record**: goes up by exactly one per submission, however many retries happened.
 
-The Dev Server (http://localhost:8288 → Runs) shows the same story: `write-coach-note` failing twice,
+The Dev Server (http://localhost:8288 → Runs) shows the same story: `draft-note` failing twice,
 then succeeding.
 
 **Why picking the note at random is safe:** `choose-next-note` calls `Math.random()` *inside* a step.
-Its result is memoized, so when `write-coach-note` retries, the function replays with the same note
+Its result is memoized, so when anything later retries, the function replays with the same note
 it already chose. Rolled outside a step, the note would change on every retry, and the coach would
 write about a different note than the one saved.
 
@@ -98,6 +100,32 @@ The three errors side by side:
 | `RetryAfterError` | "This will work, try again at this time." | The flaky coach (retry in 1 s). |
 | `NonRetriableError` | "This will never work; stop now." | Silent recordings, unknown trades. |
 
+## Invoke: the coach is a separate department
+
+The coach is the flakiest member of the guild, and it was setting the retry policy for the whole
+assessment. Since Day 3 the coach is its own function, `coach-apprentice`, with its own patience
+(`retries: 5`). The assessment's `write-coach-note` step calls it with `step.invoke()` and waits for
+the note as if it were any other step.
+
+```ts
+const coachNote = await step.invoke("write-coach-note", {
+  function: coachApprentice,
+  data: { attemptId, trade: trade.slug, dimension: nextDimension, comparison, flakyCoach },
+});
+```
+
+`coachInvoked`, in `events.ts`, is an invoke-only trigger: nothing can start the coach except another
+function, and it types the coach's `event.data`.
+
+**Try it:** turn on **Flaky coach (demo)** and submit. In **Under the hood**, `write-coach-note` shows
+*waiting on the coach* while `↳ draft-note` fails twice and then succeeds, and **Assessment replays**
+stays at 2, the same as a calm coach. Before Day 3, the same flaky coach cost the assessment 4
+replays. In the Dev Server there are now two runs: `assess-attempt` waits on `write-coach-note`,
+and `coach-apprentice` does the retrying. Click through from the parent step to the child run.
+
+The coach's function is also where the real LLM will go: its retries, and later its concurrency
+and throttling, can be tuned without touching the assessment.
+
 ## How it works
 
 ```
@@ -112,7 +140,8 @@ poll every 700 ms ◀──GET── /api/attempts/[id] ◀── lib/store ◀�
                                                                  load-baseline
                                                                  compare-to-baseline
                                                                  choose-next-note
-                                                                 write-coach-note
+                                                                 write-coach-note ──invoke──▶ coach-apprentice
+                                                                                                draft-note
                                                                  update-rank
                                                                  └ onFailure: record-failure
 ```
@@ -125,8 +154,9 @@ while you watch.
 | Path | What it does |
 | --- | --- |
 | `inngest/client.ts` | The Inngest client. |
-| `inngest/events.ts` | The `attempt.submitted` event type. |
+| `inngest/events.ts` | The `attempt.submitted` event, and the coach's invoke-only trigger. |
 | `inngest/functions/assess-attempt.ts` | The workflow: seven durable steps and a failure handler. |
+| `inngest/functions/coach-apprentice.ts` | The coach: its own function and retries, invoked by `write-coach-note`. |
 | `app/api/inngest/route.ts` | Serves the functions to Inngest. |
 | `app/api/attempts/` | Submit an attempt (sends the event); poll its progress. |
 | `app/api/ranks/route.ts` | Ranks per trade, for the Guild Hall. |
@@ -165,7 +195,7 @@ The twelve from Inngest's 12 Days of Workflows, one per day:
 
 - [x] **Day 1 · Durable steps** (`step.run`): `assess-attempt` is seven steps; a failure in one retries only that step (`inngest/functions/assess-attempt.ts`).
 - [x] **Day 2 · Fail fast** (`NonRetriableError`, `onFailure`, plus `RetryAfterError`): `inspect-attempt` stops at once on a silent recording, and `onFailure` files a kind notice (`inngest/functions/assess-attempt.ts`, `lib/inspect.ts`).
-- [ ] **Day 3 · Invoke** (`step.invoke`)
+- [x] **Day 3 · Invoke** (`step.invoke`): `write-coach-note` invokes `coach-apprentice`, which has its own retries (`inngest/functions/coach-apprentice.ts`).
 - [ ] **Day 4 · Wait for event** (`step.waitForEvent`)
 - [ ] **Day 5 · Sleep and cancel** (`step.sleep` / `step.sleepUntil`, `cancelOn`)
 - [ ] **Day 6 · Concurrency keys** (`concurrency` with a `key`)

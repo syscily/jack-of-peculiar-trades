@@ -1,4 +1,5 @@
 import type { AttemptStatusResponse } from "@/lib/api-types";
+import type { LedgerEntry } from "@/lib/store";
 
 /** The step ids of inngest/functions/assess-attempt.ts, in order. */
 const STEPS = [
@@ -11,6 +12,9 @@ const STEPS = [
   "update-rank",
 ];
 
+/** write-coach-note hands off to the coach's own function; its work happens in draft-note there. */
+const INVOKE = { stepId: "write-coach-note", functionId: "coach-apprentice", childStep: "draft-note" };
+
 /** Shows each durable step, its status, and how many times its work really ran. */
 export function UnderTheHood({ status }: { status: AttemptStatusResponse | null }) {
   const byId = new Map(status?.ledger.steps.map((entry) => [entry.stepId, entry]));
@@ -22,7 +26,8 @@ export function UnderTheHood({ status }: { status: AttemptStatusResponse | null 
       <h2 id="hood-heading">Under the hood</h2>
       <p>
         The assessment is one Inngest function made of durable steps. A step that succeeds is saved; if a later step
-        fails, Inngest retries the function but skips every saved step.
+        fails, Inngest retries the function but skips every saved step. The coach is a separate function with its own
+        retries: <code>write-coach-note</code> invokes it and waits.
       </p>
 
       <table>
@@ -36,21 +41,28 @@ export function UnderTheHood({ status }: { status: AttemptStatusResponse | null 
           </tr>
         </thead>
         <tbody>
-          {STEPS.map((id) => {
-            const entry = byId.get(id);
-            const label = stepLabel(entry?.status, gaveUp);
-            return (
-              <tr key={id}>
-                <td>
-                  <code>{id}</code>
-                </td>
-                <td>
-                  <span className={`step-status ${entry?.status ?? ""}`}>{label}</span>
-                  {entry?.status === "failed" && entry.lastError && <div className="footnote">{entry.lastError}</div>}
-                </td>
-                <td className="num">{entry?.runs ?? 0}</td>
-              </tr>
-            );
+          {STEPS.flatMap((id) => {
+            if (id === INVOKE.stepId) {
+              const child = byId.get(INVOKE.childStep);
+              return [
+                <tr key={id}>
+                  <td>
+                    <code>{id}</code>
+                    <div className="footnote">
+                      invokes <code>{INVOKE.functionId}</code>
+                    </div>
+                  </td>
+                  <td>
+                    <span className={`step-status ${child?.status === "completed" ? "completed" : ""}`}>
+                      {invokeLabel(child?.status, gaveUp)}
+                    </span>
+                  </td>
+                  <td className="num">—</td>
+                </tr>,
+                <StepRow key={INVOKE.childStep} id={`↳ ${INVOKE.childStep}`} entry={child} gaveUp={gaveUp} />,
+              ];
+            }
+            return [<StepRow key={id} id={id} entry={byId.get(id)} gaveUp={gaveUp} />];
           })}
         </tbody>
       </table>
@@ -64,7 +76,7 @@ export function UnderTheHood({ status }: { status: AttemptStatusResponse | null 
       )}
 
       <p className="footnote">
-        Function replays (code outside steps, run again on every retry): {status?.ledger.replays ?? 0}.{" "}
+        Assessment replays (code outside steps, run again on every retry or resume): {status?.ledger.replays ?? 0}.{" "}
         {status?.attemptsOnRecord != null &&
           `Attempts on record for this trade: ${status.attemptsOnRecord}. This one was counted once, however often the function retried.`}
       </p>
@@ -76,4 +88,25 @@ function stepLabel(status: string | undefined, gaveUp: boolean): string {
   if (status === "failed") return gaveUp ? "failed, stopped" : "failed, retrying";
   if (!status) return gaveUp ? "skipped" : "waiting";
   return status;
+}
+
+function invokeLabel(childStatus: string | undefined, gaveUp: boolean): string {
+  if (childStatus === "completed") return "completed";
+  if (childStatus) return "waiting on the coach";
+  return gaveUp ? "skipped" : "waiting";
+}
+
+function StepRow({ id, entry, gaveUp }: { id: string; entry: LedgerEntry | undefined; gaveUp: boolean }) {
+  return (
+    <tr>
+      <td>
+        <code>{id}</code>
+      </td>
+      <td>
+        <span className={`step-status ${entry?.status ?? ""}`}>{stepLabel(entry?.status, gaveUp)}</span>
+        {entry?.status === "failed" && entry.lastError && <div className="footnote">{entry.lastError}</div>}
+      </td>
+      <td className="num">{entry?.runs ?? 0}</td>
+    </tr>
+  );
 }
