@@ -18,6 +18,8 @@ import { UnderTheHood } from "./UnderTheHood";
 import { useAssessmentProgress } from "./use-assessment-progress";
 
 const PANEL_PATIENCE_MS = 45_000;
+/** Waiting in line for the panel chair isn't a sign of trouble. */
+const PATIENCE_IN_LINE_MS = 180_000;
 
 type Phase = "idle" | "opening" | "countdown" | "laughing" | "reviewing" | "submitting" | "submitted";
 
@@ -38,6 +40,7 @@ export function Workshop() {
   const attempt = assessment?.attempt;
   const take1IsOver = assessment?.status === "issued" || assessment?.status === "dismissed";
   const settled = take === 1 ? take1IsOver : Boolean(attempt);
+  const inLine = progress?.steps["ask-panel-chair"] === "waiting";
   const take2IsOpen = progress?.steps["wait-for-attempt"] === "waiting";
   const readyForEvidence = take === 2 || assessment?.status === "waiting";
 
@@ -68,9 +71,9 @@ export function Workshop() {
     const timer = setTimeout(() => {
       setError("The panel has gone quiet. Please press Start again.");
       setPhase("idle");
-    }, PANEL_PATIENCE_MS);
+    }, inLine ? PATIENCE_IN_LINE_MS : PANEL_PATIENCE_MS);
     return () => clearTimeout(timer);
-  }, [phase, settled]);
+  }, [phase, settled, inLine]);
 
   async function record(nextTake: 1 | 2) {
     if (!video.current) return;
@@ -126,7 +129,7 @@ export function Workshop() {
   const offersTake2 = canStart && take2IsOpen && !attempt;
 
   function statusLine() {
-    if (!canStart) return STATUS[phase];
+    if (!canStart) return inLine ? "Waiting for the panel chair…" : STATUS[phase];
     if (attempt) return "The panel has finished.";
     if (offersTake2) return "Your certificate is below. The guild has one assignment for you.";
     if (progress?.steps["wait-for-attempt"] === "timed out") return "The guild notes your absence.";

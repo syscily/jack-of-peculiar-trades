@@ -10,10 +10,15 @@ const GRADE_LAUGH: Step[] = [
   { id: "measure-laugh", primitive: "Durable step", about: "How sure are we that it was a laugh?" },
   { id: "measure-smile", primitive: "Durable step", about: "Finds your biggest smile, and when." },
   { id: "score-deadpan", primitive: "Agent evals", about: "70 points for the face, 30 for the laugh. Scored in Inngest." },
-  { id: "write-verdict", primitive: "Durable step", about: "Finds the words." },
+  { id: "ask-panel-chair", primitive: "Invoke", about: "Calls a second function, and waits for its verdict." },
   { id: "choose-coaching", primitive: "Agent evals", about: "An experiment: ask for the opposite, or for more?" },
   { id: "choose-assignment", primitive: "Durable step", about: "Finds your most extreme trait and sets take 2." },
   { id: "issue-certificate", primitive: "Durable step", about: "Signs and seals the result." },
+];
+
+/** And of inngest/functions/panel-chair.ts. */
+const PANEL_CHAIR: Step[] = [
+  { id: "write-verdict", primitive: "Throttling", about: "Finds the words, for 10 people a minute. Others wait in line." },
 ];
 
 /** And of inngest/functions/score-take-2.ts. */
@@ -31,6 +36,10 @@ export function UnderTheHood({ progress }: { progress: AssessmentResponse | null
         Take 1 is one Inngest function: <code>grade-laugh</code>. Watch it work.
       </p>
       <StepList steps={GRADE_LAUGH} progress={progress} />
+      <p className="next-function">
+        It asks this one for the verdict: <code>panel-chair</code>.
+      </p>
+      <StepList steps={PANEL_CHAIR} progress={progress} />
       <p className="next-function">
         When it ends, it starts another to grade take 2: <code>score-take-2</code>.
       </p>

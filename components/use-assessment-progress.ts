@@ -3,8 +3,8 @@ import { fetchAssessment } from "@/lib/guild-api";
 import type { AssessmentResponse } from "@/lib/types";
 
 const POLL_MS = 700;
-/** A little longer than the scorer waits for take 2. */
-const GIVE_UP_MS = 180_000;
+/** Long enough to wait in line for the panel chair, and then for take 2. */
+const GIVE_UP_MS = 300_000;
 
 /** Follows an assessment until the panel is done with it, take 2 included. */
 export function useAssessmentProgress(assessmentId: string | null): AssessmentResponse | null {

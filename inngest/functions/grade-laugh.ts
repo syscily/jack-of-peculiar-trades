@@ -6,9 +6,9 @@ import { showStep } from "@/lib/show-step";
 import { biggestSmile, SMILE_THRESHOLD, smileTime } from "@/lib/smile";
 import { saveAssessment, saveStepStatus } from "@/lib/store";
 import { readEvidence } from "@/lib/validate";
-import { writeVerdict } from "@/lib/verdict";
 import { inngest } from "../client";
 import { assessmentStarted, certificateIssued, evidenceSubmitted } from "../events";
+import { panelChair } from "./panel-chair";
 import { scoreTake2 } from "./score-take-2";
 
 export const gradeLaugh = inngest.createFunction(
@@ -86,24 +86,29 @@ export const gradeLaugh = inngest.createFunction(
       }),
     );
 
-    const score = await step.run("score-deadpan", () =>
-      showStep(assessmentId, "score-deadpan", async () => {
-        const result = deadpanScore(strength, maxSmile);
-        await saveAssessment(assessmentId, { deadpanScore: result });
-        return result;
-      }),
-    );
+    const score = await step.run("score-deadpan", async () => {
+      const result = await showStep(assessmentId, "score-deadpan", async () => {
+        const points = deadpanScore(strength, maxSmile);
+        await saveAssessment(assessmentId, { deadpanScore: points });
+        return points;
+      });
+      await saveStepStatus(assessmentId, "ask-panel-chair", "waiting");
+      return result;
+    });
 
     await step.score("record-laugh-certainty", { name: "laugh-certainty", value: strength });
     await step.score("record-deadpan-score", { name: "deadpan-score", value: score });
     await step.score("record-straight-face", { name: "no-smile-detected", value: maxSmile < SMILE_THRESHOLD });
 
-    const verdict = await step.run("write-verdict", () =>
-      showStep(assessmentId, "write-verdict", async () => writeVerdict({ laughCertainty: strength, maxSmile })),
-    );
+    // Invoke: calls another function like a colleague, and pauses here until it returns the verdict.
+    const verdict = await step.invoke("ask-panel-chair", {
+      function: panelChair,
+      data: { assessmentId, laughCertainty: strength, maxSmile },
+    });
 
     const assignBy = (strategy: Strategy) =>
       step.run("choose-assignment", async () => {
+        await saveStepStatus(assessmentId, "ask-panel-chair", "completed");
         await saveStepStatus(assessmentId, "choose-coaching", "completed");
         return showStep(assessmentId, "choose-assignment", async () => {
           const result = chooseAssignment(strategy, laugh);

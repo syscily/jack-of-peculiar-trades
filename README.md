@@ -39,7 +39,7 @@ numbers only ────────────▶  /api/assessments/[id]/evid
                                                                  measure-laugh
                                                                  measure-smile
                                                                  score-deadpan → step.score
-                                                                 write-verdict
+                                                                 ask-panel-chair ──▶ panel-chair: write-verdict
                                                                  choose-coaching → choose-assignment
                                                                  issue-certificate
 polls every 700 ms ◀──────  /api/assessments/[id] ◀── store      announce-certificate ──▶ certificate.issued
@@ -98,15 +98,17 @@ Inngest Cloud shows the hit rate for each strategy. With few attempts, a lead is
 | Wait for event | The run pauses until your laugh arrives, or 60 seconds pass and the panel goes home | `wait-for-evidence` in `grade-laugh.ts` |
 | Fail fast | `NonRetriableError` stops a take that can never be graded: a sound that isn't laughter, silence, no face for most of it, or missing or broken data. Retrying would only hear the same music again. `onFailure` then tells you why | `check-evidence` in `grade-laugh.ts`; the rules are in `lib/scoring.ts` |
 | Agent evals | Scores each take, and tests which of two coaching strategies gets more hits in take 2 | `step.score` and `choose-coaching` in `grade-laugh.ts`; the deferred scorer in `score-take-2.ts` |
+| Invoke | `grade-laugh` calls `panel-chair` for the verdict and waits for the answer. The chair has its own retries, so a stumble never regrades the laugh | `ask-panel-chair` in `grade-laugh.ts` |
+| Throttling | The chair writes 10 verdicts a minute. In a rush, the first 10 are quick and then it takes one every 6 seconds. The rest wait in line instead of being turned away | `throttle` in `inngest/functions/panel-chair.ts` |
 
-Still to come: invoke, throttling, debounce, concurrency keys, priority, fan-out, batching, and sleep
+Still to come: debounce, concurrency keys, priority, fan-out, batching, and sleep
 and cancel.
 
 ## Files
 
 | Path | What it does |
 | --- | --- |
-| `inngest/` | The client, the events and the two functions |
+| `inngest/` | The client, the events and the three functions |
 | `app/api/` | Serves Inngest; starts an assessment, accepts evidence, reports progress |
 | `components/Workshop.tsx` | The assessment, from Start to certificate |
 | `lib/senses.ts` | Opens the camera and microphone, and takes readings from both |
@@ -134,6 +136,6 @@ Vercel runs the app, Inngest Cloud runs the workflow, and Upstash Redis remember
 | `INNGEST_EVENT_KEY`, `INNGEST_SIGNING_KEY` | Set by Inngest's Vercel integration |
 | `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Set when you connect Upstash Redis in Vercel (`UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` also work) |
 | `EVIDENCE_TIMEOUT` | Optional. How long the panel waits for a laugh; the default is `60s` |
-| `ATTEMPT_TIMEOUT` | Optional. How long the scorer waits for take 2; the default is `2m`. The page stops watching after three minutes |
+| `ATTEMPT_TIMEOUT` | Optional. How long the scorer waits for take 2; the default is `2m`. The page stops watching after five minutes |
 
 Don't set `INNGEST_DEV` on Vercel: it would point the live app at a local Dev Server.
