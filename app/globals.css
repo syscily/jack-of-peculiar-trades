@@ -353,6 +353,7 @@ code {
 }
 
 [data-status="completed"] .step-status,
+[data-status="settled"] .step-status,
 [data-status="woke up"] .step-status {
   color: var(--ok);
 }

@@ -34,7 +34,8 @@ Browser                     API route                          Inngest: grade-la
 Start ───────────────────▶  /api/assessments ────────────────▶ assessment.started
 3-2-1, laugh for 5 s                                             open-assessment
                                                                  wait-for-evidence  (paused)
-numbers only ────────────▶  /api/assessments/[id]/evidence ──▶  … evidence.submitted
+numbers, every second ───▶  /api/assessments/[id]/evidence ──▶ laugh.reported ──▶ finish-laugh: 2 quiet seconds
+                                                                 … evidence.submitted
                                                                  check-evidence
                                                                  measure-laugh
                                                                  measure-smile
@@ -65,8 +66,7 @@ numbers only ────────────▶  /api/assessments/[id]/atte
   scores 50 at most. If the classifier can't load, the panel goes by loudness. Either way the certificate says
   "Laughter unverified." The live meter only shows loudness; it's just for fun.
 - Keep your face in view for at least half of the take.
-- The page sends its numbers only once the panel is waiting for it. An event sent before a `waitForEvent` starts is
-  missed.
+- The countdown starts only once the panel is waiting. An event sent before a `waitForEvent` starts is missed.
 
 ### Take 2, the assignment
 
@@ -99,13 +99,13 @@ Inngest Cloud shows the hit rate for each strategy. With few attempts, a lead is
 What a rush could wear out is storage. Nearly every write follows from a `grade-laugh` run, so one throttle there covers
 almost the whole app. The exceptions are a note or two when you press Start, and the page asking for news while in line.
 
-- **The math.** One full assessment makes 37 writes and 92 reads. Upstash bills a write as 2 commands (`HSET` and
-  `EXPIRE`), so that's 166 in all, or about 170. At 20 starts a minute, it's 3,400 commands a minute, or 57 a second.
+- **The math.** One full assessment makes 37 writes and 105 reads. Upstash bills a write as 2 commands (`HSET` and
+  `EXPIRE`), so that's 179 in all, or about 180. At 20 starts a minute, it's 3,600 commands a minute, or 60 a second.
   Upstash allows 10,000 a second.
-- **What it can't do.** Upstash's free plan also allows 500,000 commands a month, which is about 3,000 assessments. The
+- **What it can't do.** Upstash's free plan also allows 500,000 commands a month, which is about 2,800 assessments. The
   throttle slows a rush down, but a nonstop one would still use that up in under three hours.
 - **`burst: 5`** lets a few more start at once, so a small crowd doesn't have to line up. In a rush, 25 start together
-  and then one every 3 seconds: we measured 44 in the first minute, still under 130 commands a second.
+  and then one every 3 seconds: we measured 44 in the first minute, still under 140 commands a second.
 - **`timeouts.start`** cancels a run that has waited in line for 60 seconds, instead of grading someone who has left.
 - **It isn't concurrency.** The throttle caps how many assessments *start* each minute. Concurrency, the panel's seats,
   caps how many steps *run* at once.
@@ -131,20 +131,22 @@ cancelled. Nobody in the rush laughs, so the panel goes home after a minute.
 | Agent evals | Scores each take, and tests which of two coaching strategies gets more hits in take 2 | `step.score` and `choose-coaching` in `grade-laugh.ts`; the deferred scorer in `score-take-2.ts` |
 | Invoke | `grade-laugh` calls `panel-chair` for the verdict and waits for the answer. The chair has its own retries, so a stumble never regrades the laugh | `ask-panel-chair` in `grade-laugh.ts` |
 | Throttling | About 20 new assessments a minute may start, which caps how fast the app writes to storage. In a rush, people wait in line for up to a minute | `throttle` and `timeouts` in `grade-laugh.ts`; see [Throttling, in full](#throttling-in-full) |
+| Debounce | The panel waits until you've finished laughing. The page reports every second, and each report restarts a clock. After 2 quiet seconds (`period`), or once 15 seconds are up (`timeout`), the function runs with the last report only. That's why every report covers the whole laugh so far. Each assessment has its own clock (`key`). If you close the tab mid-laugh, your last report is still judged | `debounce` in `inngest/functions/finish-laugh.ts`; the reports are in `lib/reports.ts` |
 | Sleep and cancel | Halftime. After your certificate, `schedule-retake` stores a wake time 10 seconds away and uses `sleepUntil` to pause until then, so a refresh rejoins the same countdown. "I'm ready now" cancels it (`match` on the assessment), and so does starting over (`if` on the apprentice) | `inngest/functions/schedule-retake.ts` |
 | Cancel, again | Starting over also cancels a grading run you abandoned. Its `if` compares the assessments too, so a new run can't cancel itself | `cancelOn` in `grade-laugh.ts` |
 
-Still to come: debounce, concurrency keys, priority, fan-out and batching.
+Still to come: concurrency keys, priority, fan-out and batching.
 
 ## Files
 
 | Path | What it does |
 | --- | --- |
-| `inngest/` | The client, the events and the four functions |
+| `inngest/` | The client, the events and the five functions |
 | `app/api/` | Serves Inngest; starts an assessment, accepts evidence, reports progress |
 | `components/Workshop.tsx` | The assessment, from Start to certificate |
 | `lib/senses.ts` | Opens the camera and microphone, and takes readings from both |
 | `lib/audio.ts`, `lib/face.ts`, `lib/smile.ts` | Measuring the laugh and the smile |
+| `lib/reports.ts` | The report sent each second, and what the panel gets from the last one |
 | `lib/ears.ts`, `lib/laughter.ts` | Deciding whether it was a laugh at all |
 | `public/models/yamnet.tflite` | The sound classifier, by Google (Apache 2.0) |
 | `lib/scoring.ts`, `lib/verdict.ts` | What can be graded, take 1's marks and the panel's words |

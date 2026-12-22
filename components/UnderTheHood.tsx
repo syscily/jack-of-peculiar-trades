@@ -1,4 +1,4 @@
-import { retakeStatus, wasReplaced } from "@/lib/progress";
+import { debounceStatus, retakeStatus, wasReplaced } from "@/lib/progress";
 import type { AssessmentResponse } from "@/lib/types";
 
 type Step = { id: string; primitive: string; about: string };
@@ -29,7 +29,11 @@ const SCORE_TAKE_2: Step[] = [
 ];
 
 /** Shows each step of the workflow as Inngest runs it. */
-export function UnderTheHood({ progress }: { progress: AssessmentResponse | null }) {
+export function UnderTheHood({ progress, isReporting }: { progress: AssessmentResponse | null; isReporting: boolean }) {
+  const debounce = (progress && debounceStatus(progress.steps, isReporting)) ?? {
+    status: "not started",
+    about: "Waits for 2 quiet seconds, then hands over your last report.",
+  };
   const retake = (progress && retakeStatus(progress, (iso) => new Date(iso).toLocaleTimeString())) ?? {
     status: "not started",
     about: "Sleeps through halftime, then opens take 2.",
@@ -42,26 +46,36 @@ export function UnderTheHood({ progress }: { progress: AssessmentResponse | null
       </p>
       <StepList steps={GRADE_LAUGH} progress={progress} />
       <p className="next-function">
-        It asks this one for the verdict: <code>panel-chair</code>.
+        This one decides when you’ve finished laughing: <code>finish-laugh</code>.
+      </p>
+      <OneStep id="submit-final-take" status={debounce.status} about={`Debounce. ${debounce.about}`} />
+      <p className="next-function">
+        <code>grade-laugh</code> asks this one for the verdict: <code>panel-chair</code>.
       </p>
       <StepList steps={PANEL_CHAIR} progress={progress} />
       <p className="next-function">
         Its certificate wakes this one, which runs halftime: <code>schedule-retake</code>.
       </p>
-      <ol className="steps">
-        <li data-status={retake.status}>
-          <div>
-            <code>halftime</code>
-            <p>Sleep and cancel. {retake.about}</p>
-          </div>
-          <span className="step-status">{retake.status}</span>
-        </li>
-      </ol>
+      <OneStep id="halftime" status={retake.status} about={`Sleep and cancel. ${retake.about}`} />
       <p className="next-function">
         When <code>grade-laugh</code> ends, it starts another to grade take 2: <code>score-take-2</code>.
       </p>
       <StepList steps={SCORE_TAKE_2} progress={progress} />
     </section>
+  );
+}
+
+function OneStep({ id, status, about }: { id: string; status: string; about: string }) {
+  return (
+    <ol className="steps">
+      <li data-status={status}>
+        <div>
+          <code>{id}</code>
+          <p>{about}</p>
+        </div>
+        <span className="step-status">{status}</span>
+      </li>
+    </ol>
   );
 }
 

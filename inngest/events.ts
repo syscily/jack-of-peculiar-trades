@@ -12,6 +12,21 @@ export const assessmentStarted = eventType("assessment.started", {
   schema: staticSchema<AssessmentStarted>(),
 });
 
+type LaughReported = {
+  assessmentId: string;
+  apprenticeId: string;
+  elapsedMs: number;
+  /** The last report, sent once the sound has been classified. */
+  isFinal: boolean;
+  laugh: unknown;
+  smile: unknown;
+};
+
+/** Sent every second while the apprentice laughs. Each report covers the whole laugh so far. */
+export const laughReported = eventType("laugh.reported", {
+  schema: staticSchema<LaughReported>(),
+});
+
 type EvidenceSubmitted = {
   assessmentId: string;
   apprenticeId: string;
@@ -20,7 +35,7 @@ type EvidenceSubmitted = {
   smile: unknown;
 };
 
-/** Sent when the laugh has been measured in the browser. */
+/** Sent when the laugh is over, with the evidence from its last report. */
 export const evidenceSubmitted = eventType("evidence.submitted", {
   schema: staticSchema<EvidenceSubmitted>(),
 });

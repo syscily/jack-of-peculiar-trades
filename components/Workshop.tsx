@@ -1,16 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { type Frame, measureLaugh, roomLoudness } from "@/lib/audio";
+import type { Frame } from "@/lib/audio";
 import { listenForLaughter, loadSoundModel } from "@/lib/ears";
 import { loadFaceModel } from "@/lib/face";
 import { directionOf, inUnits } from "@/lib/assignment";
-import { startAssessment, startRetakeEarly, submitAttempt, submitEvidence, waitForPanel } from "@/lib/guild-api";
+import { reportLaugh, startAssessment, startRetakeEarly, submitAttempt, waitForPanel } from "@/lib/guild-api";
 import { wasReplaced } from "@/lib/progress";
+import { measureTake, reportEverySecond, reportSoFar } from "@/lib/reports";
 import { TAKE_MS } from "@/lib/scoring";
-import { type Moment, openSenses, type Senses } from "@/lib/senses";
-import { biggestSmile } from "@/lib/smile";
-import type { Evidence } from "@/lib/types";
+import { type Moment, openSenses, type Senses, type Take } from "@/lib/senses";
+import type { LaughReport } from "@/lib/types";
 import { AssignmentReport } from "./AssignmentReport";
 import { Certificate } from "./Certificate";
 import { Dismissal } from "./Dismissal";
@@ -32,7 +32,7 @@ export function Workshop() {
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [moment, setMoment] = useState<Moment | null>(null);
   const [assessmentId, setAssessmentId] = useState<string | null>(null);
-  const [evidence, setEvidence] = useState<Evidence | null>(null);
+  const [evidence, setEvidence] = useState<LaughReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const video = useRef<HTMLVideoElement>(null);
   const senses = useRef<Senses | null>(null);
@@ -77,7 +77,7 @@ export function Workshop() {
   // Hand over the evidence once the panel is listening: an event sent earlier would be missed.
   useEffect(() => {
     if (phase !== "submitting" || !assessmentId || !evidence || !readyForEvidence) return;
-    const submit = take === 1 ? submitEvidence : submitAttempt;
+    const submit = take === 1 ? reportLaugh : submitAttempt;
     submit(assessmentId, evidence)
       .then(() => setPhase("submitted"))
       .catch((problem: Error) => {
@@ -106,11 +106,13 @@ export function Workshop() {
       setAssessmentId(null);
       sessionStorage.removeItem(CERTIFICATE_KEY);
     }
+    let newId: string | null = null;
+    let stopReporting = async () => {};
     try {
       const opened = await openSenses(video.current);
       senses.current = opened;
       if (nextTake === 1) {
-        const newId = await startAssessment();
+        newId = await startAssessment();
         await waitForPanel(newId, () => setPhase("in line"));
         setAssessmentId(newId);
       }
@@ -126,7 +128,16 @@ export function Workshop() {
       setSecondsLeft(TAKE_MS / 1000);
       const startedAt = Date.now();
       const stopRecording = opened.recordSound();
-      const { frames, smileTimeline } = await opened.observe(TAKE_MS, (now) => {
+      let soFar: Take = { frames: [], smileTimeline: [] };
+      const reportingOn = newId;
+      if (reportingOn) {
+        // Carries on while the sound is classified, or that pause could pass for the end of the laugh.
+        stopReporting = reportEverySecond(() =>
+          reportLaugh(reportingOn, reportSoFar(soFar, room, Date.now() - startedAt)),
+        );
+      }
+      const wholeTake = await opened.observe(TAKE_MS, (now, takeSoFar) => {
+        soFar = takeSoFar;
         setMoment(now);
         setSecondsLeft(Math.max(1, Math.ceil((TAKE_MS - (Date.now() - startedAt)) / 1000)));
       });
@@ -137,15 +148,14 @@ export function Workshop() {
       setMoment(null);
       const hearing = await listenForLaughter(recording);
 
-      setEvidence({
-        laugh: { ...measureLaugh(frames, TAKE_MS, roomLoudness(room)), ...hearing },
-        smile: { maxSmile: biggestSmile(smileTimeline).smile, smileTimeline },
-      });
+      await stopReporting();
+      setEvidence({ elapsedMs: TAKE_MS, isFinal: true, ...measureTake(wholeTake, room, TAKE_MS, hearing) });
       setPhase("submitting");
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : "Something went wrong. Please press Start again.");
       setPhase("idle");
     } finally {
+      void stopReporting();
       senses.current?.close();
       setMoment(null);
     }
@@ -153,6 +163,9 @@ export function Workshop() {
 
   const isWatching = phase === "countdown" || phase === "laughing";
   const isReviewing = !canStart && (phase === "reviewing" || phase === "submitting" || phase === "submitted");
+
+  const isReporting = take === 1 && (phase === "laughing" || isReviewing);
+  const isSettling = take === 1 && isReviewing && progress?.steps["wait-for-evidence"] === "waiting" && !replaced;
 
   function startTake2Early() {
     if (!assessmentId) return;
@@ -162,6 +175,7 @@ export function Workshop() {
   }
 
   function statusLine() {
+    if (isSettling) return "The panel waits until you’ve finished laughing…";
     if (!canStart) return STATUS[phase];
     if (replaced) return "You started a newer assessment, so the panel put this one away.";
     if (attempt) return "The panel has finished.";
@@ -233,7 +247,7 @@ export function Workshop() {
       {assessment?.status === "issued" && <Certificate assessment={assessment} />}
       {assessment?.status === "dismissed" && <Dismissal reason={assessment.dismissal} />}
 
-      <UnderTheHood progress={progress} />
+      <UnderTheHood progress={progress} isReporting={isReporting} />
     </>
   );
 }

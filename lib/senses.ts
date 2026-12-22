@@ -7,8 +7,8 @@ export type Take = { frames: Frame[]; smileTimeline: SmileReading[] };
 
 /** An open camera and microphone. Nothing they pick up is ever sent. */
 export type Senses = {
-  /** Takes readings for a while, reporting each one as it happens. */
-  observe: (ms: number, onMoment: (moment: Moment) => void) => Promise<Take>;
+  /** Takes readings for a while, reporting each one as it happens, along with the take so far. */
+  observe: (ms: number, onMoment: (moment: Moment, soFar: Take) => void) => Promise<Take>;
   /** Holds on to the sound until stopped, so it can be classified. Null if this browser can't. */
   recordSound: () => () => Promise<Blob | null>;
   close: () => void;
@@ -64,7 +64,7 @@ export async function openSenses(video: HTMLVideoElement): Promise<Senses> {
             if (smile !== null) take.smileTimeline.push({ atMs, smile });
           }
           take.frames.push(frame);
-          onMoment({ frame, smile });
+          onMoment({ frame, smile }, take);
         }, FRAME_MS);
       });
 

@@ -1,6 +1,6 @@
 import { getApprenticeId } from "./apprentice";
 import { placeInLine } from "./queue";
-import type { AssessmentResponse, Evidence } from "./types";
+import type { AssessmentResponse, Evidence, LaughReport } from "./types";
 
 /** How often the page asks for news. */
 export const POLL_MS = 700;
@@ -25,9 +25,9 @@ export async function waitForPanel(assessmentId: string, onLine: () => void): Pr
   }
 }
 
-/** Hands over take 1. */
-export async function submitEvidence(assessmentId: string, evidence: Evidence): Promise<void> {
-  await post(`/api/assessments/${assessmentId}/evidence`, evidence);
+/** Reports on take 1 so far. The last report is the one that gets graded. */
+export async function reportLaugh(assessmentId: string, report: LaughReport): Promise<void> {
+  await post(`/api/assessments/${assessmentId}/evidence`, report);
 }
 
 /** Skips the rest of halftime. */

@@ -27,6 +27,9 @@ export type Smile = {
 /** Everything the browser sends about one take. */
 export type Evidence = { laugh: Laugh; smile: Smile };
 
+/** Sent every second during take 1. Always covers the whole laugh so far, since only the last one is graded. */
+export type LaughReport = Evidence & { elapsedMs: number; isFinal: boolean };
+
 export type AssessmentStatus = "waiting" | "grading" | "issued" | "dismissed";
 
 export type StepStatus = "running" | "waiting" | "completed" | "failed" | "timed out";
