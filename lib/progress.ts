@@ -42,6 +42,14 @@ export function timelineStatus({ assessment }: Pick<Progress, "assessment">, isR
   return isReporting ? { status: "waiting", about: "Collecting 5 readings, or 5 seconds’ worth." } : null;
 }
 
+/** What seat-apprentice's priority did with this assessment, going by why it was moved. */
+export function priorityStatus(assessment: AssessmentResponse["assessment"] | undefined, advice: string[] | null): ListenerStatus | null {
+  const isOpen = Boolean(assessment?.status);
+  if (advice ?? assessment?.advice) return { status: isOpen ? "opened" : "held", about: "Priority −10: absurd advice." };
+  if (!isOpen) return null;
+  return { status: "opened", about: assessment?.midPractice ? "Priority +60: mid-practice." : "Priority 0." };
+}
+
 export type DebounceStatus = { status: "waiting" | "settled"; about: string };
 
 /** Where finish-laugh is. A debounced run doesn't exist until it settles, so this goes by what the panel has received. */

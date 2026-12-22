@@ -10,7 +10,7 @@ const GRACE_MS = 3_000;
 
 export type Place = "opened" | "starting" | "in line" | "expired" | "replaced";
 
-/** Where a new assessment is. A run that hasn't started can't report on itself, so this goes by the time waited. */
+/** Where a new assessment is. A run that hasn't started can't report on itself, so this goes by the time waited, not counting any advice. */
 export function placeInLine(progress: AssessmentResponse | null, waitedMs: number): Place {
   if (progress?.assessment?.status) return "opened";
   if (progress?.assessment?.replaced) return "replaced";

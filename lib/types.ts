@@ -76,12 +76,16 @@ export type Assessment = {
   take2?: "opened" | "started early";
   /** The same apprentice has since started another assessment. */
   replaced?: boolean;
+  /** Shown before the take to someone who smiled last time. */
+  advice?: string[];
+  /** They had just finished another assessment. */
+  midPractice?: true;
   /** Why no certificate was issued. */
   dismissal?: string;
 };
 
 /** What the page's own requests add to an assessment. */
-export type AssessmentNotes = { take2?: "started early"; replaced?: true };
+export type AssessmentNotes = { take2?: "started early"; replaced?: true; advice?: string[]; midPractice?: true };
 
 export type StepStatuses = Record<string, StepStatus>;
 

@@ -6,11 +6,21 @@ import { panelChair } from "@/inngest/functions/panel-chair";
 import { recordLaughTimeline } from "@/inngest/functions/record-laugh-timeline";
 import { scheduleRetake } from "@/inngest/functions/schedule-retake";
 import { scoreTake2 } from "@/inngest/functions/score-take-2";
+import { seatApprentice } from "@/inngest/functions/seat-apprentice";
 import { tallyCertificates } from "@/inngest/functions/tally-certificates";
 
 export const maxDuration = 60;
 
 export const { GET, POST, PUT } = serve({
   client: inngest,
-  functions: [gradeLaugh, finishLaugh, recordLaughTimeline, panelChair, scheduleRetake, tallyCertificates, scoreTake2],
+  functions: [
+    seatApprentice,
+    gradeLaugh,
+    finishLaugh,
+    recordLaughTimeline,
+    panelChair,
+    scheduleRetake,
+    tallyCertificates,
+    scoreTake2,
+  ],
 });

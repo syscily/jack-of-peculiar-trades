@@ -5,10 +5,19 @@ type AssessmentStarted = {
   assessmentId: string;
   apprenticeId: string;
   firstAttempt: boolean;
+  /** Their last take had a smile in it. */
+  smiledLastTime: boolean;
+  /** They finished an assessment in the last two minutes. */
+  midPractice: boolean;
 };
 
 /** Sent when the apprentice presses Start. */
 export const assessmentStarted = eventType("assessment.started", {
+  schema: staticSchema<AssessmentStarted>(),
+});
+
+/** Sent by seat-apprentice when it is their turn. */
+export const assessmentOpened = eventType("assessment.opened", {
   schema: staticSchema<AssessmentStarted>(),
 });
 

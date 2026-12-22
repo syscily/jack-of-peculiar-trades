@@ -1,25 +1,21 @@
 import { experiment, NonRetriableError } from "inngest";
 import { chooseAssignment, directionOf, type Strategy } from "@/lib/assignment";
 import { isLaughter } from "@/lib/laughter";
-import { LONGEST_WAIT_S } from "@/lib/queue";
 import { deadpanScore, inspectEvidence, laughCertainty } from "@/lib/scoring";
 import { showStep } from "@/lib/show-step";
 import { biggestSmile, SMILE_THRESHOLD, smileTime } from "@/lib/smile";
 import { saveAssessment, saveStepStatus } from "@/lib/store";
 import { readEvidence } from "@/lib/validate";
 import { inngest } from "../client";
-import { assessmentStarted, certificateIssued, evidenceSubmitted } from "../events";
+import { assessmentOpened, assessmentStarted, certificateIssued, evidenceSubmitted } from "../events";
 import { panelChair } from "./panel-chair";
 import { scoreTake2 } from "./score-take-2";
 
 export const gradeLaugh = inngest.createFunction(
   {
     id: "grade-laugh",
-    triggers: [assessmentStarted],
+    triggers: [assessmentOpened],
     concurrency: { scope: "env", key: "event.data.assessmentId", limit: 1 }, // one clerk per assessment file
-    // Throttling: about 135 storage commands per assessment x 20 = 2,700 a minute. Upstash allows 10,000 a second.
-    throttle: { limit: 20, period: "1m", burst: 5 },
-    timeouts: { start: `${LONGEST_WAIT_S}s` },
     // Cancel: starting again abandons the last attempt. The second condition keeps a run from cancelling itself.
     cancelOn: [
       {
@@ -111,6 +107,7 @@ export const gradeLaugh = inngest.createFunction(
     await step.score("record-laugh-certainty", { name: "laugh-certainty", value: strength });
     await step.score("record-deadpan-score", { name: "deadpan-score", value: score });
     await step.score("record-straight-face", { name: "no-smile-detected", value: maxSmile < SMILE_THRESHOLD });
+    await step.score("record-absurd-advice", { name: "absurd-advice", value: event.data.smiledLastTime === true });
 
     // Invoke: calls another function like a colleague, and pauses here until it returns the verdict.
     const verdict = await step.invoke("ask-panel-chair", {

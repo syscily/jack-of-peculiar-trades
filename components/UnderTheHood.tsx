@@ -1,11 +1,11 @@
-import { debounceStatus, retakeStatus, tallyStatus, timelineStatus, wasReplaced } from "@/lib/progress";
+import { debounceStatus, priorityStatus, retakeStatus, tallyStatus, timelineStatus, wasReplaced } from "@/lib/progress";
 import type { AssessmentResponse } from "@/lib/types";
 
 type Step = { id: string; primitive: string; about: string };
 
 /** The steps of inngest/functions/grade-laugh.ts, in order. */
 const GRADE_LAUGH: Step[] = [
-  { id: "open-assessment", primitive: "Throttling", about: "Opens your file. 20 new ones a minute; others wait in line." },
+  { id: "open-assessment", primitive: "Durable step", about: "Opens your file, and tells the page to begin." },
   { id: "wait-for-evidence", primitive: "Wait for event", about: "Pauses until your laugh arrives." },
   { id: "check-evidence", primitive: "Fail fast", about: "Stops at once if a take can never be graded." },
   { id: "measure-laugh", primitive: "Durable step", about: "How sure are we that it was a laugh?" },
@@ -30,7 +30,13 @@ const SCORE_TAKE_2: Step[] = [
 ];
 
 /** Shows each step of the workflow as Inngest runs it. */
-export function UnderTheHood({ progress, isReporting }: { progress: AssessmentResponse | null; isReporting: boolean }) {
+type Props = { progress: AssessmentResponse | null; isReporting: boolean; advice: string[] | null };
+
+export function UnderTheHood({ progress, isReporting, advice }: Props) {
+  const priority = priorityStatus(progress?.assessment, advice) ?? {
+    status: "not started",
+    about: "Priority. Smiled last time? Advice first. Practicing? Ahead of the line.",
+  };
   const debounce = (progress && debounceStatus(progress.steps, isReporting)) ?? {
     status: "not started",
     about: "Waits for 2 quiet seconds, then hands over your last report.",
@@ -51,7 +57,12 @@ export function UnderTheHood({ progress, isReporting }: { progress: AssessmentRe
     <section className="panel" aria-labelledby="hood-heading">
       <h2 id="hood-heading">Under the hood</h2>
       <p>
-        Take 1 is one Inngest function: <code>grade-laugh</code>. Watch it work.
+        Every assessment starts at the front door: <code>seat-apprentice</code>. Throttling lets in 20 a minute. Priority
+        decides who’s next.
+      </p>
+      <OneStep id="open-the-door" status={priority.status} about={priority.about} />
+      <p className="next-function">
+        Then take 1 is graded by one Inngest function: <code>grade-laugh</code>. Watch it work.
       </p>
       <p>
         Concurrency keys. One clerk per assessment file: only one step at a time, from any function, touches a given

@@ -6,11 +6,14 @@ import { listenForLaughter, loadSoundModel } from "@/lib/ears";
 import { loadFaceModel } from "@/lib/face";
 import { directionOf, inUnits } from "@/lib/assignment";
 import { reportLaugh, startAssessment, startRetakeEarly, submitAttempt, waitForPanel } from "@/lib/guild-api";
+import { readPractice, rememberTake } from "@/lib/practice";
 import { wasReplaced } from "@/lib/progress";
 import { finalReport, reportEverySecond, reportSoFar } from "@/lib/reports";
 import { TAKE_MS } from "@/lib/scoring";
 import { type Moment, openSenses, type Senses, type Take } from "@/lib/senses";
+import { SMILE_THRESHOLD } from "@/lib/smile";
 import type { LaughReport } from "@/lib/types";
+import { Advice } from "./Advice";
 import { AssignmentReport } from "./AssignmentReport";
 import { Certificate } from "./Certificate";
 import { Dismissal } from "./Dismissal";
@@ -24,7 +27,7 @@ const PANEL_PATIENCE_MS = 45_000;
 /** Remembered for this tab, so a refresh at halftime picks up where it left off. */
 const CERTIFICATE_KEY = "jack.lastCertificate";
 
-type Phase = "idle" | "opening" | "in line" | "countdown" | "laughing" | "reviewing" | "submitting" | "submitted";
+type Phase = "idle" | "opening" | "advised" | "in line" | "countdown" | "laughing" | "reviewing" | "submitting" | "submitted";
 
 export function Workshop() {
   const [phase, setPhase] = useState<Phase>("idle");
@@ -33,6 +36,7 @@ export function Workshop() {
   const [moment, setMoment] = useState<Moment | null>(null);
   const [assessmentId, setAssessmentId] = useState<string | null>(null);
   const [evidence, setEvidence] = useState<LaughReport | null>(null);
+  const [advice, setAdvice] = useState<string[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const video = useRef<HTMLVideoElement>(null);
   const senses = useRef<Senses | null>(null);
@@ -62,6 +66,13 @@ export function Workshop() {
   useEffect(() => {
     if (assessmentId && assessment?.status === "issued") sessionStorage.setItem(CERTIFICATE_KEY, assessmentId);
   }, [assessmentId, assessment?.status]);
+
+  // Remember how the latest take went. It decides how the next assessment starts.
+  const smiled = attempt ? attempt.smiledAtMs !== null : (assessment?.maxSmile ?? 0) >= SMILE_THRESHOLD;
+  const finishedTake = assessment?.status === "issued" ? `${assessmentId}:${attempt ? 2 : 1}` : null;
+  useEffect(() => {
+    if (finishedTake) rememberTake(finishedTake, smiled);
+  }, [finishedTake, smiled]);
 
   // Start take 2 when it opens, but only for someone who is here: browsers want a click before they allow sound.
   useEffect(() => {
@@ -104,6 +115,7 @@ export function Workshop() {
     setEvidence(null);
     if (nextTake === 1) {
       setAssessmentId(null);
+      setAdvice(null);
       sessionStorage.removeItem(CERTIFICATE_KEY);
     }
     let newId: string | null = null;
@@ -112,8 +124,13 @@ export function Workshop() {
       const opened = await openSenses(video.current);
       senses.current = opened;
       if (nextTake === 1) {
-        newId = await startAssessment();
-        await waitForPanel(newId, () => setPhase("in line"));
+        const started = await startAssessment(readPractice());
+        if (started.advice) {
+          setAdvice(started.advice);
+          setPhase("advised");
+        }
+        await waitForPanel(started, () => setPhase("in line"));
+        newId = started.assessmentId;
         setAssessmentId(newId);
       }
 
@@ -207,6 +224,7 @@ export function Workshop() {
           <p>Press Start, wait for the count, then laugh for five seconds. Do not smile.</p>
         )}
 
+        {phase === "advised" && advice && <Advice lines={advice} />}
         {phase === "countdown" && <p className="big-number">{secondsLeft}</p>}
         {phase === "laughing" && <p className="big-number">Laugh. {secondsLeft}</p>}
 
@@ -247,7 +265,7 @@ export function Workshop() {
       {assessment?.status === "issued" && <Certificate assessment={assessment} />}
       {assessment?.status === "dismissed" && <Dismissal reason={assessment.dismissal} />}
 
-      <UnderTheHood progress={progress} isReporting={isReporting} />
+      <UnderTheHood progress={progress} isReporting={isReporting} advice={advice} />
     </>
   );
 }
@@ -255,6 +273,7 @@ export function Workshop() {
 const STATUS: Record<Phase, string> = {
   idle: "The panel is ready when you are.",
   opening: "Waking the panel…",
+  advised: "You smiled last time, so take a moment.",
   "in line": "The panel is at capacity. You’re in line.",
   countdown: "Compose your face.",
   laughing: "The panel is watching, and listening.",

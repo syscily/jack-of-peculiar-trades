@@ -1,4 +1,6 @@
+import { ADVICE_MS } from "./advice";
 import { getApprenticeId } from "./apprentice";
+import type { Practice } from "./practice";
 import { placeInLine } from "./queue";
 import type { AssessmentResponse, Evidence, LaughReport } from "./types";
 
@@ -7,16 +9,18 @@ export const POLL_MS = 700;
 
 const STUCK = "The guild's door is stuck. Please try again in a moment.";
 
-export async function startAssessment(): Promise<string> {
-  const { assessmentId } = await post<{ assessmentId: string }>("/api/assessments", {});
-  return assessmentId;
+type Started = { assessmentId: string; advice: string[] | null };
+
+export async function startAssessment(practice: Practice): Promise<Started> {
+  return post<Started>("/api/assessments", practice);
 }
 
 /** Waits for the panel to open an assessment, and says so if there's a line. */
-export async function waitForPanel(assessmentId: string, onLine: () => void): Promise<void> {
+export async function waitForPanel({ assessmentId, advice }: Started, onLine: () => void): Promise<void> {
   const startedAt = Date.now();
+  const holdMs = advice ? ADVICE_MS : 0;
   for (;;) {
-    const place = placeInLine(await fetchAssessment(assessmentId), Date.now() - startedAt);
+    const place = placeInLine(await fetchAssessment(assessmentId), Date.now() - startedAt - holdMs);
     if (place === "opened") return;
     if (place === "expired") throw new Error("The panel is at capacity. Try again shortly.");
     if (place === "replaced") throw new Error("You started a newer assessment, so the panel put this one away.");
