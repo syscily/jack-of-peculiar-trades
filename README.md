@@ -79,9 +79,11 @@ numbers only ────────────▶  /api/assessments/[id]/atte
 A master can laugh any way on command. So the guild finds the most extreme thing about take 1 (loudness, length or
 pitch) and asks you to change it, still without smiling.
 
-- Every assignment has a target: 10 dB louder or quieter, twice or half as long, half as high again or a third lower.
-  Only a trait with that much room both ways is picked, so every assignment is equally big, whichever coaching
-  strategy sets it.
+- Every assignment has a target: 6 dB louder or quieter, which is easy to hear, twice or half as long, half as high
+  again or a third lower. Only a trait with that much room both ways is picked, so both coaching strategies ask for
+  equally big changes. If none has room, both ask for a loudness closer to ordinary.
+- Loudness is that of your loudest second in total. An average would undercount a louder laugh, because more of each
+  "ha" fading away would be counted too.
 - Take 2 is a **hit** if it reaches the target, or goes past it, with a straight face. Anything else is a **miss**, and
   the report says why: "Missed by 4 dB." A smile is always a miss, even on target.
 - If a take can't be graded (silence, no face), you may try it again. If you never try, no score is written: the guild

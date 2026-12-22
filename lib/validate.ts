@@ -9,11 +9,11 @@ export function isUuid(value: unknown): value is string {
 /** The laugh and smile the browser sent, or null if anything is missing or malformed. */
 export function readEvidence(sent: { laugh?: unknown; smile?: unknown } | null): Evidence | null {
   if (!isLaugh(sent?.laugh) || !isSmile(sent.smile)) return null;
-  const { durationMs, avgDb, peakDb, pitchHz, laughConfidence, heardInstead } = sent.laugh;
+  const { durationMs, loudDb, peakDb, pitchHz, laughConfidence, heardInstead } = sent.laugh;
   const { maxSmile, smileTimeline } = sent.smile;
   // Copied field by field, so nothing extra rides along.
   return {
-    laugh: { durationMs, avgDb, peakDb, pitchHz, laughConfidence, heardInstead },
+    laugh: { durationMs, loudDb, peakDb, pitchHz, laughConfidence, heardInstead },
     smile: { maxSmile, smileTimeline: smileTimeline.map(({ atMs, smile }) => ({ atMs, smile })) },
   };
 }
@@ -34,10 +34,10 @@ export function readReading(sent: unknown): Reading | null {
 /** Checks that numbers from the browser are ones a microphone could have measured. */
 function isLaugh(value: unknown): value is Laugh {
   if (typeof value !== "object" || value === null) return false;
-  const { durationMs, avgDb, peakDb, pitchHz, laughConfidence, heardInstead } = value as Record<string, unknown>;
+  const { durationMs, loudDb, peakDb, pitchHz, laughConfidence, heardInstead } = value as Record<string, unknown>;
   return (
     isBetween(durationMs, 0, 10_000) &&
-    isBetween(avgDb, -100, 0) &&
+    isBetween(loudDb, -100, 0) &&
     isBetween(peakDb, -100, 0) &&
     (pitchHz === null || isBetween(pitchHz, 50, 2000)) &&
     (laughConfidence === null || isBetween(laughConfidence, 0, 1)) &&

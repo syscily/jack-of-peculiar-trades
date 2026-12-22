@@ -46,7 +46,7 @@ function reasonToDismiss({ laugh, smile }: Evidence): string | null {
  * shy about real ones, and one that sounded like speech gets nothing. Goes by loudness if YAMNet couldn't run.
  */
 export function laughCertainty(laugh: Laugh): number {
-  if (laugh.laughConfidence === null) return round(clamp((laugh.avgDb - QUIETEST_DB) / (LOUDEST_DB - QUIETEST_DB)));
+  if (laugh.laughConfidence === null) return round(clamp((laugh.loudDb - QUIETEST_DB) / (LOUDEST_DB - QUIETEST_DB)));
   return isLaughter(laugh) ? round(0.5 + clamp(laugh.laughConfidence / FULL_CONFIDENCE) / 2) : 0;
 }
 

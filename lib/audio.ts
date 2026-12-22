@@ -71,13 +71,17 @@ export function measureLaugh(frames: Frame[], takeMs: number, roomDb: number): L
   // The -30 cap forgives apprentices who start laughing during the countdown.
   const threshold = Math.max(-50, Math.min(roomDb, -30) + 8);
   const laughing = frames.filter((frame) => frame.rmsDb >= threshold);
-  if (laughing.length === 0) return { durationMs: 0, avgDb: SILENCE_DB, peakDb: SILENCE_DB, pitchHz: null };
+  if (laughing.length === 0) return { durationMs: 0, loudDb: SILENCE_DB, peakDb: SILENCE_DB, pitchHz: null };
 
-  const meanPower = laughing.reduce((sum, frame) => sum + 10 ** (frame.rmsDb / 10), 0) / laughing.length;
+  // The loudest second in total, not the average: in a louder laugh more of each "ha" fading away gets counted, and
+  // that would drag an average down.
+  const framesPerSecond = Math.ceil((frames.length * 1000) / takeMs);
+  const loudest = laughing.map((frame) => frame.rmsDb).sort((a, b) => b - a).slice(0, framesPerSecond);
+  const meanPower = loudest.reduce((sum, db) => sum + 10 ** (db / 10), 0) / loudest.length;
   const pitches = laughing.flatMap((frame) => frame.pitchHz ?? []);
   return {
     durationMs: Math.round((laughing.length / frames.length) * takeMs),
-    avgDb: round(10 * Math.log10(meanPower)),
+    loudDb: round(10 * Math.log10(meanPower)),
     peakDb: round(Math.max(...laughing.map((frame) => frame.peakDb))),
     pitchHz: pitches.length < FEWEST_PITCHED_FRAMES ? null : median(pitches),
   };

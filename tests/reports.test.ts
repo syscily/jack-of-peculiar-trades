@@ -59,7 +59,7 @@ describe("finalTake", () => {
   it("doesn't hide a missing laugh or missing measurements", () => {
     expect(inspectEvidence(finalTake({ ...ids, laugh: undefined, smile: undefined })).reason).toMatch("went missing");
     const { smile } = reportSoFar(takeOf(4), room, 4000);
-    expect(inspectEvidence(finalTake({ ...ids, laugh: { avgDb: -20 }, smile })).reason).toMatch("went missing");
+    expect(inspectEvidence(finalTake({ ...ids, laugh: { loudDb: -20 }, smile })).reason).toMatch("went missing");
   });
 
   it("leaves it to the panel to reject a take that stopped too soon", () => {

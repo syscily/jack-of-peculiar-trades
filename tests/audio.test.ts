@@ -47,7 +47,16 @@ describe("roomLoudness", () => {
 describe("measureLaugh", () => {
   it("counts only the laughing part of the take", () => {
     const laugh = measureLaugh([...frames(40, -70), ...frames(60, -25)], 5000, -70);
-    expect(laugh).toEqual({ durationMs: 3000, avgDb: -25, peakDb: -19, pitchHz: 300 });
+    expect(laugh).toEqual({ durationMs: 3000, loudDb: -25, peakDb: -19, pitchHz: 300 });
+  });
+
+  it("hears a louder laugh as exactly that much louder", () => {
+    // Each "ha" starts loud and fades into the room.
+    const haHa = (db: number) => Array.from({ length: 100 }, (_, i) => frames(1, Math.max(-55, db - (i % 8) * 5))[0]);
+    const loudDb = (db: number) => measureLaugh(haHa(db), 5000, -55).loudDb;
+    for (const db of [-38, -30, -20]) {
+      for (const louder of [3, 6, 10]) expect(loudDb(db + louder) - loudDb(db)).toBeCloseTo(louder, 0);
+    }
   });
 
   it("doesn't mistake a noisy room for a laugh", () => {
@@ -59,7 +68,7 @@ describe("measureLaugh", () => {
   });
 
   it("hears nothing in silence", () => {
-    const nothing = { durationMs: 0, avgDb: -100, peakDb: -100, pitchHz: null };
+    const nothing = { durationMs: 0, loudDb: -100, peakDb: -100, pitchHz: null };
     expect(measureLaugh(frames(100, -100), 5000, -100)).toEqual(nothing);
   });
 

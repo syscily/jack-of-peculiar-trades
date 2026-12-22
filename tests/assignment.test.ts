@@ -11,14 +11,14 @@ import {
 } from "@/lib/assignment";
 import type { Laugh, Smile } from "@/lib/types";
 
-const ordinary: Laugh = { durationMs: 1500, avgDb: -30, peakDb: -15, pitchHz: 300, laughConfidence: 0.9, heardInstead: null };
+const ordinary: Laugh = { durationMs: 1500, loudDb: -30, peakDb: -15, pitchHz: 300, laughConfidence: 0.9, heardInstead: null };
 const face = (smile: number): Smile => ({ maxSmile: smile, smileTimeline: [0, 1, 2].map((i) => ({ atMs: i * 100, smile })) });
 
 describe("chooseAssignment", () => {
   it("asks for the opposite of the most extreme trait, or for more of it", () => {
-    const loud = { ...ordinary, avgDb: -12 };
-    expect(chooseAssignment("opposite", loud)).toEqual({ strategy: "opposite", trait: "loudness", before: -12, target: -22 });
-    expect(chooseAssignment("more", loud).target).toBe(-2);
+    const loud = { ...ordinary, loudDb: -16 };
+    expect(chooseAssignment("opposite", loud)).toEqual({ strategy: "opposite", trait: "loudness", before: -16, target: -22 });
+    expect(chooseAssignment("more", loud).target).toBe(-10);
 
     const short = { ...ordinary, durationMs: 800 };
     expect(directionOf(chooseAssignment("opposite", short))).toBe("longer");
@@ -40,6 +40,20 @@ describe("chooseAssignment", () => {
   it("copes without a clear note", () => {
     expect(chooseAssignment("opposite", { ...ordinary, durationMs: 5000, pitchHz: null }).trait).toBe("loudness");
   });
+
+  it("never asks for a loudness the microphone can't tell", () => {
+    for (let loudDb = -50; loudDb <= 0; loudDb++) {
+      for (const strategy of ["opposite", "more"] as const) {
+        // With no other trait to pick, it has to be loudness.
+        const { trait, target } = chooseAssignment(strategy, { ...ordinary, loudDb, durationMs: 5000, pitchHz: null });
+        expect(trait).toBe("loudness");
+        expect(Math.abs(target - loudDb)).toBe(6);
+        if (loudDb < -39) expect(target).toBeGreaterThan(loudDb);
+        else if (loudDb > -16) expect(target).toBeLessThan(loudDb);
+        else expect(target >= -45 && target <= -10).toBe(true);
+      }
+    }
+  });
 });
 
 describe("gradeAttempt", () => {
@@ -51,30 +65,30 @@ describe("gradeAttempt", () => {
 
   it("is a hit at the target or beyond, with a straight face", () => {
     const hit = ["HIT", "You reached the target with a straight face."];
-    expect(report(louder, { avgDb: -26 })).toEqual(hit);
-    expect(report(louder, { avgDb: -20 })).toEqual(hit);
-    expect(report({ ...louder, before: -16 }, { avgDb: -30 })).toEqual(hit);
+    expect(report(louder, { loudDb: -26 })).toEqual(hit);
+    expect(report(louder, { loudDb: -20 })).toEqual(hit);
+    expect(report({ ...louder, before: -16 }, { loudDb: -30 })).toEqual(hit);
     expect(report({ ...louder, trait: "length", before: 1200, target: 600 }, { durationMs: 550 })).toEqual(hit);
     expect(report({ ...louder, trait: "pitch", before: 300, target: 450 }, { pitchHz: 460 })).toEqual(hit);
   });
 
   it("is a miss by distance, in the trait's own units", () => {
-    expect(report(louder, { avgDb: -30 })).toEqual(["MISS", "Missed by 4 dB."]);
-    expect(report(louder, { avgDb: -40 })).toEqual(["MISS", "Missed by 14 dB."]);
+    expect(report(louder, { loudDb: -30 })).toEqual(["MISS", "Missed by 4 dB."]);
+    expect(report(louder, { loudDb: -40 })).toEqual(["MISS", "Missed by 14 dB."]);
     expect(report({ ...louder, trait: "length", before: 1200, target: 2400 }, { durationMs: 1800 })[1]).toBe("Missed by 0.6 s.");
     expect(report({ ...louder, trait: "pitch", before: 300, target: 450 }, { pitchHz: 401 })[1]).toBe("Missed by 2 semitones.");
     expect(report({ ...louder, trait: "pitch", before: 300, target: 450 }, { pitchHz: 445 })[1]).toBe("Missed by less than a semitone.");
   });
 
   it("never misses a target it appears to have reached", () => {
-    expect(report(louder, { avgDb: -26.4 })[0]).toBe("HIT");
-    expect(report(louder, { avgDb: -26.6 })).toEqual(["MISS", "Missed by 1 dB."]);
+    expect(report(louder, { loudDb: -26.4 })[0]).toBe("HIT");
+    expect(report(louder, { loudDb: -26.6 })).toEqual(["MISS", "Missed by 1 dB."]);
   });
 
   it("is a miss by smile, even at the target", () => {
     const grin = { maxSmile: 0.8, smileTimeline: [0.1, 0.8, 0.8, 0.1].map((smile, i) => ({ atMs: 2200 + i * 100, smile })) };
-    expect(report(louder, { avgDb: -26 }, grin)).toEqual(["MISS", "Target reached, but you smiled at 2.3 s."]);
-    expect(report(louder, { avgDb: -30 }, grin)).toEqual(["MISS", "You smiled at 2.3 s, and missed by 4 dB."]);
+    expect(report(louder, { loudDb: -26 }, grin)).toEqual(["MISS", "Target reached, but you smiled at 2.3 s."]);
+    expect(report(louder, { loudDb: -30 }, grin)).toEqual(["MISS", "You smiled at 2.3 s, and missed by 4 dB."]);
   });
 });
 

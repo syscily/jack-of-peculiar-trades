@@ -1,7 +1,7 @@
 // Runs two assessments at once and skips halftime in the first. See "Watch the clerk" in the README.
 const APP = process.env.APP_URL ?? "http://localhost:3000";
 
-const laugh = { durationMs: 2000, avgDb: -28, peakDb: -12, pitchHz: 300, laughConfidence: 0.5, heardInstead: null };
+const laugh = { durationMs: 2000, loudDb: -28, peakDb: -12, pitchHz: 300, laughConfidence: 0.5, heardInstead: null };
 const smileTimeline = Array.from({ length: 50 }, (_, i) => ({ atMs: i * 100, smile: 0 }));
 
 async function assess(name, skipHalftime) {

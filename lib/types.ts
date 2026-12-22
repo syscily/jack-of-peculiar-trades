@@ -5,8 +5,8 @@ import type { SmileReading } from "./smile";
 export type Laugh = {
   /** Time spent audibly laughing. */
   durationMs: number;
-  /** Average loudness while laughing, in dBFS (0 is the loudest possible). */
-  avgDb: number;
+  /** How loud the loudest second was, in dBFS (0 is the loudest possible). */
+  loudDb: number;
   /** The loudest moment, in dBFS. */
   peakDb: number;
   /** The middle note, or null if there was no clear one. */

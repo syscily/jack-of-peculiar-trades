@@ -3,7 +3,7 @@ import { deadpanScore, inspectEvidence, laughCertainty } from "@/lib/scoring";
 import type { Laugh, Smile } from "@/lib/types";
 import { readEvidence } from "@/lib/validate";
 
-const hearty: Laugh = { durationMs: 4000, avgDb: -15, peakDb: -3, pitchHz: 300, laughConfidence: 0.9, heardInstead: "Speech" };
+const hearty: Laugh = { durationMs: 4000, loudDb: -15, peakDb: -3, pitchHz: 300, laughConfidence: 0.9, heardInstead: "Speech" };
 const readings = Array.from({ length: 50 }, (_, i) => ({ atMs: i * 100, smile: 0.1 }));
 const seen: Smile = { maxSmile: 0.1, smileTimeline: readings };
 const reasonFor = (laugh: unknown, smile: unknown = seen) => inspectEvidence({ laugh, smile }).reason;
@@ -30,7 +30,7 @@ describe("inspectEvidence", () => {
   });
 
   it("rejects silence, and takes too short to be a laugh", () => {
-    expect(reasonFor({ ...hearty, durationMs: 0, avgDb: -100, peakDb: -100 })).toBe("Silence is not a laugh.");
+    expect(reasonFor({ ...hearty, durationMs: 0, loudDb: -100, peakDb: -100 })).toBe("Silence is not a laugh.");
     expect(reasonFor({ ...hearty, durationMs: 150 })).toBe("Silence is not a laugh.");
   });
 
@@ -55,7 +55,7 @@ describe("inspectEvidence", () => {
 
 describe("laughCertainty", () => {
   it("gives any recognized laugh at least half, however quiet", () => {
-    expect(laughCertainty({ ...hearty, laughConfidence: 0.04, avgDb: -48 })).toBe(0.54);
+    expect(laughCertainty({ ...hearty, laughConfidence: 0.04, loudDb: -48 })).toBe(0.54);
     expect(laughCertainty(hearty)).toBe(1);
   });
 
@@ -64,7 +64,7 @@ describe("laughCertainty", () => {
   });
 
   it("goes by loudness if the classifier couldn't run", () => {
-    expect(laughCertainty({ ...hearty, laughConfidence: null, avgDb: -35 })).toBe(0.5);
+    expect(laughCertainty({ ...hearty, laughConfidence: null, loudDb: -35 })).toBe(0.5);
   });
 });
 
@@ -92,7 +92,7 @@ describe("readEvidence", () => {
   });
 
   it("rejects impossible laughs", () => {
-    expect(readEvidence({ laugh: { ...hearty, avgDb: 12 }, smile })).toBeNull();
+    expect(readEvidence({ laugh: { ...hearty, loudDb: 12 }, smile })).toBeNull();
     expect(readEvidence({ laugh: { ...hearty, durationMs: "long" }, smile })).toBeNull();
     expect(readEvidence({ laugh: { ...hearty, pitchHz: 0 }, smile })).toBeNull();
     expect(readEvidence({ laugh: null, smile })).toBeNull();
