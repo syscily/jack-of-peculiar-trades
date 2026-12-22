@@ -1,4 +1,4 @@
-import type { Comparison, Dimension, Features, Rank } from "./types";
+import type { Comparison, Dimension, Features, NoteResponse, Rank } from "./types";
 
 /*
  * All persistence lives behind this module.
@@ -20,6 +20,7 @@ export type Attempt = {
   nextDimension?: Dimension;
   coachNote?: string;
   rank?: Rank;
+  response?: NoteResponse;
 };
 
 /** One apprentice's standing in one trade. */

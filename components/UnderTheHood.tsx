@@ -10,10 +10,15 @@ const STEPS = [
   "choose-next-note",
   "write-coach-note",
   "update-rank",
+  "await-response",
+  "record-response",
 ];
 
 /** write-coach-note hands off to the coach's own function; its work happens in draft-note there. */
 const INVOKE = { stepId: "write-coach-note", functionId: "coach-apprentice", childStep: "draft-note" };
+
+/** await-response is a step.waitForEvent: it pauses the run until note.responded arrives, or times out. */
+const WAIT = { stepId: "await-response", event: "note.responded" };
 
 /** Shows each durable step, its status, and how many times its work really ran. */
 export function UnderTheHood({ status }: { status: AttemptStatusResponse | null }) {
@@ -60,6 +65,25 @@ export function UnderTheHood({ status }: { status: AttemptStatusResponse | null 
                   <td className="num">—</td>
                 </tr>,
                 <StepRow key={INVOKE.childStep} id={`↳ ${INVOKE.childStep}`} entry={child} gaveUp={gaveUp} />,
+              ];
+            }
+            if (id === WAIT.stepId) {
+              const recorded = Boolean(byId.get("record-response"));
+              const waiting = Boolean(status?.attempt?.rank) && !recorded;
+              const label = recorded ? "completed" : waiting ? "waiting for you" : gaveUp ? "skipped" : "waiting";
+              return [
+                <tr key={id}>
+                  <td>
+                    <code>{id}</code>
+                    <div className="footnote">
+                      waits for <code>{WAIT.event}</code>
+                    </div>
+                  </td>
+                  <td>
+                    <span className={`step-status ${recorded ? "completed" : ""}`}>{label}</span>
+                  </td>
+                  <td className="num">—</td>
+                </tr>,
               ];
             }
             return [<StepRow key={id} id={id} entry={byId.get(id)} gaveUp={gaveUp} />];

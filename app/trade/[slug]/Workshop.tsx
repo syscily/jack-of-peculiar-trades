@@ -56,7 +56,7 @@ export function Workshop({ trade, demoMode }: { trade: Trade; demoMode: boolean 
       if (cancelled || !res?.ok) return;
       const next = (await res.json()) as AttemptStatusResponse;
       setStatus(next);
-      if (next.attempt?.rank || next.failure || Date.now() - startedAt > GIVE_UP_MS) clearInterval(timer);
+      if (next.attempt?.response || next.failure || Date.now() - startedAt > GIVE_UP_MS) clearInterval(timer);
     }, POLL_MS);
 
     return () => {
@@ -112,6 +112,17 @@ export function Workshop({ trade, demoMode }: { trade: Trade; demoMode: boolean 
     }
     const { attemptId } = (await res.json()) as { attemptId: string };
     setPhase({ name: "assessing", attemptId, features });
+  }
+
+  async function respond(attemptId: string, response: "accepted" | "contested") {
+    setError(null);
+    const res = await fetch(`/api/attempts/${attemptId}/response`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ apprenticeId: getApprenticeId(), response }),
+    }).catch(() => null);
+    if (!res?.ok) setError("The guild didn't receive your response. Please try again.");
+    return Boolean(res?.ok);
   }
 
   const busy = phase.name === "recording" || phase.name === "measuring" || phase.name === "submitting";
@@ -172,7 +183,13 @@ export function Workshop({ trade, demoMode }: { trade: Trade; demoMode: boolean 
       {phase.name === "assessing" && (
         <>
           {status?.failure && <FailureNotice failure={status.failure} />}
-          {status?.attempt && !status.failure && <Certificate trade={trade} attempt={status.attempt} />}
+          {status?.attempt && !status.failure && (
+            <Certificate
+              trade={trade}
+              attempt={status.attempt}
+              onRespond={(response) => respond(phase.attemptId, response)}
+            />
+          )}
           <UnderTheHood status={status} />
         </>
       )}

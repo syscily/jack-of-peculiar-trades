@@ -6,7 +6,7 @@ import { rankFor } from "@/lib/rank";
 import * as store from "@/lib/store";
 import { findTrade } from "@/lib/trades";
 import { inngest } from "../client";
-import { attemptSubmitted } from "../events";
+import { attemptSubmitted, noteResponded } from "../events";
 import { coachApprentice } from "./coach-apprentice";
 
 export const assessAttempt = inngest.createFunction(
@@ -94,6 +94,21 @@ export const assessAttempt = inngest.createFunction(
       }),
     );
 
-    return { attemptId, comparison, nextDimension, coachNote, rank };
+    // Pause until the apprentice accepts or contests the note. A timeout returns null.
+    const reply = await step.waitForEvent("await-response", {
+      event: noteResponded,
+      match: "data.attemptId",
+      timeout: process.env.NOTE_RESPONSE_TIMEOUT ?? "4s",
+    });
+
+    const response = await step.run("record-response", () =>
+      tracked(attemptId, "record-response", async () => {
+        const answer = reply?.data.response ?? "accepted-by-silence";
+        await store.updateAttempt(attemptId, { response: answer });
+        return answer;
+      }),
+    );
+
+    return { attemptId, comparison, nextDimension, coachNote, rank, response };
   },
 );

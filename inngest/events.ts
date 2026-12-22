@@ -24,3 +24,13 @@ export type CoachRequest = {
 
 /** The coach can only be invoked by another function, never triggered by an event. */
 export const coachInvoked = invoke(staticSchema<CoachRequest>());
+
+export type NoteResponded = {
+  attemptId: string;
+  response: "accepted" | "contested";
+};
+
+/** Sent when the apprentice accepts or contests the coach's note. */
+export const noteResponded = eventType("note.responded", {
+  schema: staticSchema<NoteResponded>(),
+});

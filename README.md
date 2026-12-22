@@ -32,7 +32,7 @@ then **Submit for assessment**.
 
 ## See durable steps working: the flaky coach
 
-The assessment is one Inngest function, `assess-attempt`, made of seven steps. To prove a retry
+The assessment is one Inngest function, `assess-attempt`, made of nine steps. To prove a retry
 doesn't redo finished work, make the coach unreliable:
 
 - **On the page:** tick **Flaky coach (demo)** on any trade page before submitting. The toggle shows in
@@ -51,6 +51,7 @@ tries. Watch the **Under the hood** panel:
 | `choose-next-note` | 1 |
 | `write-coach-note` → `draft-note` | **3** |
 | `update-rank` | 1 |
+| `record-response` | 1 |
 
 The **Times run** column comes from a small ledger in the store that each step's body writes to
 when it really executes. A step Inngest has already saved is never executed again, so its count stays
@@ -126,6 +127,33 @@ and `coach-apprentice` does the retrying. Click through from the parent step to 
 The coach's function is also where the real LLM will go: its retries, and later its concurrency
 and throttling, can be tuned without touching the assessment.
 
+## Wait for event: do you accept the note?
+
+Once the rank is filed, the assessment pauses and asks the apprentice: do you accept the coach's
+note? The page shows **Accept the note** and **Contest the note**. Either button sends a
+`note.responded` event, and the run picks it up.
+
+```ts
+const reply = await step.waitForEvent("await-response", {
+  event: noteResponded,
+  match: "data.attemptId",
+  timeout: process.env.NOTE_RESPONSE_TIMEOUT ?? "4s",
+});
+```
+
+`match` pairs the reply with *this* attempt, so answering one attempt never resolves another. If
+nobody answers before the timeout, `waitForEvent` returns `null`, and `record-response` files it as
+"accepted by silence". The guild takes your quiet as agreement.
+
+**Try it:** submit an attempt, then:
+
+- press **Accept** or **Contest**: the certificate shows your answer within a second or two,
+- or do nothing: after 4 seconds it reads "No response. The guild has taken your quiet as agreement."
+
+In **Under the hood**, `await-response` shows *waiting for you* while the run is paused, then
+`record-response` runs once. In the Dev Server, the run sits at `await-response`, using no compute,
+until the event arrives or the timeout passes.
+
 ## How it works
 
 ```
@@ -143,6 +171,8 @@ poll every 700 ms ◀──GET── /api/attempts/[id] ◀── lib/store ◀�
                                                                  write-coach-note ──invoke──▶ coach-apprentice
                                                                                                 draft-note
                                                                  update-rank
+                                                                 await-response ◀── note.responded
+                                                                 record-response    (Accept / Contest)
                                                                  └ onFailure: record-failure
 ```
 
@@ -154,11 +184,11 @@ while you watch.
 | Path | What it does |
 | --- | --- |
 | `inngest/client.ts` | The Inngest client. |
-| `inngest/events.ts` | The `attempt.submitted` event, and the coach's invoke-only trigger. |
-| `inngest/functions/assess-attempt.ts` | The workflow: seven durable steps and a failure handler. |
+| `inngest/events.ts` | The `attempt.submitted` and `note.responded` events, and the coach's invoke-only trigger. |
+| `inngest/functions/assess-attempt.ts` | The workflow: its steps, a wait for the apprentice, and a failure handler. |
 | `inngest/functions/coach-apprentice.ts` | The coach: its own function and retries, invoked by `write-coach-note`. |
 | `app/api/inngest/route.ts` | Serves the functions to Inngest. |
-| `app/api/attempts/` | Submit an attempt (sends the event); poll its progress. |
+| `app/api/attempts/` | Submit an attempt (sends the event); poll its progress; accept or contest the note. |
 | `app/api/ranks/route.ts` | Ranks per trade, for the Guild Hall. |
 | `lib/audio.ts` | Feature extraction: loudness, pitch (autocorrelation), bursts, onsets. Pure math, tested. |
 | `lib/recorder.ts` | Browser only: microphone, MediaRecorder, live level meter. |
@@ -193,10 +223,10 @@ pnpm build
 
 The twelve from Inngest's 12 Days of Workflows, one per day:
 
-- [x] **Day 1 · Durable steps** (`step.run`): `assess-attempt` is seven steps; a failure in one retries only that step (`inngest/functions/assess-attempt.ts`).
+- [x] **Day 1 · Durable steps** (`step.run`): each step of `assess-attempt` is saved once it succeeds, so a failure retries only that step (`inngest/functions/assess-attempt.ts`).
 - [x] **Day 2 · Fail fast** (`NonRetriableError`, `onFailure`, plus `RetryAfterError`): `inspect-attempt` stops at once on a silent recording, and `onFailure` files a kind notice (`inngest/functions/assess-attempt.ts`, `lib/inspect.ts`).
 - [x] **Day 3 · Invoke** (`step.invoke`): `write-coach-note` invokes `coach-apprentice`, which has its own retries (`inngest/functions/coach-apprentice.ts`).
-- [ ] **Day 4 · Wait for event** (`step.waitForEvent`)
+- [x] **Day 4 · Wait for event** (`step.waitForEvent`): `await-response` pauses until the apprentice accepts or contests the note, or 4 s pass (`inngest/functions/assess-attempt.ts`).
 - [ ] **Day 5 · Sleep and cancel** (`step.sleep` / `step.sleepUntil`, `cancelOn`)
 - [ ] **Day 6 · Concurrency keys** (`concurrency` with a `key`)
 - [ ] **Day 7 · Throttling** (`throttle`)

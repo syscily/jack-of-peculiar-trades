@@ -1,10 +1,21 @@
+"use client";
+
+import { useState } from "react";
 import type { Attempt } from "@/lib/store";
 import { FEATURE_LABELS, type Trade } from "@/lib/trades";
-import type { Comparison, Features } from "@/lib/types";
+import type { Comparison, Features, NoteResponse } from "@/lib/types";
 import { Seal } from "./Seal";
 
 /** The assessment, filled in piece by piece as the guild's steps finish. */
-export function Certificate({ trade, attempt }: { trade: Trade; attempt: Attempt }) {
+export function Certificate({
+  trade,
+  attempt,
+  onRespond,
+}: {
+  trade: Trade;
+  attempt: Attempt;
+  onRespond: (response: "accepted" | "contested") => Promise<boolean>;
+}) {
   return (
     <section className="certificate" aria-labelledby="certificate-heading" aria-live="polite">
       <Seal className="seal" />
@@ -32,6 +43,7 @@ export function Certificate({ trade, attempt }: { trade: Trade; attempt: Attempt
           <p className="eyebrow">Rank in this trade</p>
           <p className="rank">{attempt.rank}</p>
           {attempt.rank === "Master of None" && <p>The highest rank possible.</p>}
+          <NoteVerdict response={attempt.response} onRespond={onRespond} />
         </>
       ) : (
         <p className="status">Consulting the rank ledger…</p>
@@ -58,4 +70,42 @@ function describeComparison(comparison: Comparison): string {
   const sign = change > 0 ? "+" : "";
   const verdict = improved ? "An improvement." : "Not yet an improvement.";
   return `You were asked to go ${dimension}. Baseline ${baselineValue} ${unit}, this attempt ${attemptValue} ${unit} (${sign}${change} ${unit}). ${verdict}`;
+}
+
+const RESPONSES: Record<NoteResponse, string> = {
+  accepted: "Note accepted. The guild appreciates your openness.",
+  contested: "Note contested. The guild has recorded your objection, and also the note.",
+  "accepted-by-silence": "No response. The guild has taken your quiet as agreement.",
+};
+
+/** The guild waits for the apprentice to accept or contest the note; silence counts as agreement. */
+function NoteVerdict({
+  response,
+  onRespond,
+}: {
+  response: NoteResponse | undefined;
+  onRespond: (response: "accepted" | "contested") => Promise<boolean>;
+}) {
+  const [sent, setSent] = useState(false);
+
+  if (response) return <p className="response">{RESPONSES[response]}</p>;
+
+  const send = async (choice: "accepted" | "contested") => {
+    setSent(true);
+    if (!(await onRespond(choice))) setSent(false); // let them try again
+  };
+
+  return (
+    <div className="response">
+      <p>Do you accept the coach's note? If you say nothing, the guild will take that as agreement.</p>
+      <div className="controls center">
+        <button className="button" type="button" disabled={sent} onClick={() => send("accepted")}>
+          Accept the note
+        </button>
+        <button className="button secondary" type="button" disabled={sent} onClick={() => send("contested")}>
+          Contest the note
+        </button>
+      </div>
+    </div>
+  );
 }

@@ -343,3 +343,13 @@ footer {
 .certificate.notice {
   border-color: var(--ink-soft);
 }
+
+.certificate .response {
+  border-top: 1px solid var(--rule);
+  margin-top: 1rem;
+  padding-top: 1rem;
+}
+
+.controls.center {
+  justify-content: center;
+}

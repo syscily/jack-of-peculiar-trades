@@ -43,3 +43,6 @@ export type Comparison =
       unit: string;
       improved: boolean;
     };
+
+/** What the apprentice said about the coach's note. Silence counts as agreement. */
+export type NoteResponse = "accepted" | "contested" | "accepted-by-silence";
