@@ -347,13 +347,16 @@ code {
 
 [data-status="running"] .step-status,
 [data-status="waiting"] .step-status,
-[data-status="sleeping"] .step-status {
+[data-status="sleeping"] .step-status,
+[data-status="batched"] .step-status,
+[data-status="retrying"] .step-status {
   color: var(--brass);
   font-weight: 700;
 }
 
 [data-status="completed"] .step-status,
 [data-status="settled"] .step-status,
+[data-status="done"] .step-status,
 [data-status="woke up"] .step-status {
   color: var(--ok);
 }

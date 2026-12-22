@@ -35,9 +35,11 @@ export function useAssessmentProgress(assessmentId: string | null): AssessmentRe
   return progress;
 }
 
-function isFinished({ assessment, steps }: AssessmentResponse): boolean {
+function isFinished({ assessment, steps, listeners }: AssessmentResponse): boolean {
   if (wasReplaced(assessment)) return true;
   const take2IsOver = Boolean(assessment?.attempt) || steps["wait-for-attempt"] === "timed out";
-  const settled = assessment?.status === "dismissed" || (assessment?.status === "issued" && take2IsOver);
+  const tally = listeners["tally-certificates"]?.status;
+  const isTallied = tally === "done" || tally === "failed";
+  const settled = assessment?.status === "dismissed" || (assessment?.status === "issued" && take2IsOver && isTallied);
   return settled && !Object.values(steps).includes("running");
 }

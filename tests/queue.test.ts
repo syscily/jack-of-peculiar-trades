@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { placeInLine } from "@/lib/queue";
 import type { AssessmentResponse } from "@/lib/types";
 
-const nothingYet: AssessmentResponse = { assessment: null, steps: {} };
+const nothingYet: AssessmentResponse = { assessment: null, steps: {}, listeners: {} };
 
 it("goes from starting, to in line, to expired", () => {
   expect(placeInLine(nothingYet, 1_000)).toBe("starting");
@@ -16,12 +16,12 @@ it("is patient when the guild can't be reached for a moment", () => {
 });
 
 it("opens as soon as the panel does, however long that took", () => {
-  const opened: AssessmentResponse = { assessment: { assessmentId: "a", status: "waiting" }, steps: {} };
+  const opened: AssessmentResponse = { assessment: { assessmentId: "a", status: "waiting" }, steps: {}, listeners: {} };
   expect(placeInLine(opened, 62_000)).toBe("opened");
 });
 
 it("notices when a newer assessment took its place", () => {
   // Only this note was saved: the run never started, so nothing else was.
-  const replaced = { assessment: { replaced: true }, steps: {} } as AssessmentResponse;
+  const replaced = { assessment: { replaced: true }, steps: {}, listeners: {} } as AssessmentResponse;
   expect(placeInLine(replaced, 5_000)).toBe("replaced");
 });

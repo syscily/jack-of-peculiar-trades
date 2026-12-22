@@ -66,8 +66,22 @@ export type AssessmentNotes = { take2?: "started early"; replaced?: true };
 
 export type StepStatuses = Record<string, StepStatus>;
 
+/** The functions that certificate.issued starts. */
+export type Listener = "schedule-retake" | "tally-certificates";
+
+/** The guild's running count. */
+export type Tally = { laughs: number; straightFaces: number };
+
+/** What a listener says about itself. Each has its own, so one's trouble never shows up on the other. */
+export type ListenerReport =
+  | { status: "retrying" | "recovered" | "failed" }
+  | ({ status: "done"; batchSize: number } & Tally);
+
+export type ListenerReports = Partial<Record<Listener, ListenerReport>>;
+
 /** What GET /api/assessments/[id] returns. */
 export type AssessmentResponse = {
   assessment: Omit<Assessment, "apprenticeId"> | null;
   steps: StepStatuses;
+  listeners: ListenerReports;
 };

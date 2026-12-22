@@ -46,7 +46,9 @@ numbers, every second ───▶  /api/assessments/[id]/evidence ──▶ lau
 polls every 700 ms ◀──────  /api/assessments/[id] ◀── store      announce-certificate ──▶ certificate.issued
                                                                  defer(…)
 
-                                                               Inngest: schedule-retake
+                                                               Inngest: certificate.issued starts both of these
+                                                               tally-certificates: counts them, up to 5 at a time
+                                                               schedule-retake:
 Halftime, 10 s                                                   sleepUntil the stored wake time
 "I'm ready now" ─────────▶  /api/assessments/[id]/ready ─────▶ retake.started-early  (cancels it)
 
@@ -100,9 +102,9 @@ What a rush could wear out is storage. Nearly every write follows from a `grade-
 almost the whole app. The exceptions are a note or two when you press Start, and the page asking for news while in line.
 
 - **The math.** One full assessment makes 37 updates, at 2 commands each (`GET` and `SET`), and the page checks on it
-  about 55 times, at 1 command each (`MGET`). That's about 130 commands. At 20 starts a minute, it's 2,600 commands a
-  minute, or 43 a second. Upstash allows 10,000 a second.
-- **What it can't do.** Upstash's free plan also allows 500,000 commands a month, which is about 3,800 assessments. The
+  about 55 times, at 1 command each (`MGET`). The tally adds about 5. That's about 135 commands. At 20 starts a minute,
+  it's 2,700 commands a minute, or 45 a second. Upstash allows 10,000 a second.
+- **What it can't do.** Upstash's free plan also allows 500,000 commands a month, which is about 3,700 assessments. The
   throttle slows a rush down, but a nonstop one would still use that up in just over three hours.
 - **`burst: 5`** lets a few more start at once, so a small crowd doesn't have to line up. In a rush, 25 start together
   and then one every 3 seconds: we measured 44 in the first minute, still under 100 commands a second.
@@ -155,6 +157,23 @@ In the Runs tab, compare the step times for one assessment: `schedule-retake` an
 their steps never overlap. The two assessments do overlap each other. Delete the `concurrency` lines and try again, and
 changes go missing: we lost a countdown in one assessment and take 2 in the other.
 
+## Fan-out, in full
+
+One `certificate.issued` event starts two functions: `schedule-retake` runs halftime, and `tally-certificates` keeps the
+guild's running count. `grade-laugh` sends it once, in its `announce-certificate` step, whose result is saved, so a retry
+never sends it again.
+
+It's split this way because:
+
+- **Each retries on its own.** If the tally stumbles, halftime carries on, and the other way around. "Under the hood"
+  shows each one's own status.
+- **Grading finishes sooner.** `grade-laugh` doesn't wait for a countdown or a count.
+- **A new reaction doesn't touch grading.** Another function would only need to listen for the same event, which carries
+  all that its listeners need.
+
+`pnpm clerk`, above, issues two certificates. In the Runs tab, look for two `schedule-retake` runs and one
+`tally-certificates` run that counts both.
+
 ## The primitives so far
 
 | Primitive | What it does here | Where |
@@ -166,17 +185,19 @@ changes go missing: we lost a countdown in one assessment and take 2 in the othe
 | Invoke | `grade-laugh` calls `panel-chair` for the verdict and waits for the answer. The chair has its own retries, so a stumble never regrades the laugh | `ask-panel-chair` in `grade-laugh.ts` |
 | Throttling | About 20 new assessments a minute may start, which caps how fast the app writes to storage. In a rush, people wait in line for up to a minute | `throttle` and `timeouts` in `grade-laugh.ts`; see [Throttling, in full](#throttling-in-full) |
 | Concurrency keys | One clerk per assessment file: only one step at a time, from any function, touches a given assessment. Different assessments run in parallel | `concurrency` in `grade-laugh.ts`, `panel-chair.ts`, `schedule-retake.ts` and `score-take-2.ts`; see [Concurrency keys, in full](#concurrency-keys-in-full) |
+| Fan-out | One `certificate.issued` event starts two functions, halftime and the tally. Each runs and retries on its own | `announce-certificate` in `grade-laugh.ts` starts `schedule-retake.ts` and `tally-certificates.ts`; see [Fan-out, in full](#fan-out-in-full) |
+| Batching | The guild counts laughs graded and straight faces kept. One run counts up to 5 certificates (`maxSize`), or as many as arrive in 10 seconds (`timeout`). Counting a certificate twice changes nothing, so retries are safe | `batchEvents` in `inngest/functions/tally-certificates.ts` |
 | Debounce | The panel waits until you've finished laughing. The page reports every second, and each report restarts a clock. After 2 quiet seconds (`period`), or once 15 seconds are up (`timeout`), the function runs with the last report only. That's why every report covers the whole laugh so far. Each assessment has its own clock (`key`). If you close the tab mid-laugh, your last report is still judged | `debounce` in `inngest/functions/finish-laugh.ts`; the reports are in `lib/reports.ts` |
 | Sleep and cancel | Halftime. After your certificate, `schedule-retake` stores a wake time 10 seconds away and uses `sleepUntil` to pause until then, so a refresh rejoins the same countdown. "I'm ready now" cancels it (`match` on the assessment), and so does starting over (`if` on the apprentice) | `inngest/functions/schedule-retake.ts` |
 | Cancel, again | Starting over also cancels a grading run you abandoned. Its `if` compares the assessments too, so a new run can't cancel itself | `cancelOn` in `grade-laugh.ts` |
 
-Still to come: priority, fan-out and batching.
+Still to come: priority.
 
 ## Files
 
 | Path | What it does |
 | --- | --- |
-| `inngest/` | The client, the events and the five functions |
+| `inngest/` | The client, the events and the six functions |
 | `app/api/` | Serves Inngest; starts an assessment, accepts evidence, reports progress |
 | `components/Workshop.tsx` | The assessment, from Start to certificate |
 | `lib/senses.ts` | Opens the camera and microphone, and takes readings from both |
@@ -188,7 +209,8 @@ Still to come: priority, fan-out and batching.
 | `lib/assignment.ts` | Choosing the assignment, and grading take 2 |
 | `lib/halftime.ts`, `lib/progress.ts` | The coach's speeches and the countdown; what the page says about a cancelled run |
 | `lib/queue.ts` | Whether a new assessment is starting, in line or expired |
-| `lib/store.ts` | What the guild remembers, for 24 hours: Upstash Redis, or memory in local dev |
+| `lib/listeners.ts` | How halftime and the tally each report their own trouble |
+| `lib/store.ts` | What the guild remembers, for 24 hours (the tally is kept for good): Upstash Redis, or memory in local dev |
 
 ## Checks
 

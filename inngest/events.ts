@@ -57,11 +57,12 @@ type CertificateIssued = {
   apprenticeId: string;
   deadpanScore: number;
   verdict: string;
+  keptStraightFace: boolean;
   /** What take 2 asks for, such as "louder". */
   direction: string;
 };
 
-/** Sent when the panel has reached its verdict. */
+/** Sent when the panel has reached its verdict. Carries all that its listeners need. */
 export const certificateIssued = eventType("certificate.issued", {
   schema: staticSchema<CertificateIssued>(),
 });

@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { pickSpeech, secondsLeft, SPEECHES } from "@/lib/halftime";
-import { retakeStatus, wasReplaced } from "@/lib/progress";
-import type { Assessment } from "@/lib/types";
+import { retakeStatus, tallyStatus, wasReplaced } from "@/lib/progress";
+import type { Assessment, ListenerReports } from "@/lib/types";
 
 const DIRECTIONS = ["louder", "quieter", "longer", "shorter", "higher", "lower"];
 const wakeAt = "2026-12-23T12:00:10.000Z";
 const start = Date.parse("2026-12-23T12:00:00.000Z");
-const progress = (fields: Partial<Assessment>) => ({
+const progress = (fields: Partial<Assessment>, listeners: ListenerReports = {}) => ({
   assessment: { assessmentId: "a", status: "issued" as const, wakeAt, ...fields },
+  listeners,
 });
 const status = (fields: Partial<Assessment>) => retakeStatus(progress(fields), () => "12:00:10");
 
@@ -36,7 +37,7 @@ describe("secondsLeft", () => {
 describe("retakeStatus", () => {
   it("has nothing to say before halftime", () => {
     expect(status({ wakeAt: undefined })).toBeNull();
-    expect(retakeStatus({ assessment: null }, String)).toBeNull();
+    expect(retakeStatus({ assessment: null, listeners: {} }, String)).toBeNull();
   });
 
   it("sleeps, then says whether it woke up or what cancelled it", () => {
@@ -44,6 +45,29 @@ describe("retakeStatus", () => {
     expect(status({ take2: "opened" })?.about).toBe("Woke up, take 2 open.");
     expect(status({ take2: "started early" })?.about).toBe("Cancelled by retake.started-early.");
     expect(status({ replaced: true })?.about).toBe("Cancelled by assessment.started.");
+  });
+});
+
+describe("the certificate's two listeners", () => {
+  const both = (listeners: ListenerReports) => {
+    const now = progress({}, listeners);
+    return [retakeStatus(now, String)?.status, tallyStatus(now)?.status];
+  };
+
+  it("progress on their own", () => {
+    expect(tallyStatus(progress({ status: "grading" }))).toBeNull();
+    expect(both({})).toEqual(["sleeping", "batched"]);
+    const done = { status: "done", batchSize: 2, laughs: 41, straightFaces: 12 } as const;
+    expect(both({ "tally-certificates": done })).toEqual(["sleeping", "done"]);
+    expect(tallyStatus(progress({}, { "tally-certificates": done }))?.about).toBe(
+      "Counted in a batch of 2. All laughs so far: 41 graded, 12 straight-faced.",
+    );
+  });
+
+  it("stumble on their own", () => {
+    expect(both({ "tally-certificates": { status: "retrying" } })).toEqual(["sleeping", "retrying"]);
+    expect(both({ "schedule-retake": { status: "failed" } })).toEqual(["failed", "batched"]);
+    expect(both({ "schedule-retake": { status: "recovered" } })).toEqual(["sleeping", "batched"]);
   });
 });
 

@@ -1,5 +1,14 @@
 import { Redis } from "@upstash/redis";
-import type { Assessment, AssessmentNotes, StepStatus, StepStatuses } from "./types";
+import type {
+  Assessment,
+  AssessmentNotes,
+  Listener,
+  ListenerReport,
+  ListenerReports,
+  StepStatus,
+  StepStatuses,
+  Tally,
+} from "./types";
 
 /*
  * Everything the guild remembers. Uses Upstash Redis when its env vars are set,
@@ -40,6 +49,7 @@ async function write(key: string, value: unknown): Promise<void> {
 
 const fileKey = (assessmentId: string) => `file:${assessmentId}`;
 const notesKey = (assessmentId: string) => `notes:${assessmentId}`;
+const listenerKey = (assessmentId: string, listener: Listener) => `${listener}:${assessmentId}`;
 
 async function updateFile(assessmentId: string, changes: Partial<AssessmentFile>): Promise<void> {
   const file = await read<AssessmentFile>(fileKey(assessmentId));
@@ -65,14 +75,53 @@ export async function addNote(assessmentId: string, note: AssessmentNotes): Prom
   await write(notesKey(assessmentId), { ...(await read<AssessmentNotes>(notesKey(assessmentId))), ...note });
 }
 
-/** The file with its notes, or a null assessment if there's neither. */
-export async function getFile(assessmentId: string): Promise<{ assessment: Assessment | null; steps: StepStatuses }> {
-  const keys = [fileKey(assessmentId), notesKey(assessmentId)] as const;
-  const [file, notes] = redis
-    ? await redis.mget<[AssessmentFile | null, AssessmentNotes | null]>(...keys)
-    : await Promise.all([read<AssessmentFile>(keys[0]), read<AssessmentNotes>(keys[1])]);
-  const assessment = file || notes ? ({ ...file?.assessment, ...notes } as Assessment) : null;
-  return { assessment, steps: file?.steps ?? {} };
+/** What a certificate's listener says about itself. Kept beside the file, so it needs no clerk. */
+export async function saveListenerReport(listener: Listener, ids: string[], report: ListenerReport): Promise<void> {
+  await Promise.all(ids.map((id) => write(listenerKey(id, listener), report)));
+}
+
+type FileAndNotes = { assessment: Assessment | null; steps: StepStatuses; listeners: ListenerReports };
+
+/** The file and everything kept beside it, or a null assessment if there's no such file. */
+export async function getFile(assessmentId: string): Promise<FileAndNotes> {
+  type Records = [AssessmentFile | null, AssessmentNotes | null, ListenerReport | null, ListenerReport | null];
+  const keys = [
+    fileKey(assessmentId),
+    notesKey(assessmentId),
+    listenerKey(assessmentId, "schedule-retake"),
+    listenerKey(assessmentId, "tally-certificates"),
+  ];
+  const [file, notes, retake, tally] = redis
+    ? await redis.mget<Records>(...keys)
+    : (keys.map((key) => memory().get(key) ?? null) as Records);
+  return {
+    assessment: file || notes ? ({ ...file?.assessment, ...notes } as Assessment) : null,
+    steps: file?.steps ?? {},
+    listeners: { ...(retake && { "schedule-retake": retake }), ...(tally && { "tally-certificates": tally }) },
+  };
+}
+
+type Certificate = { assessmentId: string; keptStraightFace: boolean };
+
+/** Adds certificates to the running count, which is kept for good. Counting one twice changes nothing, so retries are safe. */
+export async function countCertificates(certificates: Certificate[]): Promise<Tally> {
+  const straight = certificates.filter(({ keptStraightFace }) => keptStraightFace);
+  const laughs = await addToSet("tally:laughs", certificates);
+  const straightFaces = await addToSet("tally:straight-faces", straight);
+  return { laughs, straightFaces };
+}
+
+/** Adds each certificate's id, and returns how many different ones the set now holds. */
+async function addToSet(key: string, certificates: Certificate[]): Promise<number> {
+  const ids = certificates.map(({ assessmentId }) => assessmentId);
+  if (redis) {
+    if (ids.length > 0) await redis.sadd(key, ids[0], ...ids.slice(1));
+    return redis.scard(key);
+  }
+  const set = (memory().get(key) as Set<string> | undefined) ?? new Set<string>();
+  ids.forEach((id) => set.add(id));
+  memory().set(key, set);
+  return set.size;
 }
 
 /** Notes that this apprentice has begun an assessment, and returns the id of their last one, if any. */

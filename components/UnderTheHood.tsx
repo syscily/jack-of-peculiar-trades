@@ -1,4 +1,4 @@
-import { debounceStatus, retakeStatus, wasReplaced } from "@/lib/progress";
+import { debounceStatus, retakeStatus, tallyStatus, wasReplaced } from "@/lib/progress";
 import type { AssessmentResponse } from "@/lib/types";
 
 type Step = { id: string; primitive: string; about: string };
@@ -15,6 +15,7 @@ const GRADE_LAUGH: Step[] = [
   { id: "choose-coaching", primitive: "Agent evals", about: "An experiment: ask for the opposite, or for more?" },
   { id: "choose-assignment", primitive: "Durable step", about: "Finds your most extreme trait and sets take 2." },
   { id: "issue-certificate", primitive: "Durable step", about: "Signs and seals the result." },
+  { id: "announce-certificate", primitive: "Fan-out", about: "certificate.issued → schedule-retake, tally-certificates." },
 ];
 
 /** And of inngest/functions/panel-chair.ts. */
@@ -38,6 +39,10 @@ export function UnderTheHood({ progress, isReporting }: { progress: AssessmentRe
     status: "not started",
     about: "Sleeps through halftime, then opens take 2.",
   };
+  const tally = (progress && tallyStatus(progress)) ?? {
+    status: "not started",
+    about: "Counts certificates, up to 5 at a time.",
+  };
   return (
     <section className="panel" aria-labelledby="hood-heading">
       <h2 id="hood-heading">Under the hood</h2>
@@ -58,15 +63,27 @@ export function UnderTheHood({ progress, isReporting }: { progress: AssessmentRe
       </p>
       <StepList steps={PANEL_CHAIR} progress={progress} />
       <p className="next-function">
-        Its certificate wakes this one, which runs halftime: <code>schedule-retake</code>.
+        One <code>certificate.issued</code> event starts both of the next two. Each runs, and retries, on its own.
+      </p>
+      <p>
+        This one runs halftime: <code>schedule-retake</code>.
       </p>
       <OneStep id="halftime" status={retake.status} about={`Sleep and cancel. ${retake.about}`} />
+      <p className="next-function">
+        And this one keeps count: <code>tally-certificates</code>.
+      </p>
+      <OneStep id="count-certificates" status={tally.status} about={`Batching. ${tally.about}`} />
       <p className="next-function">
         When <code>grade-laugh</code> ends, it starts another to grade take 2: <code>score-take-2</code>.
       </p>
       <StepList steps={SCORE_TAKE_2} progress={progress} />
     </section>
   );
+}
+
+/** Sending an event leaves nothing in the file, so this goes by the certificate that was sent. */
+function announced(stepId: string, progress: AssessmentResponse | null) {
+  return stepId === "announce-certificate" && progress?.assessment?.status === "issued" ? "completed" : null;
 }
 
 function OneStep({ id, status, about }: { id: string; status: string; about: string }) {
@@ -89,7 +106,7 @@ function StepList({ steps, progress }: { steps: Step[]; progress: AssessmentResp
   return (
     <ol className="steps">
       {steps.map(({ id, primitive, about }) => {
-        const saved = progress?.steps[id] ?? (isOver ? "skipped" : "not started");
+        const saved = progress?.steps[id] ?? announced(id, progress) ?? (isOver ? "skipped" : "not started");
         const status = replaced && (saved === "waiting" || saved === "running") ? "cancelled" : saved;
         return (
           <li key={id} data-status={status}>

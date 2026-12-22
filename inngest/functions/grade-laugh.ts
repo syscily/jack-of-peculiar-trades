@@ -17,7 +17,7 @@ export const gradeLaugh = inngest.createFunction(
     id: "grade-laugh",
     triggers: [assessmentStarted],
     concurrency: { scope: "env", key: "event.data.assessmentId", limit: 1 }, // one clerk per assessment file
-    // Throttling: about 130 storage commands per assessment x 20 = 2,600 a minute. Upstash allows 10,000 a second.
+    // Throttling: about 135 storage commands per assessment x 20 = 2,700 a minute. Upstash allows 10,000 a second.
     throttle: { limit: 20, period: "1m", burst: 5 },
     timeouts: { start: `${LONGEST_WAIT_S}s` },
     // Cancel: starting again abandons the last attempt. The second condition keeps a run from cancelling itself.
@@ -139,6 +139,7 @@ export const gradeLaugh = inngest.createFunction(
       showStep(assessmentId, "issue-certificate", () => saveAssessment(assessmentId, { verdict, status: "issued" })),
     );
 
+    // Fan-out: this one event starts both schedule-retake and tally-certificates.
     await step.sendEvent(
       "announce-certificate",
       certificateIssued.create({
@@ -146,6 +147,7 @@ export const gradeLaugh = inngest.createFunction(
         apprenticeId,
         deadpanScore: score,
         verdict,
+        keptStraightFace: maxSmile < SMILE_THRESHOLD,
         direction: directionOf(assignment),
       }),
     );
