@@ -8,7 +8,7 @@ five seconds while trying not to smile, and a panel grades you and issues a cert
 **Try it:** https://jack-of-peculiar-trades.vercel.app
 
 It does one simple thing (grade one laugh) in the most complicated way that works, for Inngest's
-**12 Days of Workflows** build-a-thon.
+**12 Days of Workflows** build-a-thon. All twelve primitives are in it: see [the table](#the-twelve-primitives).
 
 **Privacy:** your camera and microphone stay on your device. The browser measures the laugh and the smile, and sends
 only measurements: numbers, and the name of the loudest sound that wasn't a laugh. (It does download two of Google's
@@ -35,8 +35,8 @@ Start ───────────────────▶  /api/assessm
                                                                  open-the-door ──▶ assessment.opened
 
                                                                Inngest: grade-laugh
-3-2-1, laugh for 5 s                                             open-assessment
-                                                                 wait-for-evidence  (paused)
+                                                                 open-assessment
+3-2-1, laugh for 5 s                                             wait-for-evidence  (paused)
 numbers, every second ───▶  /api/assessments/[id]/evidence ──▶ laugh.reported ──▶ finish-laugh: 2 quiet seconds
                                                                               └──▶ record-laugh-timeline: 5 at a time
                                                                  … evidence.submitted
@@ -87,13 +87,32 @@ pitch) and asks you to change it, still without smiling.
 - If a take can't be graded (silence, no face), you may try it again. If you never try, no score is written: the guild
   doesn't know whether its coaching worked, which isn't the same as knowing it failed.
 
+## The twelve primitives
+
+Each one does a job for the one laugh being graded. The functions are in `inngest/functions/`.
+
+| Primitive | What it does here | Where |
+| --- | --- | --- |
+| Durable steps | Each step's result is saved, so a retry never regrades finished work | `grade-laugh.ts` |
+| Wait for event | The run pauses until your laugh arrives, or 60 seconds pass and the panel goes home | `wait-for-evidence` in `grade-laugh.ts` |
+| Fail fast | `NonRetriableError` stops a take that can never be graded: a sound that isn't laughter, silence, no face for most of it, or missing or broken data. Retrying would only hear the same music again. `onFailure` then tells you why | `check-evidence` in `grade-laugh.ts`; the rules are in `lib/scoring.ts` |
+| Invoke | `grade-laugh` calls `panel-chair` for the verdict and waits for the answer. The chair has its own retries, so a stumble never regrades the laugh | `ask-panel-chair` in `grade-laugh.ts` |
+| Agent evals | Scores each take, and tests which of two coaching strategies gets more hits in take 2 | `step.score` and `choose-coaching` in `grade-laugh.ts`; the deferred scorer in `score-take-2.ts`; see [Agent evals, in full](#agent-evals-in-full) |
+| Throttling | About 20 new assessments a minute may start, which caps how fast the app writes to storage. In a rush, people wait in line for up to a minute | `throttle` and `timeouts` in `seat-apprentice.ts`; see [Throttling, in full](#throttling-in-full) |
+| Priority | Smiled last time? Your next run is held for 10 seconds while the page shows some advice (`-10`). Practicing? You go ahead of the line when the panel is busy (`+60`). It's worked out from the event that starts the run | `priority` in `seat-apprentice.ts`; see [Priority, in full](#priority-in-full) |
+| Debounce | The panel waits until you've finished laughing. The page reports every second, and each report restarts a clock. After 2 quiet seconds (`period`), or once 15 seconds are up (`timeout`), the function runs with the last report only. That's why every report covers the whole laugh so far. Each assessment has its own clock (`key`). If you close the tab mid-laugh, your last report is still judged | `debounce` in `finish-laugh.ts`; the reports are in `lib/reports.ts` |
+| Batching | Records how the laugh went, second by second, for the timeline on your certificate. The page's reports are saved 5 at a time (`maxSize`), or after 5 seconds (`timeout`), in one write per batch. Each assessment has its own batch (`key`). It's a separate function from debounce because the two can't be combined, and they want opposite things: debounce keeps only the last report, and batching keeps them all | `batchEvents` in `record-laugh-timeline.ts`; merging is in `lib/timeline.ts` |
+| Concurrency keys | One clerk per assessment file: only one step at a time, from any function, touches a given assessment. Different assessments run in parallel | `concurrency` in `grade-laugh.ts`, `panel-chair.ts`, `record-laugh-timeline.ts`, `schedule-retake.ts` and `score-take-2.ts`; see [Concurrency keys, in full](#concurrency-keys-in-full) |
+| Fan-out | One `certificate.issued` event starts two functions, halftime and the tally. Each runs and retries on its own | `announce-certificate` in `grade-laugh.ts` starts `schedule-retake.ts` and `tally-certificates.ts`; see [Fan-out, in full](#fan-out-in-full) |
+| Sleep and cancel | Halftime. After your certificate, `schedule-retake` stores a wake time 10 seconds away and uses `sleepUntil` to pause until then, so a refresh rejoins the same countdown. "I'm ready now" cancels it (`match` on the assessment), and so does starting over (`if` on the apprentice). Starting over also cancels a grading run you abandoned, and gives up your old place in line | `sleepUntil` and `cancelOn` in `schedule-retake.ts`; `cancelOn` in `grade-laugh.ts` and `seat-apprentice.ts` |
+
 ## Agent evals, in full
 
 The thing being evaluated is the guild's coaching. Which advice hits the target more often: do the **opposite** of your
 most extreme trait, or **more** of the same?
 
 1. **Score now.** `step.score` records take 1's `real-laugh`, `laugh-certainty`, `deadpan-score` and
-   `no-smile-detected`.
+   `no-smile-detected`, and whether the apprentice was given advice first (`absurd-advice`).
 2. **Experiment.** `group.experiment` gives each run one of the two strategies at random, and it keeps it on retries.
 3. **Score later.** Nobody knows yet whether the coaching worked, so `grade-laugh` defers a scorer and ends. The scorer
    waits for take 2, then returns one yes or no, `hit-target`. Inngest credits it to take 1's run and to its strategy.
@@ -103,7 +122,8 @@ Inngest Cloud shows the hit rate for each strategy. With few attempts, a lead is
 ## Throttling, in full
 
 What a rush could wear out is storage. Nearly every write follows from someone being let in, so one throttle at the front
-door, `seat-apprentice`, covers almost the whole app. The exceptions are a note or two when you press Start, and the page asking for news while in line.
+door, `seat-apprentice`, covers almost the whole app. The exceptions are a note or two when you press Start, and the page
+asking for news while in line.
 
 - **The math.** One full assessment makes 39 updates, at 2 commands each (`GET` and `SET`), and the page checks on it
   about 55 times, at 1 command each (`MGET`). The tally adds 3. That's about 135 commands. At 20 starts a minute,
@@ -198,24 +218,6 @@ It's split this way because:
 `pnpm clerk`, above, issues two certificates. In the Runs tab, look for one `schedule-retake` run and one
 `tally-certificates` run for each.
 
-## The primitives so far
-
-| Primitive | What it does here | Where |
-| --- | --- | --- |
-| Durable steps | Each step's result is saved, so a retry never regrades finished work | `inngest/functions/grade-laugh.ts` |
-| Wait for event | The run pauses until your laugh arrives, or 60 seconds pass and the panel goes home | `wait-for-evidence` in `grade-laugh.ts` |
-| Fail fast | `NonRetriableError` stops a take that can never be graded: a sound that isn't laughter, silence, no face for most of it, or missing or broken data. Retrying would only hear the same music again. `onFailure` then tells you why | `check-evidence` in `grade-laugh.ts`; the rules are in `lib/scoring.ts` |
-| Agent evals | Scores each take, and tests which of two coaching strategies gets more hits in take 2 | `step.score` and `choose-coaching` in `grade-laugh.ts`; the deferred scorer in `score-take-2.ts` |
-| Invoke | `grade-laugh` calls `panel-chair` for the verdict and waits for the answer. The chair has its own retries, so a stumble never regrades the laugh | `ask-panel-chair` in `grade-laugh.ts` |
-| Throttling | About 20 new assessments a minute may start, which caps how fast the app writes to storage. In a rush, people wait in line for up to a minute | `throttle` and `timeouts` in `seat-apprentice.ts`; see [Throttling, in full](#throttling-in-full) |
-| Concurrency keys | One clerk per assessment file: only one step at a time, from any function, touches a given assessment. Different assessments run in parallel | `concurrency` in `grade-laugh.ts`, `panel-chair.ts`, `record-laugh-timeline.ts`, `schedule-retake.ts` and `score-take-2.ts`; see [Concurrency keys, in full](#concurrency-keys-in-full) |
-| Fan-out | One `certificate.issued` event starts two functions, halftime and the tally. Each runs and retries on its own | `announce-certificate` in `grade-laugh.ts` starts `schedule-retake.ts` and `tally-certificates.ts`; see [Fan-out, in full](#fan-out-in-full) |
-| Batching | Records how the laugh went, second by second, for the timeline on your certificate. The page's reports are saved 5 at a time (`maxSize`), or after 5 seconds (`timeout`), in one write per batch. Each assessment has its own batch (`key`). It's a separate function from debounce because the two can't be combined, and they want opposite things: debounce keeps only the last report, and batching keeps them all | `batchEvents` in `inngest/functions/record-laugh-timeline.ts`; merging is in `lib/timeline.ts` |
-| Priority | Smiled last time? Your next run is held for 10 seconds while the page shows some advice (`-10`). Practicing? You go ahead of the line when the panel is busy (`+60`). It's worked out from the event that starts the run | `priority` in `seat-apprentice.ts`; see [Priority, in full](#priority-in-full) |
-| Debounce | The panel waits until you've finished laughing. The page reports every second, and each report restarts a clock. After 2 quiet seconds (`period`), or once 15 seconds are up (`timeout`), the function runs with the last report only. That's why every report covers the whole laugh so far. Each assessment has its own clock (`key`). If you close the tab mid-laugh, your last report is still judged | `debounce` in `inngest/functions/finish-laugh.ts`; the reports are in `lib/reports.ts` |
-| Sleep and cancel | Halftime. After your certificate, `schedule-retake` stores a wake time 10 seconds away and uses `sleepUntil` to pause until then, so a refresh rejoins the same countdown. "I'm ready now" cancels it (`match` on the assessment), and so does starting over (`if` on the apprentice) | `inngest/functions/schedule-retake.ts` |
-| Cancel, again | Starting over also cancels a grading run you abandoned. Its `if` compares the assessments too, so a new run can't cancel itself. It gives up your old place in line, too | `cancelOn` in `grade-laugh.ts` and `seat-apprentice.ts` |
-
 ## Files
 
 | Path | What it does |
@@ -230,8 +232,8 @@ It's split this way because:
 | `public/models/yamnet.tflite` | The sound classifier, by Google (Apache 2.0) |
 | `lib/scoring.ts`, `lib/verdict.ts` | What can be graded, take 1's marks and the panel's words |
 | `lib/assignment.ts` | Choosing the assignment, and grading take 2 |
-| `lib/halftime.ts`, `lib/progress.ts` | The coach's speeches and the countdown; what the page says about a cancelled run |
-| `lib/practice.ts`, `lib/advice.ts` | What this browser remembers about your last take; the absurd advice |
+| `lib/halftime.ts`, `lib/progress.ts` | The coach's speeches and the countdown; what "Under the hood" says about each function |
+| `lib/practice.ts`, `lib/advice.ts` | What this browser remembers about your last take, and the advice after a smile |
 | `lib/queue.ts` | Whether a new assessment is starting, in line or expired |
 | `lib/timeline.ts`, `components/LaughTimeline.tsx` | The second-by-second readings, and the chart on the certificate |
 | `lib/listeners.ts` | How halftime and the tally each report their own trouble |
