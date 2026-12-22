@@ -1,5 +1,5 @@
 import { getApprenticeId } from "./apprentice";
-import type { AssessmentResponse, Laugh } from "./types";
+import type { AssessmentResponse, Laugh, Research, Smile } from "./types";
 
 const STUCK = "The guild's door is stuck. Please try again in a moment.";
 
@@ -8,8 +8,21 @@ export async function startAssessment(): Promise<string> {
   return assessmentId;
 }
 
-export async function submitEvidence(assessmentId: string, laugh: Laugh): Promise<void> {
-  await post(`/api/assessments/${assessmentId}/evidence`, { laugh });
+export type Evidence = { laugh: Laugh; smile: Smile };
+
+/** Hands over take 1. */
+export async function submitEvidence(assessmentId: string, evidence: Evidence): Promise<void> {
+  await post(`/api/assessments/${assessmentId}/evidence`, evidence);
+}
+
+/** Hands over take 2. */
+export async function submitAttempt(assessmentId: string, evidence: Evidence): Promise<void> {
+  await post(`/api/assessments/${assessmentId}/attempt`, evidence);
+}
+
+export async function fetchResearch(): Promise<Research | null> {
+  const response = await fetch("/api/research", { cache: "no-store" }).catch(() => null);
+  return response?.ok ? response.json() : null;
 }
 
 /** Null if the guild couldn't be reached this time; ask again later. */

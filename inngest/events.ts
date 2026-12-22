@@ -24,6 +24,18 @@ export const evidenceSubmitted = eventType("evidence.submitted", {
   schema: staticSchema<EvidenceSubmitted>(),
 });
 
+type AssignmentAttempted = {
+  assessmentId: string;
+  apprenticeId: string;
+  laugh: Laugh;
+  smile: Smile;
+};
+
+/** Sent when take 2, the assignment, has been measured in the browser. */
+export const assignmentAttempted = eventType("assignment.attempted", {
+  schema: staticSchema<AssignmentAttempted>(),
+});
+
 type CertificateIssued = {
   assessmentId: string;
   apprenticeId: string;

@@ -2,47 +2,61 @@
 
 import { useEffect, useRef, useState } from "react";
 import { type Frame, measureLaugh, roomLoudness } from "@/lib/audio";
-import { startAssessment, submitEvidence } from "@/lib/guild-api";
-import { type Microphone, openMicrophone } from "@/lib/microphone";
-import type { Laugh } from "@/lib/types";
+import { loadFaceModel } from "@/lib/face";
+import { directionOf, inUnits } from "@/lib/assignment";
+import { type Evidence, startAssessment, submitAttempt, submitEvidence } from "@/lib/guild-api";
+import { TAKE_MS } from "@/lib/scoring";
+import { type Moment, openSenses, type Senses } from "@/lib/senses";
+import { biggestSmile } from "@/lib/smile";
+import { AssignmentReport } from "./AssignmentReport";
 import { Certificate } from "./Certificate";
 import { Dismissal } from "./Dismissal";
-import { LaughMeter } from "./LaughMeter";
+import { Meter } from "./Meter";
+import { Research } from "./Research";
 import { UnderTheHood } from "./UnderTheHood";
 import { useAssessmentProgress } from "./use-assessment-progress";
 
-const TAKE_MS = 5000;
 const PANEL_PATIENCE_MS = 45_000;
 
 type Phase = "idle" | "opening" | "countdown" | "laughing" | "submitting" | "submitted";
 
 export function Workshop() {
   const [phase, setPhase] = useState<Phase>("idle");
+  const [take, setTake] = useState<1 | 2>(1);
   const [secondsLeft, setSecondsLeft] = useState(0);
-  const [level, setLevel] = useState(-100);
+  const [moment, setMoment] = useState<Moment | null>(null);
   const [assessmentId, setAssessmentId] = useState<string | null>(null);
-  const [laugh, setLaugh] = useState<Laugh | null>(null);
+  const [evidence, setEvidence] = useState<Evidence | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const microphone = useRef<Microphone | null>(null);
+  const video = useRef<HTMLVideoElement>(null);
+  const senses = useRef<Senses | null>(null);
 
   const progress = useAssessmentProgress(assessmentId);
   const assessment = progress?.assessment;
-  const settled = assessment?.status === "issued" || assessment?.status === "dismissed";
-  const panelIsWaiting = assessment?.status === "waiting";
+  const assignment = assessment?.assignment;
+  const attempt = assessment?.attempt;
+  const take1IsOver = assessment?.status === "issued" || assessment?.status === "dismissed";
+  const settled = take === 1 ? take1IsOver : Boolean(attempt);
+  const take2IsOpen = progress?.steps["wait-for-attempt"] === "waiting";
+  const readyForEvidence = take === 2 || assessment?.status === "waiting";
 
-  // Let go of the microphone if the apprentice leaves mid-laugh.
-  useEffect(() => () => microphone.current?.close(), []);
+  // Fetch the face model while the apprentice reads the page. If it fails, Start tries again.
+  useEffect(() => void loadFaceModel().catch(() => {}), []);
 
-  // Hand over the laugh once the panel is listening: an event sent earlier would be missed.
+  // Let go of the camera and microphone if the apprentice leaves mid-laugh.
+  useEffect(() => () => senses.current?.close(), []);
+
+  // Hand over the evidence once the panel is listening: an event sent earlier would be missed.
   useEffect(() => {
-    if (phase !== "submitting" || !assessmentId || !laugh || !panelIsWaiting) return;
-    submitEvidence(assessmentId, laugh)
+    if (phase !== "submitting" || !assessmentId || !evidence || !readyForEvidence) return;
+    const submit = take === 1 ? submitEvidence : submitAttempt;
+    submit(assessmentId, evidence)
       .then(() => setPhase("submitted"))
       .catch((problem: Error) => {
         setError(problem.message);
         setPhase("idle");
       });
-  }, [phase, assessmentId, laugh, panelIsWaiting]);
+  }, [phase, take, assessmentId, evidence, readyForEvidence]);
 
   // If the panel goes quiet, let the apprentice try again instead of waiting forever.
   useEffect(() => {
@@ -54,73 +68,114 @@ export function Workshop() {
     return () => clearTimeout(timer);
   }, [phase, settled]);
 
-  async function start() {
+  async function record(nextTake: 1 | 2) {
+    if (!video.current) return;
     setPhase("opening");
+    setTake(nextTake);
     setError(null);
-    setLaugh(null);
-    setAssessmentId(null);
+    setEvidence(null);
+    if (nextTake === 1) setAssessmentId(null);
     try {
-      const mic = await openMicrophone();
-      microphone.current = mic;
-      setAssessmentId(await startAssessment());
+      const opened = await openSenses(video.current);
+      senses.current = opened;
+      if (nextTake === 1) setAssessmentId(await startAssessment());
 
       const room: Frame[] = [];
       setPhase("countdown");
       for (const count of [3, 2, 1]) {
         setSecondsLeft(count);
-        room.push(...(await mic.listen(1000)));
+        room.push(...(await opened.observe(1000, setMoment)).frames);
       }
 
       setPhase("laughing");
-      const startedAt = Date.now();
       setSecondsLeft(TAKE_MS / 1000);
-      const take = await mic.listen(TAKE_MS, (frame) => {
-        setLevel(frame.rmsDb);
+      const startedAt = Date.now();
+      const { frames, smileTimeline } = await opened.observe(TAKE_MS, (now) => {
+        setMoment(now);
         setSecondsLeft(Math.max(1, Math.ceil((TAKE_MS - (Date.now() - startedAt)) / 1000)));
       });
 
-      setLaugh(measureLaugh(take, TAKE_MS, roomLoudness(room)));
+      setEvidence({
+        laugh: measureLaugh(frames, TAKE_MS, roomLoudness(room)),
+        smile: { maxSmile: biggestSmile(smileTimeline).smile, smileTimeline },
+      });
       setPhase("submitting");
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : "Something went wrong. Please press Start again.");
       setPhase("idle");
     } finally {
-      microphone.current?.close();
-      setLevel(-100);
+      senses.current?.close();
+      setMoment(null);
     }
   }
 
+  const isWatching = phase === "countdown" || phase === "laughing";
   const canStart = phase === "idle" || settled;
+  const offersTake2 = canStart && take2IsOpen && !attempt;
+
+  function statusLine() {
+    if (!canStart) return STATUS[phase];
+    if (attempt) return "The panel has finished.";
+    if (offersTake2) return "Your certificate is below. The guild has one assignment for you.";
+    if (progress?.steps["wait-for-attempt"] === "timed out") return "The guild notes your absence.";
+    return take1IsOver ? "The panel has finished." : STATUS.idle;
+  }
 
   return (
     <>
       <section className="panel stage" aria-labelledby="stage-heading">
         <h2 id="stage-heading">Your assessment</h2>
-        <p>Press Start, wait for the count, then laugh for five seconds. Do not smile.</p>
+        {assignment && (take === 2 || offersTake2) ? (
+          <>
+            <p className="assignment">Now laugh {directionOf(assignment)}. Still don’t smile.</p>
+            <p>
+              Take 1 was {inUnits(assignment.trait, assignment.before)}. Aim for{" "}
+              {inUnits(assignment.trait, assignment.target)}.
+            </p>
+          </>
+        ) : (
+          <p>Press Start, wait for the count, then laugh for five seconds. Do not smile.</p>
+        )}
 
         {phase === "countdown" && <p className="big-number">{secondsLeft}</p>}
         {phase === "laughing" && <p className="big-number">Laugh. {secondsLeft}</p>}
 
-        <LaughMeter db={level} active={phase === "laughing"} />
+        <video ref={video} className="mirror" muted playsInline hidden={!isWatching} aria-label="Your own face" />
+        <Meter label="Laugh" tone="laugh" percent={moment ? (moment.frame.rmsDb + 60) * 2 : 0} />
+        <Meter label="Smile" tone="smile" percent={(moment?.smile ?? 0) * 100} />
 
-        <button className="button" type="button" onClick={start} disabled={!canStart}>
-          {phase !== "idle" && settled ? "Be assessed again" : "Start"}
-        </button>
+        <div className="buttons">
+          {offersTake2 && (
+            <button className="button" type="button" onClick={() => record(2)}>
+              Record take 2
+            </button>
+          )}
+          <button
+            className={offersTake2 ? "button quiet" : "button"}
+            type="button"
+            onClick={() => record(1)}
+            disabled={!canStart}
+          >
+            {take1IsOver ? "Be assessed again" : "Start"}
+          </button>
+        </div>
 
         <p className="status" role="status">
-          {settled ? "The panel has finished." : STATUS[phase]}
+          {isWatching && moment?.smile === null ? "The panel can’t see your face." : statusLine()}
         </p>
         {error && (
           <p className="error" role="alert">
             {error}
           </p>
         )}
-        <p className="privacy">Your microphone stays on your device. We only receive numbers.</p>
+        <p className="privacy">Your camera and microphone stay on your device. We only receive numbers.</p>
       </section>
 
+      {assignment && attempt && <AssignmentReport assignment={assignment} attempt={attempt} />}
       {assessment?.status === "issued" && <Certificate assessment={assessment} />}
       {assessment?.status === "dismissed" && <Dismissal reason={assessment.dismissal} />}
 
+      <Research graded={Boolean(attempt)} />
       <UnderTheHood progress={progress} />
     </>
   );
@@ -130,7 +185,7 @@ const STATUS: Record<Phase, string> = {
   idle: "The panel is ready when you are.",
   opening: "Waking the panel…",
   countdown: "Compose your face.",
-  laughing: "The panel is listening.",
+  laughing: "The panel is watching, and listening.",
   submitting: "Handing your laugh to the panel…",
   submitted: "The panel is deliberating…",
 };

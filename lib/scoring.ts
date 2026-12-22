@@ -1,13 +1,21 @@
-import type { Laugh } from "./types";
+import { longestAbsence } from "./smile";
+import type { Laugh, Smile } from "./types";
+
+export const TAKE_MS = 5000;
 
 /** Three seconds of solid laughter is plenty. */
 const FULL_LAUGH_MS = 3000;
 const QUIETEST_DB = -50;
 const LOUDEST_DB = -20;
+/** Looking away for longer than this would be a good way to hide a smile. */
+const LONGEST_ABSENCE_MS = 1500;
 
 /** Why the evidence can't be graded, or null if it can. Trying again won't change the answer. */
-export function reasonToDismiss(laugh: Laugh): string | null {
+export function reasonToDismiss(laugh: Laugh, smile: Smile | null): string | null {
   if (laugh.durationMs < 200 || laugh.peakDb < -45) return "Silence is not a laugh.";
+  if (!smile || longestAbsence(smile.smileTimeline, TAKE_MS) > LONGEST_ABSENCE_MS) {
+    return "We need to see you not smiling. Please keep your face in view the whole time.";
+  }
   return null;
 }
 

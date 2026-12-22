@@ -1,10 +1,11 @@
 import type { AssessmentResponse } from "@/lib/types";
+import { SMILE_THRESHOLD } from "@/lib/smile";
 import { Seal } from "./Seal";
 
 type Assessment = NonNullable<AssessmentResponse["assessment"]>;
 
 export function Certificate({ assessment }: { assessment: Assessment }) {
-  const { laugh, laughStrength = 0, deadpanScore = 0, verdict } = assessment;
+  const { laugh, laughStrength = 0, maxSmile = 0, maxSmileAtMs = 0, deadpanScore = 0 } = assessment;
   return (
     <section className="certificate" aria-labelledby="certificate-heading">
       <p className="eyebrow">Certificate of Assessment</p>
@@ -13,7 +14,7 @@ export function Certificate({ assessment }: { assessment: Assessment }) {
         {percent(deadpanScore)}
         <span className="score-label">Deadpan Score, out of 100</span>
       </p>
-      <p className="verdict">“{verdict}”</p>
+      <p className="verdict">“{assessment.verdict}”</p>
       <dl>
         <div>
           <dt>Laugh strength</dt>
@@ -25,7 +26,11 @@ export function Certificate({ assessment }: { assessment: Assessment }) {
         </div>
         <div>
           <dt>Smile</dt>
-          <dd>Not observed. The panel can’t see you yet, and is trusting you.</dd>
+          <dd>{maxSmile >= SMILE_THRESHOLD ? `Detected at ${(maxSmileAtMs / 1000).toFixed(1)} s` : "None detected"}</dd>
+        </div>
+        <div>
+          <dt>Most smiling at any moment</dt>
+          <dd>{percent(maxSmile)} / 100</dd>
         </div>
       </dl>
       <Seal className="seal" />

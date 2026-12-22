@@ -1,10 +1,13 @@
-import { NonRetriableError } from "inngest";
+import { experiment, NonRetriableError } from "inngest";
+import { chooseAssignment, type Strategy } from "@/lib/assignment";
 import { deadpanScore, laughStrength, reasonToDismiss } from "@/lib/scoring";
 import { showStep } from "@/lib/show-step";
+import { biggestSmile, SMILE_THRESHOLD } from "@/lib/smile";
 import { saveAssessment, saveStepStatus } from "@/lib/store";
 import { writeVerdict } from "@/lib/verdict";
 import { inngest } from "../client";
 import { assessmentStarted, certificateIssued, evidenceSubmitted } from "../events";
+import { scoreImprovement } from "./score-improvement";
 
 export const gradeLaugh = inngest.createFunction(
   {
@@ -18,7 +21,7 @@ export const gradeLaugh = inngest.createFunction(
       );
     },
   },
-  async ({ event, step }) => {
+  async ({ event, step, group, defer }) => {
     const { assessmentId, apprenticeId } = event.data;
 
     // Durable step: once this succeeds its result is saved, and retries skip past it.
@@ -53,8 +56,8 @@ export const gradeLaugh = inngest.createFunction(
       await saveStepStatus(assessmentId, "wait-for-evidence", "completed");
       await showStep(assessmentId, "check-evidence", async () => {
         await saveAssessment(assessmentId, { status: "grading", laugh });
-        const reason = reasonToDismiss(laugh);
-        // Fail fast: silence will still be silence on the fourth try, so don't retry.
+        const reason = reasonToDismiss(laugh, smile);
+        // Fail fast: silence (or an empty chair) will be the same on the fourth try, so don't retry.
         if (reason) throw new NonRetriableError(reason);
       });
     });
@@ -67,18 +70,46 @@ export const gradeLaugh = inngest.createFunction(
       }),
     );
 
+    const { maxSmile } = await step.run("measure-smile", () =>
+      showStep(assessmentId, "measure-smile", async () => {
+        const { smile: maxSmile, atMs: maxSmileAtMs } = biggestSmile(smile?.smileTimeline ?? []);
+        await saveAssessment(assessmentId, { maxSmile, maxSmileAtMs });
+        return { maxSmile, maxSmileAtMs };
+      }),
+    );
+
     const score = await step.run("score-deadpan", () =>
       showStep(assessmentId, "score-deadpan", async () => {
-        // No camera yet, so the panel takes the apprentice's word that they didn't smile.
-        const result = deadpanScore(strength, smile?.maxSmile ?? 0);
+        const result = deadpanScore(strength, maxSmile);
         await saveAssessment(assessmentId, { deadpanScore: result });
         return result;
       }),
     );
 
+    // Agent evals, part 1: attach what we know now to this run, so Inngest can chart it over time.
+    await step.score("record-laugh-strength", { name: "laugh-strength", value: strength });
+    await step.score("record-deadpan-score", { name: "deadpan-score", value: score });
+    await step.score("record-straight-face", { name: "no-smile-detected", value: maxSmile < SMILE_THRESHOLD });
+
     const verdict = await step.run("write-verdict", () =>
-      showStep(assessmentId, "write-verdict", async () => writeVerdict(score)),
+      showStep(assessmentId, "write-verdict", async () => writeVerdict({ laughStrength: strength, maxSmile })),
     );
+
+    const assignBy = (strategy: Strategy) =>
+      step.run("choose-assignment", async () => {
+        await saveStepStatus(assessmentId, "choose-coaching", "completed");
+        return showStep(assessmentId, "choose-assignment", async () => {
+          const result = chooseAssignment(strategy, laugh);
+          await saveAssessment(assessmentId, { assignment: result });
+          return result;
+        });
+      });
+
+    // Agent evals, part 2: an experiment. Each run gets one coaching strategy at random, and keeps it on retries.
+    const { result: assignment, experimentRef } = await group.experiment("choose-coaching", {
+      variants: { opposite: () => assignBy("opposite"), more: () => assignBy("more") },
+      select: experiment.weighted({ opposite: 50, more: 50 }),
+    });
 
     await step.run("issue-certificate", () =>
       showStep(assessmentId, "issue-certificate", () => saveAssessment(assessmentId, { verdict, status: "issued" })),
@@ -88,6 +119,13 @@ export const gradeLaugh = inngest.createFunction(
       "announce-certificate",
       certificateIssued.create({ assessmentId, apprenticeId, deadpanScore: score, verdict }),
     );
+
+    // Starts when this run ends. Its score is credited to this run and to the strategy it was given.
+    defer("score-take-2", {
+      function: scoreImprovement,
+      data: { assessmentId, assignment },
+      experiment: experimentRef,
+    });
 
     return { assessmentId, outcome: "certificate issued", deadpanScore: score };
   },

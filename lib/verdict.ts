@@ -1,8 +1,12 @@
-/** The panel chair's verdict, from a template. */
-export function writeVerdict(deadpanScore: number): string {
-  if (deadpanScore >= 0.8) return "A thunderous laugh, apparently about nothing. The panel is shaken, and proud.";
-  if (deadpanScore >= 0.6) return "A sturdy laugh, delivered with no visible cause. The panel nodded once, together.";
-  if (deadpanScore >= 0.4) return "A serviceable laugh. The panel has heard furniture with more conviction, but not much more.";
-  if (deadpanScore >= 0.2) return "A modest laugh. The panel leaned in to hear it, and was glad it did.";
-  return "Technically a laugh. The panel checked the rulebook, and it counts.";
+import { SMILE_THRESHOLD } from "./smile";
+
+/** The panel's verdict on take 1, from a template. */
+export function writeVerdict({ laughStrength, maxSmile }: { laughStrength: number; maxSmile: number }): string {
+  if (maxSmile >= SMILE_THRESHOLD) {
+    return "A smile was observed. The panel does not take this personally, but it has taken it down.";
+  }
+  if (laughStrength < 0.4) {
+    return "The face was correct. The laugh was closer to a rumor. The panel requests more of it.";
+  }
+  return "A real laugh on an unmoved face. The panel finds nothing to correct, which is itself irritating.";
 }

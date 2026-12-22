@@ -1,21 +1,54 @@
 import type { Laugh } from "./types";
 
 /** One reading from the microphone, taken every FRAME_MS. */
-export type Frame = { rmsDb: number; peakDb: number };
+export type Frame = { rmsDb: number; peakDb: number; pitchHz: number | null };
 
 export const FRAME_MS = 50;
 
 const SILENCE_DB = -100;
+/** Laughs with fewer pitched frames than this have no clear note. */
+const FEWEST_PITCHED_FRAMES = 5;
 
-/** Boils one short slice of sound down to two numbers. */
-export function measureFrame(samples: Float32Array): Frame {
+/** Boils one short slice of sound down to three numbers. */
+export function measureFrame(samples: Float32Array, sampleRate: number): Frame {
   let sumOfSquares = 0;
   let peak = 0;
   for (const sample of samples) {
     sumOfSquares += sample * sample;
     peak = Math.max(peak, Math.abs(sample));
   }
-  return { rmsDb: toDb(Math.sqrt(sumOfSquares / samples.length)), peakDb: toDb(peak) };
+  return {
+    rmsDb: toDb(Math.sqrt(sumOfSquares / samples.length)),
+    peakDb: toDb(peak),
+    pitchHz: measurePitch(samples, sampleRate),
+  };
+}
+
+/** The note, from 80 to 1000 Hz, or null for noise. Finds how far the sound must shift to line up with itself. */
+export function measurePitch(samples: Float32Array, sampleRate: number): number | null {
+  const shortest = Math.floor(sampleRate / 1000);
+  const longest = Math.min(Math.ceil(sampleRate / 80), samples.length >> 1);
+  const match = (shift: number) => {
+    let product = 0;
+    let energy = 0;
+    for (let i = 0; i + shift < samples.length; i++) {
+      product += samples[i] * samples[i + shift];
+      energy += samples[i] ** 2 + samples[i + shift] ** 2;
+    }
+    return energy === 0 ? 0 : (2 * product) / energy;
+  };
+  const matches = Array.from({ length: longest - shortest + 1 }, (_, i) => match(shortest + i));
+
+  // Any sound matches itself when barely shifted, so skip past that first slope.
+  let start = 0;
+  while (matches[start + 1] <= matches[start]) start++;
+  const best = Math.max(...matches.slice(start));
+  if (best < 0.6) return null;
+
+  // Two whole waves line up as well as one, so take the first good match and climb to its top.
+  let peak = matches.findIndex((value, i) => i >= start && value >= best * 0.9);
+  while (matches[peak + 1] > matches[peak]) peak++;
+  return Math.round(sampleRate / (shortest + peak));
 }
 
 /** Amplitude (0 to 1) in decibels, where 0 is the loudest possible and -100 is silence. */
@@ -27,8 +60,7 @@ export function toDb(amplitude: number): number {
 /** How loud the room is by itself. The median, so one cough doesn't count. */
 export function roomLoudness(frames: Frame[]): number {
   if (frames.length === 0) return SILENCE_DB;
-  const sorted = frames.map((frame) => frame.rmsDb).sort((a, b) => a - b);
-  return sorted[Math.floor(sorted.length / 2)];
+  return median(frames.map((frame) => frame.rmsDb));
 }
 
 /** Measures the laugh: only the parts clearly louder than the room count. */
@@ -36,14 +68,20 @@ export function measureLaugh(frames: Frame[], takeMs: number, roomDb: number): L
   // The -30 cap forgives apprentices who start laughing during the countdown.
   const threshold = Math.max(-50, Math.min(roomDb, -30) + 8);
   const laughing = frames.filter((frame) => frame.rmsDb >= threshold);
-  if (laughing.length === 0) return { durationMs: 0, avgDb: SILENCE_DB, peakDb: SILENCE_DB };
+  if (laughing.length === 0) return { durationMs: 0, avgDb: SILENCE_DB, peakDb: SILENCE_DB, pitchHz: null };
 
   const meanPower = laughing.reduce((sum, frame) => sum + 10 ** (frame.rmsDb / 10), 0) / laughing.length;
+  const pitches = laughing.flatMap((frame) => frame.pitchHz ?? []);
   return {
     durationMs: Math.round((laughing.length / frames.length) * takeMs),
     avgDb: round(10 * Math.log10(meanPower)),
     peakDb: round(Math.max(...laughing.map((frame) => frame.peakDb))),
+    pitchHz: pitches.length < FEWEST_PITCHED_FRAMES ? null : median(pitches),
   };
+}
+
+function median(values: number[]): number {
+  return values.sort((a, b) => a - b)[Math.floor(values.length / 2)];
 }
 
 function round(value: number): number {

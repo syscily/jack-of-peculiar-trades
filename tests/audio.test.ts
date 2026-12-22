@@ -1,20 +1,40 @@
 import { describe, expect, it } from "vitest";
-import { type Frame, measureFrame, measureLaugh, roomLoudness, toDb } from "@/lib/audio";
+import { type Frame, measureFrame, measureLaugh, measurePitch, roomLoudness, toDb } from "@/lib/audio";
 
-const frames = (count: number, rmsDb: number): Frame[] =>
-  Array.from({ length: count }, () => ({ rmsDb, peakDb: rmsDb + 6 }));
+const frames = (count: number, rmsDb: number, pitchHz: number | null = 300): Frame[] =>
+  Array.from({ length: count }, () => ({ rmsDb, peakDb: rmsDb + 6, pitchHz }));
 
 describe("measureFrame", () => {
   it("measures a full-scale sine wave at -3 dB, peaking at 0", () => {
     const sine = Float32Array.from({ length: 4800 }, (_, i) => Math.sin((2 * Math.PI * 100 * i) / 4800));
-    const frame = measureFrame(sine);
+    const frame = measureFrame(sine, 4800);
     expect(frame.rmsDb).toBeCloseTo(-3.01, 1);
     expect(frame.peakDb).toBeCloseTo(0, 1);
   });
 
   it("calls silence -100 dB, and never goes above 0", () => {
-    expect(measureFrame(new Float32Array(100))).toEqual({ rmsDb: -100, peakDb: -100 });
+    expect(measureFrame(new Float32Array(100), 48_000)).toEqual({ rmsDb: -100, peakDb: -100, pitchHz: null });
     expect(toDb(1.5)).toBe(0);
+  });
+});
+
+describe("measurePitch", () => {
+  const voice = (hz: number) =>
+    Float32Array.from({ length: 2048 }, (_, i) => {
+      const turn = (2 * Math.PI * hz * i) / 48_000;
+      return Math.sin(turn) + 0.6 * Math.sin(2 * turn) + 0.4 * Math.sin(3 * turn);
+    });
+
+  it("finds the note, not one of its overtones", () => {
+    for (const hz of [100, 180, 300, 440, 800]) {
+      expect(Math.abs((measurePitch(voice(hz), 48_000) ?? 0) / hz - 1)).toBeLessThan(0.03);
+    }
+  });
+
+  it("finds no note in noise", () => {
+    let seed = 1;
+    const noise = Float32Array.from({ length: 2048 }, () => (seed = (seed * 16_807) % 2_147_483_647) / 2 ** 30 - 1);
+    expect(measurePitch(noise, 48_000)).toBeNull();
   });
 });
 
@@ -27,7 +47,7 @@ describe("roomLoudness", () => {
 describe("measureLaugh", () => {
   it("counts only the laughing part of the take", () => {
     const laugh = measureLaugh([...frames(40, -70), ...frames(60, -25)], 5000, -70);
-    expect(laugh).toEqual({ durationMs: 3000, avgDb: -25, peakDb: -19 });
+    expect(laugh).toEqual({ durationMs: 3000, avgDb: -25, peakDb: -19, pitchHz: 300 });
   });
 
   it("doesn't mistake a noisy room for a laugh", () => {
@@ -39,6 +59,13 @@ describe("measureLaugh", () => {
   });
 
   it("hears nothing in silence", () => {
-    expect(measureLaugh(frames(100, -100), 5000, -100)).toEqual({ durationMs: 0, avgDb: -100, peakDb: -100 });
+    const nothing = { durationMs: 0, avgDb: -100, peakDb: -100, pitchHz: null };
+    expect(measureLaugh(frames(100, -100), 5000, -100)).toEqual(nothing);
+  });
+
+  it("names a note only if there were enough of them", () => {
+    const wheeze = frames(96, -25, null);
+    expect(measureLaugh([...wheeze, ...frames(4, -25)], 5000, -70).pitchHz).toBeNull();
+    expect(measureLaugh([...wheeze, ...frames(5, -25)], 5000, -70).pitchHz).toBe(300);
   });
 });

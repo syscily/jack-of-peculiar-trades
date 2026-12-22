@@ -1,4 +1,4 @@
-import type { Laugh } from "./types";
+import type { Laugh, Smile } from "./types";
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
@@ -6,11 +6,39 @@ export function isUuid(value: unknown): value is string {
   return typeof value === "string" && UUID.test(value);
 }
 
+/** The laugh and smile from a request, or null if they don't look right. */
+export function readEvidence(body: { laugh?: unknown; smile?: unknown } | null): { laugh: Laugh; smile: Smile } | null {
+  if (!isLaugh(body?.laugh) || !isSmile(body.smile)) return null;
+  const { durationMs, avgDb, peakDb, pitchHz } = body.laugh;
+  const { maxSmile, smileTimeline } = body.smile;
+  // Copied field by field, so nothing extra rides along.
+  return {
+    laugh: { durationMs, avgDb, peakDb, pitchHz },
+    smile: { maxSmile, smileTimeline: smileTimeline.map(({ atMs, smile }) => ({ atMs, smile })) },
+  };
+}
+
 /** Checks that numbers from the browser are ones a microphone could have measured. */
-export function isLaugh(value: unknown): value is Laugh {
+function isLaugh(value: unknown): value is Laugh {
   if (typeof value !== "object" || value === null) return false;
-  const { durationMs, avgDb, peakDb } = value as Record<string, unknown>;
-  return isBetween(durationMs, 0, 10_000) && isBetween(avgDb, -100, 0) && isBetween(peakDb, -100, 0);
+  const { durationMs, avgDb, peakDb, pitchHz } = value as Record<string, unknown>;
+  return (
+    isBetween(durationMs, 0, 10_000) &&
+    isBetween(avgDb, -100, 0) &&
+    isBetween(peakDb, -100, 0) &&
+    (pitchHz === null || isBetween(pitchHz, 50, 2000))
+  );
+}
+
+function isSmile(value: unknown): value is Smile {
+  if (typeof value !== "object" || value === null) return false;
+  const { maxSmile, smileTimeline } = value as Record<string, unknown>;
+  return (
+    isBetween(maxSmile, 0, 1) &&
+    Array.isArray(smileTimeline) &&
+    smileTimeline.length <= 200 &&
+    smileTimeline.every((reading) => isBetween(reading?.atMs, 0, 10_000) && isBetween(reading?.smile, 0, 1))
+  );
 }
 
 function isBetween(value: unknown, min: number, max: number): boolean {

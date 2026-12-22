@@ -3,9 +3,10 @@ import { fetchAssessment } from "@/lib/guild-api";
 import type { AssessmentResponse } from "@/lib/types";
 
 const POLL_MS = 700;
-const GIVE_UP_MS = 120_000;
+/** A little longer than the scorer waits for take 2. */
+const GIVE_UP_MS = 180_000;
 
-/** Follows an assessment until the panel is done with it. */
+/** Follows an assessment until the panel is done with it, take 2 included. */
 export function useAssessmentProgress(assessmentId: string | null): AssessmentResponse | null {
   const [progress, setProgress] = useState<AssessmentResponse | null>(null);
 
@@ -35,6 +36,7 @@ export function useAssessmentProgress(assessmentId: string | null): AssessmentRe
 }
 
 function isFinished({ assessment, steps }: AssessmentResponse): boolean {
-  const settled = assessment?.status === "issued" || assessment?.status === "dismissed";
+  const take2IsOver = Boolean(assessment?.attempt) || steps["wait-for-attempt"] === "timed out";
+  const settled = assessment?.status === "dismissed" || (assessment?.status === "issued" && take2IsOver);
   return settled && !Object.values(steps).includes("running");
 }

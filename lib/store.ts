@@ -1,5 +1,6 @@
 import { Redis } from "@upstash/redis";
-import type { Assessment, StepStatus, StepStatuses } from "./types";
+import type { Strategy } from "./assignment";
+import type { Assessment, Research, StepStatus, StepStatuses } from "./types";
 
 /*
  * Everything the guild remembers. Uses Upstash Redis when its env vars are set,
@@ -12,7 +13,7 @@ import type { Assessment, StepStatus, StepStatuses } from "./types";
 
 type Fields = Record<string, unknown>;
 
-const KEEP_SECONDS = 60 * 60 * 24;
+const ONE_DAY = 60 * 60 * 24;
 
 const hasRedis = Boolean(process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL);
 const redis = hasRedis ? Redis.fromEnv() : null;
@@ -25,9 +26,9 @@ function memory(): Map<string, Fields> {
   return (shared.__guildMemory ??= new Map());
 }
 
-async function write(key: string, fields: Fields): Promise<void> {
+async function write(key: string, fields: Fields, keepSeconds = ONE_DAY): Promise<void> {
   if (redis) {
-    await redis.multi().hset(key, box(fields)).expire(key, KEEP_SECONDS).exec();
+    await redis.multi().hset(key, box(fields)).expire(key, keepSeconds).exec();
   } else {
     memory().set(key, { ...memory().get(key), ...fields });
   }
@@ -66,6 +67,21 @@ export async function saveStepStatus(assessmentId: string, stepId: string, statu
 
 export async function getStepStatuses(assessmentId: string): Promise<StepStatuses> {
   return (await read<StepStatuses>(`steps:${assessmentId}`)) ?? {};
+}
+
+/** Filed under the assessment's id, so a retried step can't count the same attempt twice. */
+export async function saveImprovement(strategy: Strategy, assessmentId: string, improvement: number): Promise<void> {
+  await write(`research:${strategy}`, { [assessmentId]: improvement }, 90 * ONE_DAY);
+}
+
+export async function getResearch(): Promise<Research> {
+  const summarize = async (strategy: Strategy) => {
+    const improvements = Object.values((await read<Record<string, number>>(`research:${strategy}`)) ?? {});
+    const total = improvements.reduce((sum, improvement) => sum + improvement, 0);
+    return { attempts: improvements.length, average: total / (improvements.length || 1) };
+  };
+  const [opposite, more] = await Promise.all([summarize("opposite"), summarize("more")]);
+  return { opposite, more };
 }
 
 /** Notes that this apprentice has been here, and says whether it was their first time. */

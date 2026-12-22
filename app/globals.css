@@ -124,8 +124,13 @@ code {
   align-items: center;
   gap: 0.75rem;
   max-width: 24rem;
-  margin: 1rem auto;
+  margin: 0.75rem auto;
   font-variant: small-caps;
+}
+
+.meter-row span {
+  width: 3rem;
+  text-align: left;
 }
 
 .meter {
@@ -137,8 +142,22 @@ code {
 
 .meter-fill {
   height: 100%;
-  background: var(--brass);
   transition: width 60ms linear;
+}
+
+.meter-fill.laugh {
+  background: var(--brass);
+}
+
+.meter-fill.smile {
+  background: var(--oxblood);
+}
+
+.mirror {
+  width: 100%;
+  max-width: 16rem;
+  border: 4px double var(--brass);
+  transform: scaleX(-1);
 }
 
 .button {
@@ -149,6 +168,24 @@ code {
   background: var(--oxblood);
   border: 2px solid var(--oxblood);
   cursor: pointer;
+}
+
+.button.quiet {
+  color: var(--oxblood);
+  background: transparent;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
+.assignment {
+  font-family: var(--display);
+  font-size: 1.5rem;
+  color: var(--oxblood);
 }
 
 .button:disabled {
@@ -234,6 +271,10 @@ code {
 }
 
 /* --- Under the hood --- */
+
+.next-function {
+  margin-top: 1.25rem;
+}
 
 .steps {
   margin: 0;
