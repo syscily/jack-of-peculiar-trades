@@ -9,7 +9,11 @@ import { assignmentAttempted } from "../events";
 /** Agent evals, part 3: grade-laugh defers this scorer, which waits for take 2 and credits the coaching strategy. */
 export const scoreTake2 = createScorer(
   inngest,
-  { id: "score-take-2", schema: staticSchema<{ assessmentId: string; assignment: Assignment }>() },
+  {
+    id: "score-take-2",
+    schema: staticSchema<{ assessmentId: string; assignment: Assignment }>(),
+    concurrency: { scope: "env", key: "event.data.assessmentId", limit: 1 },
+  },
   async ({ event, step }) => {
     const { assessmentId, assignment } = event.data;
 

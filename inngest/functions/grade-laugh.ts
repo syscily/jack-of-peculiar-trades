@@ -16,7 +16,8 @@ export const gradeLaugh = inngest.createFunction(
   {
     id: "grade-laugh",
     triggers: [assessmentStarted],
-    // Throttling: about 180 storage commands per assessment x 20 = 3,600 a minute. Upstash allows 10,000 a second.
+    concurrency: { scope: "env", key: "event.data.assessmentId", limit: 1 }, // one clerk per assessment file
+    // Throttling: about 130 storage commands per assessment x 20 = 2,600 a minute. Upstash allows 10,000 a second.
     throttle: { limit: 20, period: "1m", burst: 5 },
     timeouts: { start: `${LONGEST_WAIT_S}s` },
     // Cancel: starting again abandons the last attempt. The second condition keeps a run from cancelling itself.

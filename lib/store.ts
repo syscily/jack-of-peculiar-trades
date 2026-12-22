@@ -1,77 +1,84 @@
 import { Redis } from "@upstash/redis";
-import type { Assessment, StepStatus, StepStatuses } from "./types";
+import type { Assessment, AssessmentNotes, StepStatus, StepStatuses } from "./types";
 
 /*
  * Everything the guild remembers. Uses Upstash Redis when its env vars are set,
  * and plain memory otherwise. Memory is fine for `pnpm dev`, but on Vercel each
  * server instance has its own, so deploys need Redis.
  *
- * Each record is a hash, and every write sets only its own fields, so two
- * writers can't undo each other's work.
+ * Each assessment is one file. The Inngest functions change it by reading it all
+ * and writing it all back, so they must take turns. See "One clerk per assessment
+ * file" in the README.
  */
 
-type Fields = Record<string, unknown>;
+type AssessmentFile = { assessment: Partial<Assessment>; steps: StepStatuses };
 
 const ONE_DAY = 60 * 60 * 24;
+
+/** Off unless set. Makes the clerk slow, so the turns can be watched in the Dev Server. */
+const SLOW_CLERK_MS = Number(process.env.SLOW_CLERK_MS ?? 0);
 
 const hasRedis = Boolean(process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL);
 const redis = hasRedis ? Redis.fromEnv() : null;
 
 // Next.js may load this module more than once in dev, so memory lives on globalThis.
-const shared = globalThis as { __guildMemory?: Map<string, Fields> };
+const shared = globalThis as { __guildMemory?: Map<string, unknown> };
 
-function memory(): Map<string, Fields> {
+function memory(): Map<string, unknown> {
   if (process.env.VERCEL) throw new Error("The guild has no filing cabinet: add Upstash Redis to this Vercel project.");
   return (shared.__guildMemory ??= new Map());
 }
 
-async function write(key: string, fields: Fields): Promise<void> {
-  if (redis) {
-    await redis.pipeline().hset(key, box(fields)).expire(key, ONE_DAY).exec();
-  } else {
-    memory().set(key, { ...memory().get(key), ...fields });
-  }
+async function read<T>(key: string): Promise<T | null> {
+  return redis ? redis.get<T>(key) : ((memory().get(key) as T | undefined) ?? null);
 }
 
-async function read<T extends Fields>(key: string): Promise<T | null> {
-  if (redis) {
-    const row = await redis.hgetall<Boxed>(key);
-    return row && (unbox(row) as T);
-  }
-  return (memory().get(key) as T | undefined) ?? null;
+async function write(key: string, value: unknown): Promise<void> {
+  if (redis) await redis.set(key, value, { ex: ONE_DAY });
+  else memory().set(key, value);
 }
 
-// The Redis client hands decimals back as strings ("0.96"), so each value travels inside an array.
-type Boxed = Record<string, [unknown]>;
+const fileKey = (assessmentId: string) => `file:${assessmentId}`;
+const notesKey = (assessmentId: string) => `notes:${assessmentId}`;
 
-function box(fields: Fields): Boxed {
-  return Object.fromEntries(Object.entries(fields).map(([name, value]) => [name, [value]]));
+async function updateFile(assessmentId: string, changes: Partial<AssessmentFile>): Promise<void> {
+  const file = await read<AssessmentFile>(fileKey(assessmentId));
+  if (SLOW_CLERK_MS) await new Promise((resolve) => setTimeout(resolve, SLOW_CLERK_MS));
+  await write(fileKey(assessmentId), {
+    assessment: { ...file?.assessment, ...changes.assessment },
+    steps: { ...file?.steps, ...changes.steps },
+  });
 }
 
-function unbox(row: Boxed): Fields {
-  return Object.fromEntries(Object.entries(row).map(([name, [value]]) => [name, value]));
-}
-
+/** For Inngest functions only: they take turns. */
 export async function saveAssessment(assessmentId: string, fields: Partial<Assessment>): Promise<void> {
-  await write(`assessment:${assessmentId}`, fields);
+  await updateFile(assessmentId, { assessment: fields });
 }
 
-export async function getAssessment(assessmentId: string): Promise<Assessment | null> {
-  return read<Assessment>(`assessment:${assessmentId}`);
-}
-
+/** For Inngest functions only: they take turns. */
 export async function saveStepStatus(assessmentId: string, stepId: string, status: StepStatus): Promise<void> {
-  await write(`steps:${assessmentId}`, { [stepId]: status });
+  await updateFile(assessmentId, { steps: { [stepId]: status } });
 }
 
-export async function getStepStatuses(assessmentId: string): Promise<StepStatuses> {
-  return (await read<StepStatuses>(`steps:${assessmentId}`)) ?? {};
+/** For API routes, which don't take turns with the functions. So their notes are kept beside the file, not in it. */
+export async function addNote(assessmentId: string, note: AssessmentNotes): Promise<void> {
+  await write(notesKey(assessmentId), { ...(await read<AssessmentNotes>(notesKey(assessmentId))), ...note });
 }
 
-/** Notes that this apprentice has begun an assessment, and returns the id of their last one, or null if this is the first. */
+/** The file with its notes, or a null assessment if there's neither. */
+export async function getFile(assessmentId: string): Promise<{ assessment: Assessment | null; steps: StepStatuses }> {
+  const keys = [fileKey(assessmentId), notesKey(assessmentId)] as const;
+  const [file, notes] = redis
+    ? await redis.mget<[AssessmentFile | null, AssessmentNotes | null]>(...keys)
+    : await Promise.all([read<AssessmentFile>(keys[0]), read<AssessmentNotes>(keys[1])]);
+  const assessment = file || notes ? ({ ...file?.assessment, ...notes } as Assessment) : null;
+  return { assessment, steps: file?.steps ?? {} };
+}
+
+/** Notes that this apprentice has begun an assessment, and returns the id of their last one, if any. */
 export async function recordVisit(apprenticeId: string, assessmentId: string): Promise<string | null> {
-  const key = `apprentice:${apprenticeId}`;
-  const last = await read<{ assessmentId?: string }>(key);
-  await write(key, { assessmentId });
-  return last?.assessmentId ?? null;
+  const key = `last-assessment:${apprenticeId}`;
+  const last = await read<string>(key);
+  await write(key, assessmentId);
+  return last;
 }

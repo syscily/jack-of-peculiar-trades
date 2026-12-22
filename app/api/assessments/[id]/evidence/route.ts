@@ -1,6 +1,6 @@
 import { inngest } from "@/inngest/client";
 import { laughReported } from "@/inngest/events";
-import { getAssessment } from "@/lib/store";
+import { getFile } from "@/lib/store";
 
 /** Far more than an honest take needs. */
 const MAX_CHARACTERS = 20_000;
@@ -14,7 +14,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return Response.json({ error: "That is too much laugh for one envelope." }, { status: 413 });
   }
 
-  const assessment = await getAssessment(id);
+  const { assessment } = await getFile(id);
   if (!assessment || assessment.apprenticeId !== body?.apprenticeId) {
     return Response.json({ error: "The guild has no such assessment on file." }, { status: 404 });
   }

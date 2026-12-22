@@ -8,6 +8,7 @@ export const scheduleRetake = inngest.createFunction(
   {
     id: "schedule-retake",
     triggers: [certificateIssued],
+    concurrency: { scope: "env", key: "event.data.assessmentId", limit: 1 },
     // Cancel: either event ends the run, even while it sleeps.
     cancelOn: [
       { event: retakeStartedEarly, match: "data.assessmentId" },

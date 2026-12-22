@@ -61,6 +61,9 @@ export type Assessment = {
   dismissal?: string;
 };
 
+/** What the page's own requests add to an assessment. */
+export type AssessmentNotes = { take2?: "started early"; replaced?: true };
+
 export type StepStatuses = Record<string, StepStatus>;
 
 /** What GET /api/assessments/[id] returns. */

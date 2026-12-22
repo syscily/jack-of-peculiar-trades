@@ -99,16 +99,16 @@ Inngest Cloud shows the hit rate for each strategy. With few attempts, a lead is
 What a rush could wear out is storage. Nearly every write follows from a `grade-laugh` run, so one throttle there covers
 almost the whole app. The exceptions are a note or two when you press Start, and the page asking for news while in line.
 
-- **The math.** One full assessment makes 37 writes and 105 reads. Upstash bills a write as 2 commands (`HSET` and
-  `EXPIRE`), so that's 179 in all, or about 180. At 20 starts a minute, it's 3,600 commands a minute, or 60 a second.
-  Upstash allows 10,000 a second.
-- **What it can't do.** Upstash's free plan also allows 500,000 commands a month, which is about 2,800 assessments. The
-  throttle slows a rush down, but a nonstop one would still use that up in under three hours.
+- **The math.** One full assessment makes 37 updates, at 2 commands each (`GET` and `SET`), and the page checks on it
+  about 55 times, at 1 command each (`MGET`). That's about 130 commands. At 20 starts a minute, it's 2,600 commands a
+  minute, or 43 a second. Upstash allows 10,000 a second.
+- **What it can't do.** Upstash's free plan also allows 500,000 commands a month, which is about 3,800 assessments. The
+  throttle slows a rush down, but a nonstop one would still use that up in just over three hours.
 - **`burst: 5`** lets a few more start at once, so a small crowd doesn't have to line up. In a rush, 25 start together
-  and then one every 3 seconds: we measured 44 in the first minute, still under 140 commands a second.
+  and then one every 3 seconds: we measured 44 in the first minute, still under 100 commands a second.
 - **`timeouts.start`** cancels a run that has waited in line for 60 seconds, instead of grading someone who has left.
-- **It isn't concurrency.** The throttle caps how many assessments *start* each minute. Concurrency, the panel's seats,
-  caps how many steps *run* at once.
+- **It isn't concurrency.** The throttle caps how many assessments *start* each minute. Concurrency caps how many steps
+  *run* at once: here, one per assessment.
 
 ### Watch the line
 
@@ -121,6 +121,40 @@ pnpm rush
 In the Runs tab, 25 start right away and the rest follow one every 3 seconds. Any still in line after a minute are
 cancelled. Nobody in the rush laughs, so the panel goes home after a minute.
 
+## Concurrency keys, in full
+
+**One clerk per assessment file: only one step at a time, from any function, touches a given assessment. Different
+assessments run in parallel.**
+
+Everything about an assessment is in one file. To change it, a function reads the whole file and writes it all back, so
+two at once could erase each other's work. That's a real risk after the certificate: `schedule-retake` (the countdown and
+the speech) and `score-take-2` (opening take 2) start at the same moment. So all four functions that write to the file
+share one limit:
+
+```ts
+concurrency: { scope: "env", key: "event.data.assessmentId", limit: 1 }
+```
+
+- **`key`** gives each assessment its own clerk. **`scope: "env"`** makes the functions share that clerk; without it, each
+  function would have its own.
+- **It counts steps running, not runs.** Waiting, sleeping and invoking don't hold the clerk, so `grade-laugh` can wait
+  for the verdict while `panel-chair` writes it.
+- **It only covers Inngest functions.** API routes don't take turns, so their two notes ("ready early" and "started
+  over") are kept beside the file, not in it.
+
+### Watch the clerk
+
+The clerk takes milliseconds, so slow it down. With the Dev Server running:
+
+```sh
+SLOW_CLERK_MS=300 pnpm dev   # instead of pnpm dev
+pnpm clerk                   # runs two assessments, and skips halftime in the first
+```
+
+In the Runs tab, compare the step times for one assessment: `schedule-retake` and `score-take-2` start together, but
+their steps never overlap. The two assessments do overlap each other. Delete the `concurrency` lines and try again, and
+changes go missing: we lost a countdown in one assessment and take 2 in the other.
+
 ## The primitives so far
 
 | Primitive | What it does here | Where |
@@ -131,11 +165,12 @@ cancelled. Nobody in the rush laughs, so the panel goes home after a minute.
 | Agent evals | Scores each take, and tests which of two coaching strategies gets more hits in take 2 | `step.score` and `choose-coaching` in `grade-laugh.ts`; the deferred scorer in `score-take-2.ts` |
 | Invoke | `grade-laugh` calls `panel-chair` for the verdict and waits for the answer. The chair has its own retries, so a stumble never regrades the laugh | `ask-panel-chair` in `grade-laugh.ts` |
 | Throttling | About 20 new assessments a minute may start, which caps how fast the app writes to storage. In a rush, people wait in line for up to a minute | `throttle` and `timeouts` in `grade-laugh.ts`; see [Throttling, in full](#throttling-in-full) |
+| Concurrency keys | One clerk per assessment file: only one step at a time, from any function, touches a given assessment. Different assessments run in parallel | `concurrency` in `grade-laugh.ts`, `panel-chair.ts`, `schedule-retake.ts` and `score-take-2.ts`; see [Concurrency keys, in full](#concurrency-keys-in-full) |
 | Debounce | The panel waits until you've finished laughing. The page reports every second, and each report restarts a clock. After 2 quiet seconds (`period`), or once 15 seconds are up (`timeout`), the function runs with the last report only. That's why every report covers the whole laugh so far. Each assessment has its own clock (`key`). If you close the tab mid-laugh, your last report is still judged | `debounce` in `inngest/functions/finish-laugh.ts`; the reports are in `lib/reports.ts` |
 | Sleep and cancel | Halftime. After your certificate, `schedule-retake` stores a wake time 10 seconds away and uses `sleepUntil` to pause until then, so a refresh rejoins the same countdown. "I'm ready now" cancels it (`match` on the assessment), and so does starting over (`if` on the apprentice) | `inngest/functions/schedule-retake.ts` |
 | Cancel, again | Starting over also cancels a grading run you abandoned. Its `if` compares the assessments too, so a new run can't cancel itself | `cancelOn` in `grade-laugh.ts` |
 
-Still to come: concurrency keys, priority, fan-out and batching.
+Still to come: priority, fan-out and batching.
 
 ## Files
 
@@ -172,6 +207,7 @@ Vercel runs the app, Inngest Cloud runs the workflow, and Upstash Redis remember
 | `INNGEST_EVENT_KEY`, `INNGEST_SIGNING_KEY` | Set by Inngest's Vercel integration |
 | `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Set when you connect Upstash Redis in Vercel (`UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` also work) |
 | `EVIDENCE_TIMEOUT` | Optional. How long the panel waits for a laugh; the default is `60s` |
+| `SLOW_CLERK_MS` | Optional, for local use. Slows each update down, so you can watch the clerk |
 | `ATTEMPT_TIMEOUT` | Optional. How long the scorer waits for take 2; the default is `2m`. The page stops watching after five minutes |
 
 Don't set `INNGEST_DEV` on Vercel: it would point the live app at a local Dev Server.

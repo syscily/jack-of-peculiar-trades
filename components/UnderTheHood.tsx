@@ -44,6 +44,10 @@ export function UnderTheHood({ progress, isReporting }: { progress: AssessmentRe
       <p>
         Take 1 is one Inngest function: <code>grade-laugh</code>. Watch it work.
       </p>
+      <p>
+        Concurrency keys. One clerk per assessment file: only one step at a time, from any function, touches a given
+        assessment. Different assessments run in parallel.
+      </p>
       <StepList steps={GRADE_LAUGH} progress={progress} />
       <p className="next-function">
         This one decides when you’ve finished laughing: <code>finish-laugh</code>.

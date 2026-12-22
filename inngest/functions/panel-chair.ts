@@ -10,6 +10,7 @@ export const panelChair = inngest.createFunction(
   {
     id: "panel-chair",
     triggers: [invoke(staticSchema<Performance>())],
+    concurrency: { scope: "env", key: "event.data.assessmentId", limit: 1 },
     // Its own retries: if the chair stumbles, only the verdict is tried again, not the grading.
     retries: 2,
   },

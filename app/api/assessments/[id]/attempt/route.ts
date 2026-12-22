@@ -2,13 +2,13 @@ import { inngest } from "@/inngest/client";
 import { assignmentAttempted } from "@/inngest/events";
 import { valueOf } from "@/lib/assignment";
 import { inspectEvidence } from "@/lib/scoring";
-import { getAssessment, getStepStatuses } from "@/lib/store";
+import { getFile } from "@/lib/store";
 
 /** Take 2 has been measured: hand the numbers to the waiting scorer. */
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const body = await request.json().catch(() => null);
-  const [assessment, steps] = await Promise.all([getAssessment(id), getStepStatuses(id)]);
+  const { assessment, steps } = await getFile(id);
   if (!assessment?.assignment || assessment.apprenticeId !== body?.apprenticeId) {
     return Response.json({ error: "The guild has no such assignment on file." }, { status: 404 });
   }
