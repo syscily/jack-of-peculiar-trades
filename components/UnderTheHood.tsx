@@ -5,7 +5,7 @@ type Step = { id: string; primitive: string; about: string };
 
 /** The steps of inngest/functions/grade-laugh.ts, in order. */
 const GRADE_LAUGH: Step[] = [
-  { id: "open-assessment", primitive: "Durable step", about: "Opens your file." },
+  { id: "open-assessment", primitive: "Throttling", about: "Opens your file. 20 new ones a minute; others wait in line." },
   { id: "wait-for-evidence", primitive: "Wait for event", about: "Pauses until your laugh arrives." },
   { id: "check-evidence", primitive: "Fail fast", about: "Stops at once if a take can never be graded." },
   { id: "measure-laugh", primitive: "Durable step", about: "How sure are we that it was a laugh?" },
@@ -19,7 +19,7 @@ const GRADE_LAUGH: Step[] = [
 
 /** And of inngest/functions/panel-chair.ts. */
 const PANEL_CHAIR: Step[] = [
-  { id: "write-verdict", primitive: "Throttling", about: "Finds the words, for 10 people a minute. Others wait in line." },
+  { id: "write-verdict", primitive: "Durable step", about: "Finds the words." },
 ];
 
 /** And of inngest/functions/score-take-2.ts. */

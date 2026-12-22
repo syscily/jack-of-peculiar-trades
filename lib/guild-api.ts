@@ -1,11 +1,28 @@
 import { getApprenticeId } from "./apprentice";
+import { placeInLine } from "./queue";
 import type { AssessmentResponse, Evidence } from "./types";
+
+/** How often the page asks for news. */
+export const POLL_MS = 700;
 
 const STUCK = "The guild's door is stuck. Please try again in a moment.";
 
 export async function startAssessment(): Promise<string> {
   const { assessmentId } = await post<{ assessmentId: string }>("/api/assessments", {});
   return assessmentId;
+}
+
+/** Waits for the panel to open an assessment, and says so if there's a line. */
+export async function waitForPanel(assessmentId: string, onLine: () => void): Promise<void> {
+  const startedAt = Date.now();
+  for (;;) {
+    const place = placeInLine(await fetchAssessment(assessmentId), Date.now() - startedAt);
+    if (place === "opened") return;
+    if (place === "expired") throw new Error("The panel is at capacity. Try again shortly.");
+    if (place === "replaced") throw new Error("You started a newer assessment, so the panel put this one away.");
+    if (place === "in line") onLine();
+    await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+  }
 }
 
 /** Hands over take 1. */

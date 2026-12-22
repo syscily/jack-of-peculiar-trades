@@ -27,7 +27,7 @@ function memory(): Map<string, Fields> {
 
 async function write(key: string, fields: Fields): Promise<void> {
   if (redis) {
-    await redis.multi().hset(key, box(fields)).expire(key, ONE_DAY).exec();
+    await redis.pipeline().hset(key, box(fields)).expire(key, ONE_DAY).exec();
   } else {
     memory().set(key, { ...memory().get(key), ...fields });
   }

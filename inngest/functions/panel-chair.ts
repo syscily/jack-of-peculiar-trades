@@ -10,8 +10,6 @@ export const panelChair = inngest.createFunction(
   {
     id: "panel-chair",
     triggers: [invoke(staticSchema<Performance>())],
-    // Throttling: the chair won't be rushed. After 10 quick verdicts it's one every 6 seconds, and people wait in line.
-    throttle: { limit: 10, period: "1m" },
     // Its own retries: if the chair stumbles, only the verdict is tried again, not the grading.
     retries: 2,
   },

@@ -94,6 +94,33 @@ most extreme trait, or **more** of the same?
 
 Inngest Cloud shows the hit rate for each strategy. With few attempts, a lead is mostly luck.
 
+## Throttling, in full
+
+What a rush could wear out is storage. Nearly every write follows from a `grade-laugh` run, so one throttle there covers
+almost the whole app. The exceptions are a note or two when you press Start, and the page asking for news while in line.
+
+- **The math.** One full assessment makes 37 writes and 92 reads. Upstash bills a write as 2 commands (`HSET` and
+  `EXPIRE`), so that's 166 in all, or about 170. At 20 starts a minute, it's 3,400 commands a minute, or 57 a second.
+  Upstash allows 10,000 a second.
+- **What it can't do.** Upstash's free plan also allows 500,000 commands a month, which is about 3,000 assessments. The
+  throttle slows a rush down, but a nonstop one would still use that up in under three hours.
+- **`burst: 5`** lets a few more start at once, so a small crowd doesn't have to line up. In a rush, 25 start together
+  and then one every 3 seconds: we measured 44 in the first minute, still under 130 commands a second.
+- **`timeouts.start`** cancels a run that has waited in line for 60 seconds, instead of grading someone who has left.
+- **It isn't concurrency.** The throttle caps how many assessments *start* each minute. Concurrency, the panel's seats,
+  caps how many steps *run* at once.
+
+### Watch the line
+
+With the app and the Dev Server running, send 50 assessments at once:
+
+```sh
+pnpm rush
+```
+
+In the Runs tab, 25 start right away and the rest follow one every 3 seconds. Any still in line after a minute are
+cancelled. Nobody in the rush laughs, so the panel goes home after a minute.
+
 ## The primitives so far
 
 | Primitive | What it does here | Where |
@@ -103,7 +130,7 @@ Inngest Cloud shows the hit rate for each strategy. With few attempts, a lead is
 | Fail fast | `NonRetriableError` stops a take that can never be graded: a sound that isn't laughter, silence, no face for most of it, or missing or broken data. Retrying would only hear the same music again. `onFailure` then tells you why | `check-evidence` in `grade-laugh.ts`; the rules are in `lib/scoring.ts` |
 | Agent evals | Scores each take, and tests which of two coaching strategies gets more hits in take 2 | `step.score` and `choose-coaching` in `grade-laugh.ts`; the deferred scorer in `score-take-2.ts` |
 | Invoke | `grade-laugh` calls `panel-chair` for the verdict and waits for the answer. The chair has its own retries, so a stumble never regrades the laugh | `ask-panel-chair` in `grade-laugh.ts` |
-| Throttling | The chair writes 10 verdicts a minute. In a rush, the first 10 are quick and then it takes one every 6 seconds. The rest wait in line instead of being turned away | `throttle` in `inngest/functions/panel-chair.ts` |
+| Throttling | About 20 new assessments a minute may start, which caps how fast the app writes to storage. In a rush, people wait in line for up to a minute | `throttle` and `timeouts` in `grade-laugh.ts`; see [Throttling, in full](#throttling-in-full) |
 | Sleep and cancel | Halftime. After your certificate, `schedule-retake` stores a wake time 10 seconds away and uses `sleepUntil` to pause until then, so a refresh rejoins the same countdown. "I'm ready now" cancels it (`match` on the assessment), and so does starting over (`if` on the apprentice) | `inngest/functions/schedule-retake.ts` |
 | Cancel, again | Starting over also cancels a grading run you abandoned. Its `if` compares the assessments too, so a new run can't cancel itself | `cancelOn` in `grade-laugh.ts` |
 
@@ -123,6 +150,7 @@ Still to come: debounce, concurrency keys, priority, fan-out and batching.
 | `lib/scoring.ts`, `lib/verdict.ts` | What can be graded, take 1's marks and the panel's words |
 | `lib/assignment.ts` | Choosing the assignment, and grading take 2 |
 | `lib/halftime.ts`, `lib/progress.ts` | The coach's speeches and the countdown; what the page says about a cancelled run |
+| `lib/queue.ts` | Whether a new assessment is starting, in line or expired |
 | `lib/store.ts` | What the guild remembers, for 24 hours: Upstash Redis, or memory in local dev |
 
 ## Checks

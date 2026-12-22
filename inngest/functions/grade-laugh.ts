@@ -1,6 +1,7 @@
 import { experiment, NonRetriableError } from "inngest";
 import { chooseAssignment, directionOf, type Strategy } from "@/lib/assignment";
 import { isLaughter } from "@/lib/laughter";
+import { LONGEST_WAIT_S } from "@/lib/queue";
 import { deadpanScore, inspectEvidence, laughCertainty } from "@/lib/scoring";
 import { showStep } from "@/lib/show-step";
 import { biggestSmile, SMILE_THRESHOLD, smileTime } from "@/lib/smile";
@@ -15,6 +16,9 @@ export const gradeLaugh = inngest.createFunction(
   {
     id: "grade-laugh",
     triggers: [assessmentStarted],
+    // Throttling: about 170 storage commands per assessment x 20 = 3,400 a minute. Upstash allows 10,000 a second.
+    throttle: { limit: 20, period: "1m", burst: 5 },
+    timeouts: { start: `${LONGEST_WAIT_S}s` },
     // Cancel: starting again abandons the last attempt. The second condition keeps a run from cancelling itself.
     cancelOn: [
       {

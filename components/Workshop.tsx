@@ -5,7 +5,7 @@ import { type Frame, measureLaugh, roomLoudness } from "@/lib/audio";
 import { listenForLaughter, loadSoundModel } from "@/lib/ears";
 import { loadFaceModel } from "@/lib/face";
 import { directionOf, inUnits } from "@/lib/assignment";
-import { startAssessment, startRetakeEarly, submitAttempt, submitEvidence } from "@/lib/guild-api";
+import { startAssessment, startRetakeEarly, submitAttempt, submitEvidence, waitForPanel } from "@/lib/guild-api";
 import { wasReplaced } from "@/lib/progress";
 import { TAKE_MS } from "@/lib/scoring";
 import { type Moment, openSenses, type Senses } from "@/lib/senses";
@@ -20,13 +20,11 @@ import { UnderTheHood } from "./UnderTheHood";
 import { useAssessmentProgress } from "./use-assessment-progress";
 
 const PANEL_PATIENCE_MS = 45_000;
-/** Waiting in line for the panel chair isn't a sign of trouble. */
-const PATIENCE_IN_LINE_MS = 180_000;
 
 /** Remembered for this tab, so a refresh at halftime picks up where it left off. */
 const CERTIFICATE_KEY = "jack.lastCertificate";
 
-type Phase = "idle" | "opening" | "countdown" | "laughing" | "reviewing" | "submitting" | "submitted";
+type Phase = "idle" | "opening" | "in line" | "countdown" | "laughing" | "reviewing" | "submitting" | "submitted";
 
 export function Workshop() {
   const [phase, setPhase] = useState<Phase>("idle");
@@ -47,7 +45,6 @@ export function Workshop() {
   const take1IsOver = assessment?.status === "issued" || assessment?.status === "dismissed";
   const replaced = wasReplaced(assessment);
   const settled = take === 1 ? take1IsOver || replaced : Boolean(attempt);
-  const inLine = progress?.steps["ask-panel-chair"] === "waiting";
   const readyForEvidence = take === 2 || (assessment?.status === "waiting" && !replaced);
 
   const canStart = phase === "idle" || (settled && (phase === "submitting" || phase === "submitted"));
@@ -95,9 +92,9 @@ export function Workshop() {
     const timer = setTimeout(() => {
       setError("The panel has gone quiet. Please press Start again.");
       setPhase("idle");
-    }, inLine ? PATIENCE_IN_LINE_MS : PANEL_PATIENCE_MS);
+    }, PANEL_PATIENCE_MS);
     return () => clearTimeout(timer);
-  }, [phase, settled, inLine]);
+  }, [phase, settled]);
 
   async function record(nextTake: 1 | 2) {
     if (!video.current) return;
@@ -112,7 +109,11 @@ export function Workshop() {
     try {
       const opened = await openSenses(video.current);
       senses.current = opened;
-      if (nextTake === 1) setAssessmentId(await startAssessment());
+      if (nextTake === 1) {
+        const newId = await startAssessment();
+        await waitForPanel(newId, () => setPhase("in line"));
+        setAssessmentId(newId);
+      }
 
       const room: Frame[] = [];
       setPhase("countdown");
@@ -161,7 +162,7 @@ export function Workshop() {
   }
 
   function statusLine() {
-    if (!canStart) return inLine ? "Waiting for the panel chair…" : STATUS[phase];
+    if (!canStart) return STATUS[phase];
     if (replaced) return "You started a newer assessment, so the panel put this one away.";
     if (attempt) return "The panel has finished.";
     if (isHalftime) return "Your certificate is below. When the countdown ends, your camera comes back on.";
@@ -240,6 +241,7 @@ export function Workshop() {
 const STATUS: Record<Phase, string> = {
   idle: "The panel is ready when you are.",
   opening: "Waking the panel…",
+  "in line": "The panel is at capacity. You’re in line.",
   countdown: "Compose your face.",
   laughing: "The panel is watching, and listening.",
   reviewing: "The panel is reviewing…",
