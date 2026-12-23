@@ -1747,6 +1747,59 @@ code {
   }
 }
 
+/* --- The page for a missing page --- */
+
+/* The same as the top bar's heading. */
+.top-bar .lab-name {
+  font-size: 1.125rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: inherit;
+}
+
+.missing {
+  display: grid;
+  justify-items: center;
+  gap: 1rem;
+  max-width: 35rem;
+  margin: 1.5rem auto;
+  padding: 2.5rem 1.5rem;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.missing h1 {
+  font-size: 2.125rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.missing p:not(.code) {
+  max-width: 26rem;
+}
+
+.missing svg {
+  height: 10rem;
+  fill: var(--panel);
+  stroke: var(--ink);
+  stroke-width: 1.75;
+  stroke-dasharray: 5 4;
+}
+
+.missing .face {
+  stroke: none;
+}
+
+.missing .button {
+  display: grid;
+  place-items: center;
+  width: auto;
+  margin-top: 0.5rem;
+  padding-inline: 1.5rem;
+  text-decoration: none;
+}
+
 /* --- The readout --- */
 
 .timeline {
