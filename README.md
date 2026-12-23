@@ -47,7 +47,7 @@ numbers, every second ───▶  /api/assessments/[id]/evidence ──▶ lau
                                                                  ask-panel-chair ──▶ panel-chair: write-verdict
                                                                  choose-coaching → choose-assignment
                                                                  issue-certificate
-polls every 700 ms ◀──────  /api/assessments/[id] ◀── store      announce-certificate ──▶ certificate.issued
+polls every second ◀──────  /api/assessments/[id] ◀── store      announce-certificate ──▶ certificate.issued
                                                                  defer(…)
 
                                                                Inngest: certificate.issued starts both of these
@@ -100,7 +100,7 @@ Each one does a job for the one laugh being graded. The functions are in `innges
 | Fail fast | `NonRetriableError` stops a take that can never be graded: a sound that isn't laughter, silence, no face for most of it, or missing or broken data. `onFailure` then announces why, and `record-dismissal` writes it down | `check-evidence` in `grade-laugh.ts`; `record-dismissal.ts`; the rules are in `lib/ungradeable.ts`; see [Fail fast, in full](#fail-fast-in-full) |
 | Invoke | `grade-laugh` hands the verdict to `panel-chair`, a function of its own, and waits up to 30 seconds for the answer. If the chair fails or takes too long, the marks stand without it | `ask-panel-chair` in `grade-laugh.ts`; `panel-chair.ts`; see [Invoke, in full](#invoke-in-full) |
 | Agent evals | Scores each take, and tests which of two coaching strategies gets more hits in take 2 | `step.score` and `choose-coaching` in `grade-laugh.ts`; the deferred scorer in `score-take-2.ts`; see [Agent evals, in full](#agent-evals-in-full) |
-| Throttling | About 20 new assessments a minute may start, which caps how fast the app writes to storage. In a rush, people wait in line for up to a minute | `throttle` and `timeouts` in `seat-apprentice.ts`; see [Throttling, in full](#throttling-in-full) |
+| Throttling | About 20 new assessments a minute may start, so a rush can't burn through the month's free storage commands. In a rush, people wait in line for up to a minute | `throttle` and `timeouts` in `seat-apprentice.ts`; see [Throttling, in full](#throttling-in-full) |
 | Priority | Smiled last time? Your next run is held for 10 seconds while the page shows some advice (`-10`). Practicing? You go ahead of the line when the panel is busy (`+60`). It's worked out from the event that starts the run | `priority` in `seat-apprentice.ts`; see [Priority, in full](#priority-in-full) |
 | Debounce | The panel waits until you've finished laughing. The page reports every second, and each report restarts a clock. After 2 quiet seconds (`period`), or once 15 seconds are up (`timeout`), the function runs with the last report only. That's why every report covers the whole laugh so far. Each assessment has its own clock (`key`). If you close the tab mid-laugh, your last report is still judged | `debounce` in `finish-laugh.ts`; the reports are in `lib/reports.ts` |
 | Batching | Records how the laugh went, second by second, for the timeline on your certificate. The page's reports are saved 5 at a time (`maxSize`), or after 5 seconds (`timeout`), in one write per batch. Each assessment has its own batch (`key`). It's a separate function from debounce because the two can't be combined, and they want opposite things: debounce keeps only the last report, and batching keeps them all | `batchEvents` in `record-laugh-timeline.ts`; merging is in `lib/timeline.ts` |
@@ -191,20 +191,34 @@ Inngest Cloud shows the hit rate for each strategy. With few attempts, a lead is
 
 ## Throttling, in full
 
-What a rush could wear out is storage. Nearly every write follows from someone being let in, so one throttle at the front
-door, `seat-apprentice`, covers almost the whole app. The exceptions are a note or two when you press Start, and the page
-asking for news while in line.
+What a rush could wear out is storage. [Upstash's free plan](https://upstash.com/pricing/redis) allows 500,000 commands a
+month. Without a throttle, a crowd could spend that in minutes, and the guild would be shut until the month ends.
 
-- **The math.** One full assessment makes 39 updates, at 2 commands each (`GET` and `SET`), and the page checks on it
-  about 55 times, at 1 command each (`MGET`). The tally adds 5. That's about 140 commands. At 20 starts a minute,
-  it's 2,800 commands a minute, or 47 a second. Upstash allows 10,000 a second.
-- **What it can't do.** Upstash's free plan also allows 500,000 commands a month, which is about 3,600 assessments. The
-  throttle slows a rush down, but a nonstop one would still use that up in about three hours.
-- **`burst: 5`** lets a few more start at once, so a small crowd doesn't have to line up. In a rush, 25 start together
-  and then one every 3 seconds: we measured 44 in the first minute, still under 100 commands a second.
+| One assessment | Commands |
+| --- | --- |
+| 38 updates to the file, a `GET` and a `SET` each | 76 |
+| The page asking for news, about once a second (`MGET`) | 35 |
+| Checking the file when the page sends something | 7 |
+| The tally, and remembering your last visit | 7 |
+| **Total, with both takes** | **about 125** |
+
+These are our own measurements. At 20 starts a minute, that's about 2,500 commands a minute, so a nonstop flood would
+need a little over 3 hours to use up the month: about 4,000 assessments. If everyone wandered off after take 1, it would
+be about 2 hours, because the page keeps asking until take 2 expires (about 220 commands).
+
+- **`limit: 20`, `period: "1m"`** let in 20 a minute, spread out: one every 3 seconds.
+- **`burst: 5`** adds a little extra room, so a small crowd doesn't have to line up. After a quiet spell, 25 can start
+  together.
 - **`timeouts.start`** cancels a run that has waited in line for 60 seconds, instead of grading someone who has left.
+- **There's no `key`.** A key would give each person a limit of their own, but everyone shares the same storage.
 - **It isn't concurrency.** The throttle caps how many assessments *start* each minute. Concurrency caps how many steps
   *run* at once: here, one per assessment.
+
+In our own test of a rush, 44 started in the first minute: the 25 together, then 19 more, one every 3 seconds, as places
+came free. In the next minute it was 20.
+
+The throttle is at the front door, `seat-apprentice`, because nearly every command follows from someone being let in. It
+doesn't cover a note or two when you press Start, or the page asking for news while you're in line.
 
 ### Watch the line
 

@@ -5,7 +5,7 @@ import { placeInLine } from "./queue";
 import type { AssessmentResponse, Evidence, LaughReport } from "./types";
 
 /** How often the page asks for news. */
-export const POLL_MS = 700;
+export const POLL_MS = 1000;
 
 const STUCK = "The guild's door is stuck. Please try again in a moment.";
 
