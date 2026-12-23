@@ -1,18 +1,19 @@
-# Jack of Peculiar Trades
+# Laughing Without Smiling Laboratory
 
-*Master of none. Assessed on all.*
+*A Jack of Peculiar Trades facility*
 
-A deadpan, earnest guild that offers exactly one trade: **laughing without smiling**. Press Start, laugh for
-five seconds while trying not to smile, and a panel grades you and issues a report card. More trades coming never.
+Jack of Peculiar Trades: master of none, currently studying one. This facility trains exactly one trade: **laughing
+without smiling**. Begin a trial, laugh for five seconds with a level face, and the Review Board issues your results. More
+trades coming never.
 
 **Try it:** https://jack-of-peculiar-trades.vercel.app
 
 It does one simple thing (grade one laugh) in the most complicated way that works, for Inngest's
 **12 Days of Workflows** build-a-thon. All twelve primitives are in it: see [the table](#the-twelve-primitives).
 
-**Privacy:** your camera and microphone stay on your device. The browser measures the laugh and the smile, and sends
-only measurements: numbers, and the name of the loudest sound that wasn't a laugh. (It does download two of Google's
-models, one for faces and one for sounds, plus the code to run them.)
+**Privacy:** audio and video stay on your device. Only measurements are transmitted: numbers, and the name of the loudest
+sound that wasn't a laugh. (The browser does download two of Google's models, one for faces and one for sounds, plus the
+code to run them.)
 
 ## Run it locally
 
@@ -24,14 +25,18 @@ pnpm dev        # the app: http://localhost:3000
 pnpm inngest    # in a second terminal, the Inngest Dev Server: http://localhost:8288
 ```
 
-Then open the app, press Start and laugh. The **Under the hood** panel shows each step as it runs, and the Dev
+Then open the app, begin Trial 1 and laugh. The **Instrument log** shows each step as it runs, and the Dev
 Server's Runs tab shows the same run from Inngest's side.
 
 ## How it works
 
+The page speaks as a laboratory. The code keeps its original names, from when this was a trades guild: a trainee is an
+`apprentice`, a trial is a `take`, the results are a `certificate`, the Review Board is the `panel-chair`, and the
+countdown to Trial 2 is `halftime`. The sections on each primitive use the code's names.
+
 ```
 Browser                     API route                          Inngest: seat-apprentice
-Start ───────────────────▶  /api/assessments ────────────────▶ assessment.started
+Begin Trial 1 ───────────▶  /api/assessments ────────────────▶ assessment.started
                                                                  open-the-door ──▶ assessment.opened
 
                                                                Inngest: grade-laugh
@@ -54,57 +59,59 @@ polls every second ◀──────  /api/assessments/[id] ◀── store 
                                                                tally-certificates: adds one to the count
                                                                record-progress: adds to your own history
                                                                schedule-retake:
-Halftime, 10 s                                                   sleepUntil the stored wake time
-"I'm ready now" ─────────▶  /api/assessments/[id]/ready ─────▶ retake.started-early  (cancels it)
+Countdown, 10 s                                                  sleepUntil the stored wake time
+"Begin trial now" ───────▶  /api/assessments/[id]/ready ─────▶ retake.started-early  (cancels it)
 
                                                                Inngest: score-take-2
-"Now laugh quieter." 5 s                                         wait-for-attempt   (paused)
+Trial 2, 5 s                                                     wait-for-attempt   (paused)
 numbers only ────────────▶  /api/assessments/[id]/attempt ──▶   … assignment.attempted
-                                                                 grade-attempt → scores for take 1's run
+                                                                 grade-attempt → scores for Trial 1's run
 ```
 
-- **Is it a laugh?** After the take, a sound classifier (YAMNet) scores each second against 521 everyday sounds. Its six
+- **Is it a laugh?** After the trial, a sound classifier (YAMNet) scores each second against 521 everyday sounds. Its six
   kinds of laughter are added up into one confidence, and below 0.02 it isn't a laugh. That's low because it is shy
   about quiet, straight-faced laughs; in tests, music and speech never passed 0.004. Crying babies can fool it.
 - **Deadpan Score** is out of 100: **70 for a straight face** (less your biggest smile, which MediaPipe's Face Landmarker
-  reads about ten times a second) and **30 for how sure the panel is that you laughed**. Any recognized laugh gets at
+  reads about ten times a second) and **30 for how sure the Lab is that you laughed**. Any recognized laugh gets at
   least 15 of those 30, since the classifier is so shy.
-- **Speech and music aren't graded.** Below that 0.02, the take is dismissed, and the guild says what it heard instead.
-  If the classifier can't load, the panel goes by loudness, and the certificate says "Laughter unverified." The live
+- **Speech and music aren't graded.** Below that 0.02, the sample is rejected, and the Lab says what it was contaminated
+  with. If the classifier can't load, the Lab goes by loudness, and the results say "Laughter unverified." The live
   meter only shows loudness; it's just for fun.
-- Keep your face in view for at least half of the take.
-- The countdown starts only once the panel is waiting. An event sent before a `waitForEvent` starts is missed.
+- Keep your face in view for at least half of the trial.
+- The countdown starts only once the Lab is waiting. An event sent before a `waitForEvent` starts is missed.
 
-### The report card
+### Results
 
-The certificate is a report card for take 1, with a letter for each subject and one overall. Take 2 has its own card, a
-hit or a miss, and never changes these grades or your progress. The report card only says what take 1 produced:
+The results are for Trial 1, with a letter for each measure and one overall, the Classification. Trial 2 has its own card,
+and never changes these grades or your progress. The results only say what Trial 1 produced:
 
 - **Straight face (70%)** and **Laughter (30%)**. The trade is laughing without smiling, so the face counts most. Each
-  letter goes by that subject's own percentage, to the nearest whole one: 65 of 70 points is 93%, an A.
+  letter goes by that measure's own percentage, to the nearest whole one: 65 of 70 points is 93%, an A.
 - **The scale is the usual American one:** A+ from 97, A 93, A- 90, B+ 87, B 83, B- 80, C+ 77, C 73, C- 70, D 60, and F
   below that. It's one small function, `letterGrade` in `lib/report-card.ts`.
-- **Progress** compares each subject with your last assessment, in points. Below it is how far you've come since your
-  first, and "Personal best!" if you've beaten every earlier score. On your first assessment, none of this appears.
-- **The timeline** has a lane for the laugh and one for the smile. Only the smile has a line it shouldn't cross.
+- **Since last session** compares each measure with your last assessment, in points. Beside your
+  grade is how far you've come since your first, and "Personal best" if you've beaten every earlier score. On your first
+  assessment, none of this appears.
+- **The Readout** has a lane for the laughter and one for the smile. Only the smile has a line it shouldn't cross.
 - **You're graded on your own curve:** your own history, never anyone else's. It's kept under this browser's
   anonymous id, and forgotten 30 days after your last assessment.
 
-The card doesn't wait for your history. The progress appears once `record-progress` has saved it.
+The page doesn't wait for your history. The progress appears once `record-progress` has saved it.
 
-### Take 2, the assignment
+### Trial 2, the protocol adjustment
 
-A master can laugh any way on command. So the guild finds the most extreme thing about take 1 (loudness, length or
+A master can laugh any way on command. So the Lab finds the most extreme thing about Trial 1 (loudness, length or
 pitch) and asks you to change it, still without smiling.
 
-- Every assignment has a target: 6 dB louder or quieter, which is easy to hear, twice or half as long, half as high
+- Every adjustment has a target: 6 dB louder or quieter, which is easy to hear, twice or half as long, half as high
   again or a third lower. It's always back towards ordinary, and never a loudness the microphone can't tell.
 - Loudness is that of your loudest second in total. An average would undercount a louder laugh, because more of each
   "ha" fading away would be counted too.
-- Take 2 is a **hit** if it reaches the target, or goes past it, with a straight face. Anything else is a **miss**, and
-  the report says why: "Missed by 4 dB." A smile is always a miss, even on target.
-- If a take can't be graded (silence, no face), you may try it again. If you never try, the only score written is
-  `took-take-2`, as false: the guild doesn't know whether its tip worked, which isn't the same as knowing it failed.
+- It's **TARGET MET** if Trial 2 reaches the target, or goes past it, with a straight face. Anything else is **TARGET NOT
+  MET**, and the report says why: "Missed by 4 dB." A smile always counts as not met, even on target.
+- If a trial can't be graded (silence, no face), you may try it again. If you never try, the only score written is
+  `took-take-2`, as false: the Lab doesn't know whether its technician's note worked, which isn't the same as knowing
+  it failed.
 
 ## The twelve primitives
 
@@ -123,7 +130,7 @@ Each one does a job for the one laugh being graded. The functions are in `innges
 | Batching | Records how the laugh went, second by second, for the timeline on your certificate. The page's reports are saved 5 at a time (`maxSize`), or after 5 seconds (`timeout`), in one write per batch. Each assessment has its own batch (`key`). It's a separate function from debounce because the two can't be combined, and they want opposite things: debounce keeps only the last report, and batching keeps them all | `batchEvents` in `record-laugh-timeline.ts`; merging is in `lib/timeline.ts` |
 | Concurrency keys | One clerk per assessment file: only one step at a time, from any function, touches a given assessment. Different assessments run in parallel | `ONE_CLERK` in `inngest/concurrency.ts`, shared by six functions; see [Concurrency keys, in full](#concurrency-keys-in-full) |
 | Fan-out | One `certificate.issued` event starts three functions: halftime, the tally and your progress. Each runs and retries on its own | `announce-certificate` in `grade-laugh.ts` starts `schedule-retake.ts`, `tally-certificates.ts` and `record-progress.ts`; see [Fan-out, in full](#fan-out-in-full) |
-| Sleep and cancel | Halftime. After your certificate, `schedule-retake` stores a wake time 10 seconds away and uses `sleepUntil` to pause until then, so a refresh rejoins the same countdown. "I'm ready now" cancels it (`match` on the assessment), and so does starting over (`if` on the apprentice). Starting over also cancels a grading run you abandoned, and gives up your old place in line | `sleepUntil` and `cancelOn` in `schedule-retake.ts`; `cancelOn` in `grade-laugh.ts` and `seat-apprentice.ts` |
+| Sleep and cancel | Halftime. After your certificate, `schedule-retake` stores a wake time 10 seconds away and uses `sleepUntil` to pause until then, so a refresh rejoins the same countdown. "Begin trial now" cancels it (`match` on the assessment), and so does starting over (`if` on the apprentice). Starting over also cancels a grading run you abandoned, and gives up your old place in line | `sleepUntil` and `cancelOn` in `schedule-retake.ts`; `cancelOn` in `grade-laugh.ts` and `seat-apprentice.ts` |
 
 ## Durable steps, in full
 
@@ -161,9 +168,9 @@ A flaky save is worth retrying. A recording of music is not. So there are two ki
 | Storage or the network stumbled | Might pass next time | An ordinary error: `grade-laugh` gives each step up to 5 attempts, waiting between them |
 
 - **One function decides.** `whyUngradeable` returns a short reason, or null. Nothing else throws `NonRetriableError`.
-- **You never see a raw error.** `onFailure` puts the reason in the guild's words. Anything unexpected gets a kind,
+- **You never see a raw error.** `onFailure` puts the reason in the Lab's words. Anything unexpected gets a kind,
   general message, and the details stay in Inngest.
-- **"Under the hood" shows the difference.** A step that fails fast says "1 attempt, no retries". One that stumbles says
+- **"Instrument log" shows the difference.** A step that fails fast says "1 attempt, no retries". One that stumbles says
   which attempt it's on.
 
 Never laughing at all isn't a failure. The wait times out, and the run ends normally.
@@ -191,7 +198,7 @@ With the Dev Server running:
 FLAKY_CHAIR=1 pnpm dev   # instead of pnpm dev
 ```
 
-Laugh as usual. "Under the hood" shows the chair's attempts, and after 30 seconds, "Chair unavailable: the marks
+Laugh as usual. "Instrument log" shows the chair's attempts, and after 30 seconds, "Review Board unavailable: the marks
 stand." This only works in `pnpm dev`: production builds ignore it.
 
 ## Agent evals, in full
@@ -223,7 +230,7 @@ so "opposite" could win without any coaching. Now the assignment rule is the sam
 kinds of tip equally, and a difference that lasts reflects the tip. With few visitors, any lead is mostly luck. It's
 ongoing research.
 
-Someone who presses "I'm ready now" may barely see their tip. They're counted anyway, because they were given it: leaving
+Someone who presses "Begin trial now" may barely see their tip. They're counted anyway, because they were given it: leaving
 them out could tilt the comparison. And `face-held-after-advice` has nothing to compare with, so it can't show that the
 advice works, only how often the face held.
 
@@ -292,7 +299,7 @@ differently in each direction.
   `grade-laugh`, the 10 seconds came back each time the run resumed, and a certificate took 24 seconds instead of 4. So
   `seat-apprentice` does the waiting, then sends `assessment.opened`, and `grade-laugh` runs at full speed.
 - **A mistake would be silent.** Inngest counts a broken rule as 0. So the event's type requires both facts, the page
-  always sends both, and a test compares the rule with `priorityFor`, which writes the label under the hood.
+  always sends both, and a test compares the rule with `priorityFor`, which writes the label in the Instrument log.
 
 **Does +60 work in a line made by a throttle?** Inngest's docs don't quite say. They pair priority with concurrency "or
 another control that creates a backlog", without naming throttling, and they say a throttle's line is first in, first out.
@@ -371,7 +378,7 @@ One `certificate.issued` event starts three functions. `grade-laugh` sends it in
 
 - `schedule-retake` runs halftime.
 - `tally-certificates` keeps the guild's running count.
-- `record-progress` adds your marks to your own history, for the progress on your report card. It's your own curve only:
+- `record-progress` adds your marks to your own history, for the progress on your results. It's your own curve only:
   the history is kept per apprentice, and nothing compares two of them.
 
 The event has an `id`, `certificate-` plus the assessment's own id. If it's ever sent twice, Inngest ignores the second
@@ -380,7 +387,7 @@ one for 24 hours, so none of the three starts again.
 It's split this way because:
 
 - **Each retries on its own.** If the tally stumbles, halftime and your progress carry on, and the same goes for the
-  others. "Under the hood" shows each one's own status.
+  others. "Instrument log" shows each one's own status.
 - **Each is safe to retry.** The tally is a set of ids, so counting one again changes nothing. History is kept by id
   too. Halftime saves its wake time first, so a later retry keeps the same countdown.
 - **Grading finishes sooner.** `grade-laugh` doesn't wait for a countdown, a count or your history.
@@ -406,7 +413,7 @@ It's split this way because:
 | `lib/scoring.ts`, `lib/verdict.ts` | Take 1's marks and the panel's words |
 | `lib/report-card.ts`, `components/Certificate.tsx` | The letter grades, the progress since last time, and the card itself |
 | `lib/assignment.ts` | Choosing the assignment, and grading take 2 |
-| `lib/halftime.ts`, `lib/progress.ts` | The coach's tips and the countdown; what "Under the hood" says about each function |
+| `lib/halftime.ts`, `lib/progress.ts` | The coach's tips and the countdown; what "Instrument log" says about each function |
 | `lib/practice.ts`, `lib/priority.ts`, `lib/advice.ts` | What this browser remembers about your last take, what that does to your place in line, and the advice after a smile |
 | `lib/queue.ts` | Whether a new assessment is starting, in line or expired |
 | `lib/timeline.ts`, `components/LaughTimeline.tsx` | The second-by-second readings, and the chart on the certificate |
