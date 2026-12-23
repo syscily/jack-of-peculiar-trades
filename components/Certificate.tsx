@@ -1,7 +1,7 @@
 import { type ReactNode, useRef, useState } from "react";
 import { compare, letterGrade, marksFor, percentOf } from "@/lib/report-card";
 import { FACE_POINTS, LAUGH_POINTS } from "@/lib/scoring";
-import { situationOf } from "@/lib/situation";
+import { reopenedBy, situationOf } from "@/lib/situation";
 import type { AssessmentResponse, ListenerReport, Marks } from "@/lib/types";
 import { LaughTimeline } from "./LaughTimeline";
 import { Seal } from "./Seal";
@@ -28,9 +28,11 @@ export function Certificate({ progressReport, ...rest }: CertificateProps) {
 
 /** Take 1's marks: with no earlier ones, nothing is said about progress. */
 export function ReportCard({ assessment, earlier, children, restart, isNew = false }: Extras & { assessment: Issued; earlier: Marks[] }) {
-  const { laugh, laughCertainty = 0, maxSmile = 0, maxSmileAtMs = 0, deadpanScore = 0, timeline, verdict } = assessment;
+  const { laugh, laughCertainty = 0, maxSmile = 0, maxSmileAtMs = 0, deadpanScore = 0, timeline, verdict, attempt } = assessment;
   const marks = marksFor({ maxSmile, laughCertainty, deadpanScore });
   const progress = compare(marks, earlier);
+  const trial1 = situationOf({ maxSmile, laughCertainty });
+  const reopened = reopenedBy(attempt, trial1);
   const subjects = [
     { name: "Straight face", points: marks.straightFace, outOf: FACE_POINTS, change: progress?.sinceLast.straightFace },
     { name: "Laughter", points: marks.laughter, outOf: LAUGH_POINTS, change: progress?.sinceLast.laughter },
@@ -111,9 +113,9 @@ export function ReportCard({ assessment, earlier, children, restart, isNew = fal
         <div className="board-notes">
           <div>
             <p className="eyebrow">Review Board notes</p>
-            <p className="verdict">{verdict}</p>
+            <p className="verdict">{[verdict, reopened?.remark].filter(Boolean).join(" ")}</p>
           </div>
-          <Seal situation={situationOf({ maxSmile, laughCertainty })} className={`seal ${stamp}`} ref={seal} />
+          <Seal situation={reopened?.situation ?? trial1} className={`seal ${stamp}`} ref={seal} />
           <a className="button quiet" href="#instrument-log">
             Instrument log ▸
           </a>

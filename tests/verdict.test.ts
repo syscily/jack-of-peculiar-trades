@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { ReportCard } from "@/components/Certificate";
 import { panelChair } from "@/inngest/functions/panel-chair";
+import type { Attempt } from "@/lib/assignment";
 import { marksFor } from "@/lib/report-card";
 import { deadpanScore } from "@/lib/scoring";
 import { type Situation, situationOf, STAMPS } from "@/lib/situation";
@@ -79,6 +80,40 @@ describe("the progress line", () => {
     expect(noteFor("smiled", sessions(1, 95))).toBe(
       `${observed("smiled")[1]} Down 5 points. The Board assumes the instruments were having a day.`,
     );
+  });
+});
+
+describe("a smile in Trial 2", () => {
+  const cardFor = (situation: Situation, attempt?: Attempt) => {
+    const assessment = { assessmentId: "a", status: "issued" as const, ...TRIALS[situation], deadpanScore: 1, verdict: "Well done.", attempt };
+    return renderToStaticMarkup(createElement(ReportCard, { assessment, earlier: [] })).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
+  };
+  const held: Attempt = { after: 1500, reached: true, smiledAtMs: null, hit: true };
+  const smiled: Attempt = { ...held, smiledAtMs: 800, hit: false };
+  const stampOf = (situation: Situation) => `LWS Lab ${STAMPS[situation].join(" ")}`;
+  const straightFaced = situations.filter((name) => name !== "smiled");
+
+  it.each(straightFaced)("puts them under observation, and the note says why, after: %s", (situation) => {
+    for (const smiledAtMs of [800, 0]) {
+      const card = cardFor(situation, { ...smiled, smiledAtMs });
+      expect(card).toContain(stampOf("smiled"));
+      expect(card).not.toContain("deadpan");
+      expect(card).toContain(`Well done. Then came Trial 2. A smile was detected at ${smiledAtMs ? "0.8" : "0.0"} s. The Board has reopened the file.`);
+    }
+  });
+
+  it.each(straightFaced)("is the only thing in it that does: %s", (situation) => {
+    for (const attempt of [undefined, held, { ...held, reached: false, hit: false }]) {
+      const card = cardFor(situation, attempt);
+      expect(card).toContain(stampOf(situation));
+      expect(card).not.toContain("Then came Trial 2");
+    }
+  });
+
+  it("changes nothing if Trial 1 had one already, and never the grades", () => {
+    expect(cardFor("smiled", smiled)).toBe(cardFor("smiled"));
+    const gradesIn = (card: string) => card.slice(0, card.indexOf("Review Board notes"));
+    expect(gradesIn(cardFor("held, strong laugh", smiled))).toBe(gradesIn(cardFor("held, strong laugh")));
   });
 });
 

@@ -109,7 +109,8 @@ numbers only ────────────▶  /api/assessments/[id]/atte
 ### Results
 
 The results are for Trial 1, with a letter for each measure and one overall, the Classification. Trial 2 has its own card,
-and never changes these grades or your progress. The results only say what Trial 1 produced:
+and never changes these grades or your progress. A smile in it changes only the stamp, and adds a
+line to the Review Board's note. The rest is about Trial 1:
 
 - **Straight face (70%)** and **Laughter (30%)**. The trade is laughing without smiling, so the face counts most. Each
   letter goes by that measure's own percentage, to the nearest whole one: 65 of 70 points is 93%, an A.
@@ -120,7 +121,7 @@ and never changes these grades or your progress. The results only say what Trial
   assessment, none of this appears.
 - **The Readout** has a lane for the laughter and one for the smile. Only the smile has a line it shouldn't cross.
 - **Every session gets a stamp:** CERTIFIED DEADPAN for a straight face and an A-range laugh, PROVISIONALLY DEADPAN for a
-  straight face and a fainter laugh, or UNDER OBSERVATION for a smile.
+  straight face and a fainter laugh, or UNDER OBSERVATION for a smile in either trial.
 - **You're graded on your own curve:** your own history, never anyone else's. It's kept under this browser's
   anonymous id, and forgotten 30 days after your last assessment.
 
@@ -199,7 +200,7 @@ At nine moments the page behaves like lab equipment: lamps, a gauge, a printer, 
 | The smile alarm | The live smile crosses 0.40, steadied as the panel does it. Once a trial |
 | Samples are received, then sealed | Each report is accepted; `record-laugh-timeline` has stored a batch |
 | The countdown flips, and a lever cancels it | The time left until the stored wake time |
-| The results are printed and stamped | They arrive while you watch. The words on the stamp depend on Trial 1 |
+| The results are printed and stamped | They arrive while you watch. The words on the stamp depend on the laugh in Trial 1, and on a smile in either |
 | The buzzer | `check-evidence` or `check-attempt` failed fast |
 | The log types | An entry arrives while the page is open |
 | The records turn over | The tally has counted you, and this page knew the old count |
@@ -526,7 +527,7 @@ It's split this way because:
 | `public/models/yamnet.tflite` | The sound classifier, by Google (Apache 2.0) |
 | `lib/ungradeable.ts` | What can never be graded, and how the guild puts it |
 | `lib/scoring.ts`, `lib/verdict.ts` | Take 1's marks and the panel's words |
-| `lib/situation.ts` | How Trial 1 went: a strong laugh, a weak one or a smile. The verdict and the stamp both go by it |
+| `lib/situation.ts` | How Trial 1 went: a strong laugh, a weak one or a smile. The verdict and the stamp both go by it, until a smile in Trial 2 reopens the file |
 | `lib/report-card.ts`, `components/Certificate.tsx` | The letter grades, the progress since last time, and the card itself |
 | `lib/assignment.ts` | Choosing the assignment, and grading take 2 |
 | `lib/instrument-log.ts`, `lib/note-in-log.ts` | Every line the Instrument log can say, and writing one down |
