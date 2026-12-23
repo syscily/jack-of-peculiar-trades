@@ -285,7 +285,8 @@ everyone wandered off after take 1, it would be about 1 hour, because the page k
 - **`burst: 5`** adds a little extra room, so a small crowd doesn't have to line up. After a quiet spell, 25 can start
   together.
 - **`timeouts.start`** cancels a run that has waited in line for 60 seconds, instead of grading someone who has left.
-- **There's no `key`.** A key would give each person a limit of their own, but everyone shares the same storage.
+- **`key` splits the line into lanes.** Everyone shares one, `public`, because everyone shares the same storage. Only
+  ["Send a rush"](#send-a-rush) uses another, so it can't hold up anyone else.
 - **It isn't concurrency.** The throttle caps how many assessments *start* each minute. Concurrency caps how many steps
   *run* at once: here, one per assessment.
 
@@ -294,6 +295,23 @@ came free. In the next minute it was 20.
 
 The throttle is at the front door, `seat-apprentice`, because nearly every command follows from someone being let in. It
 doesn't cover a note or two when you press Start, or the page asking for news while you're in line.
+
+### Send a rush
+
+An ordinary visitor never sees the throttle, so the Instrument log has a button for it. "Send a rush" sends 29 empty test
+sessions, then a real one of yours, all into a lane of their own.
+
+- **They go through the real throttle.** Then `seat-apprentice` returns at once: no steps, no case and nothing stored. A
+  rush costs 29 extra Inngest runs, and 5 storage commands to keep count.
+- **Why 29.** A fresh lane lets in 25 together, then one every 3 seconds. Yours is 30th: 5 turns of 3 seconds, less a
+  second's pause after the tests are sent. We measured 14.5 to 14.8 seconds, or about 24 if you smiled last time.
+- **The pause and the priority keep the order.** Without the pause, your session could start before the tests lined up. And
+  the tests copy your priority, or practicing would move you past them. Even so, the order isn't guaranteed, so the log says
+  how many were "sent ahead of you", not that you were behind them.
+- **Limits:** one an hour for each browser, and 3 a minute and 30 a day for everyone.
+
+In our own test, a session in the public lane started as usual during a rush. The lanes share one thing: the number of steps
+an Inngest account may run at once.
 
 ### Watch the line
 
@@ -339,9 +357,10 @@ alternated which was listed first.
 | Round 1, on each of two servers | 0.6 s | 15.9 to 16.1 s | Mid-practice, 2 of 2 |
 | Rounds 2 to 8, on each of two servers | 1.7 to 2.2 s | 16.6 to 17.1 s | Mid-practice, 14 of 14 |
 | Two earlier tries, with 15 in line | 2 s, then 6 s | Not measured | Mid-practice, but the slower one let 1 of the 15 go first |
+| Two later runs of 8 rounds, with other sessions about | 0.4 to 14 s | 4.7 to 32.1 s | Mid-practice, 14 of 16 |
 
-So it jumped the line every time, though once it wasn't the very next to open. That's what we saw, not a promise: we
-haven't measured it on Inngest Cloud.
+So it usually jumped the line, but not always. That's what we saw, not a promise: we haven't measured it on Inngest
+Cloud.
 
 The hold is steadier. With no line, someone who had smiled opened after 10.5 seconds, mid-practice or not, and everyone
 else after half a second.
@@ -442,6 +461,7 @@ It's split this way because:
 | `lib/report-card.ts`, `components/Certificate.tsx` | The letter grades, the progress since last time, and the card itself |
 | `lib/assignment.ts` | Choosing the assignment, and grading take 2 |
 | `lib/instrument-log.ts`, `lib/note-in-log.ts` | Every line the Instrument log can say, and writing one down |
+| `lib/rush.ts` | "Send a rush": its size, its limits and its test sessions |
 | `lib/protocol-copy.ts` | The only place that puts the assignment into words |
 | `lib/halftime.ts`, `lib/progress.ts` | The coach's tips and the countdown; whether a newer session replaced this one |
 | `lib/practice.ts`, `lib/priority.ts`, `lib/advice.ts` | What this browser remembers about your last take, what that does to your place in line, and the advice after a smile |
