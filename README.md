@@ -25,10 +25,10 @@ primitives in the current session, and starts again with each new one.
 2. **During the countdown, wait it out or pull "Begin trial now".** Sleep and cancel: 9 of 12.
 3. **In Trial 2, play music instead of laughing.** The sample is rejected and not retried. Fail fast: 10 of 12. Then begin
    Trial 2 again and laugh, to finish the session.
-4. **Within 2 minutes, tap "Send a rush" in the Instrument log.** It opens a new session with 29 decoy trainees in line ahead
-   of you, and you watch them count down: throttling. Priority appears too, because active trainees are seen first. (If you
-   smiled in Trial 2, you get a 10-second calibration period instead.)
-5. **For 12 of 12 in one session, repeat steps 1 to 3 in this one.**
+4. **Within 2 minutes of finishing, tap "Send a rush" in the Instrument log.** It starts a new session with 29 decoy trainees
+   in line ahead of you, and you watch them count down: throttling. Priority appears too, because active trainees are seen
+   first. (If you smiled in Trial 2, you get a 10-second calibration period instead.)
+5. **The log starts over with each session.** To see 12 of 12 in one session, run steps 1 to 3 again in this rush session.
 
 A browser can send one rush an hour. No camera? Each step above is what you'd see. The sections below explain
 [every primitive](#the-twelve-primitives) and where it lives in the code.

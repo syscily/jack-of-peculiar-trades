@@ -349,9 +349,9 @@ export function Workshop() {
     <>
       {isNewcomer && (
         <p className="intro">
-          This lab trains exactly one trade: laughing without smiling. Two trials, about a minute, using your camera and
-          microphone; only measurements leave your device. Every step is an Inngest workflow, and the Instrument log below
-          records each one as it happens.
+          This lab trains exactly one trade: laughing without smiling. There are two trials, each a five-second recording
+          with your camera and microphone. Only measurements leave your device. The Instrument log below records each
+          primitive in action. Keep your whole face in view of the camera. When you’re ready, select Begin Trial 1.
         </p>
       )}
       {isComplete && notice && <div className="top-notice">{notice}</div>}
@@ -438,7 +438,6 @@ export function Workshop() {
               )}
               {isReviewing && <p className="big-number reviewing">Hm.</p>}
             </div>
-            <p className="privacy">Audio and video stay on this device. Only measurements are transmitted.</p>
           </div>
 
           <div className="controls">

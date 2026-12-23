@@ -139,7 +139,7 @@ function Rush({ onRush, refusal, devices }: Pick<Props, "refusal" | "devices"> &
       </div>
       <p>
         Sends {DECOYS} decoy trainees ahead of you, then opens a new session for you. You wait about 15 seconds in a real
-        line, kept separate from everyone else’s.
+        line, kept separate from everyone else’s. One rush per browser per hour.
       </p>
       {refusal && (
         <p className="error" role="alert" ref={bringIntoView}>

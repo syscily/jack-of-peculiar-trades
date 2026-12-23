@@ -148,7 +148,9 @@ code {
 
 .intro {
   max-width: 70ch;
+  font-size: 0.9375rem;
   line-height: 1.5;
+  color: var(--ink-soft);
 }
 
 .card,
@@ -332,11 +334,6 @@ code {
 .at-rest.bench > .camera,
 :is(.complete, .at-rest) .controls > :not(.status) {
   display: none;
-}
-
-.privacy {
-  font-size: 0.8125rem;
-  color: var(--ink-soft);
 }
 
 .meter-row {
@@ -1482,10 +1479,6 @@ code {
 
   .readings {
     order: 1;
-  }
-
-  .privacy {
-    order: 2;
   }
 }
 
