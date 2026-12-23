@@ -1369,6 +1369,26 @@ code {
   border-radius: var(--radius);
 }
 
+/* Trial 2, when nobody came. */
+.absent {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  padding-block: 1.5rem;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.absent .missing-head {
+  fill: var(--tint);
+}
+
+.absent h4 {
+  margin-top: 0.5rem;
+  font-size: 1.25rem;
+  color: inherit;
+}
+
 .trial dl {
   margin: 0;
   font-size: 0.875rem;
@@ -1779,7 +1799,7 @@ code {
   max-width: 26rem;
 }
 
-.missing svg {
+.missing-head {
   height: 10rem;
   fill: var(--panel);
   stroke: var(--ink);
@@ -1787,7 +1807,7 @@ code {
   stroke-dasharray: 5 4;
 }
 
-.missing .face {
+.missing-head .face {
   stroke: none;
 }
 

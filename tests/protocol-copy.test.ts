@@ -50,6 +50,12 @@ describe("what the trainee was asked to do", () => {
     expect(card).not.toContain("different laugh");
   });
 
+  it("reports a missing specimen only when Trial 2 was never tried", () => {
+    const absent = text(createElement(AssignmentReport, { assignment: shorter, message: "The Lab notes your absence." }));
+    expect(absent).toContain("Specimen not found. It may have smiled and fled. The Lab notes your absence.");
+    for (const attempt of [hit, miss]) expect(text(createElement(AssignmentReport, { assignment: shorter, attempt }))).not.toContain("not found");
+  });
+
   it("is in the instrument log once it's been chosen", () => {
     expect(log([{ at: "2026-12-23T12:00:00.000Z", ...choseProtocol(shorter) }])).toContain(ASKED);
     expect(log([])).not.toContain("Asked to");

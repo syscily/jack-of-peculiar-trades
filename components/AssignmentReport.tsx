@@ -1,5 +1,6 @@
 import { type Assignment, type Attempt, changeSince, explain, inUnits } from "@/lib/assignment";
 import { describeProtocol } from "@/lib/protocol-copy";
+import { MissingHead } from "./MissingHead";
 
 type Props = { assignment?: Assignment; attempt?: Attempt; message?: string; tip?: string };
 
@@ -13,7 +14,15 @@ export function AssignmentReport({ assignment, attempt, message, tip }: Props) {
         <p className="code">Protocol: {name}</p>
       </div>
       <p>{asked}</p>
-      {attempt ? <Outcome assignment={assignment} attempt={attempt} /> : <p className="remark">{message}</p>}
+      {attempt ? (
+        <Outcome assignment={assignment} attempt={attempt} />
+      ) : (
+        <div className="remark absent">
+          <MissingHead />
+          <h4>Specimen not found.</h4>
+          <p>It may have smiled and fled. {message}</p>
+        </div>
+      )}
       {tip && (
         <div className="technician">
           <h4>Technician’s note issued before Trial 2</h4>
