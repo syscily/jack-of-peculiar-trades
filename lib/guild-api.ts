@@ -10,12 +10,14 @@ export const POLL_MS = 1000;
 const LINE_POLL_MS = 500;
 
 const STUCK = "The Lab's door is stuck. Please try again in a moment.";
+/** The firewall's limit on new sessions. It answers before the Lab can, so the page has to put it into words. */
+const TOO_MANY = "The Lab has admitted you several times already. Please return in a few minutes.";
 
 type Started = { assessmentId: string; advice: string[] | null };
 
 /** With a rush, 29 decoy trainees are sent first, so there's a real line to wait in. */
 export async function startAssessment(practice: Practice, rush = false): Promise<Started> {
-  return post<Started>("/api/assessments", { ...practice, ...(rush && { rush }) });
+  return post<Started>("/api/assessments", { ...practice, ...(rush && { rush }) }, TOO_MANY);
 }
 
 /** Waits for the panel to open an assessment, and says so if there's a line. */
@@ -76,13 +78,15 @@ export async function fetchHistory(assessmentId: string): Promise<HistoryRespons
   return response?.ok ? response.json() : null;
 }
 
-async function post<T>(url: string, body: object): Promise<T> {
+/** The Lab gives its reason in words. A 429 without them came from the firewall. */
+async function post<T>(url: string, body: object, tooMany = STUCK): Promise<T> {
   const response = await fetch(url, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ apprenticeId: getApprenticeId(), ...body }),
   }).catch(() => null);
   const reply = await response?.json().catch(() => null);
+  if (response?.status === 429 && typeof reply?.error !== "string") throw new Error(tooMany);
   if (!response?.ok) throw new Error(reply?.error ?? STUCK);
   return reply;
 }
