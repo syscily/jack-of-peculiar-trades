@@ -53,10 +53,19 @@ type Submission = { assessmentId: string; apprenticeId: string; laugh: unknown; 
 
 /** What the panel gets from the last report, final or not. It decides for itself whether that can be graded. */
 export function finalTake({ assessmentId, apprenticeId, laugh, smile }: Submission): Submission {
-  return { assessmentId, apprenticeId, laugh: laugh ? { ...UNKNOWN, ...laugh } : null, smile: smile ? { ...NO_FACE, ...smile } : null };
+  return { assessmentId, apprenticeId, laugh: laugh ? { ...UNKNOWN, ...laugh } : null, smile: restoreTimeline(smile) };
 }
 
 /** Debounce drops fields that are null, so "no clear pitch" would arrive looking like missing data. */
 const UNKNOWN = { pitchHz: null, ...UNVERIFIED };
-/** The same goes for a timeline with nothing in it: no face was ever in view. */
-const NO_FACE = { smileTimeline: [] };
+
+/**
+ * With no face ever in view the timeline is empty, and on Inngest Cloud debounce doesn't hand an empty list back as one.
+ * Missing, null or {}, it means the same. Anything else is left for the check to turn away.
+ */
+function restoreTimeline(smile: unknown): unknown {
+  if (typeof smile !== "object" || smile === null) return null;
+  const { smileTimeline } = smile as { smileTimeline?: unknown };
+  const isEmpty = smileTimeline == null || (typeof smileTimeline === "object" && Object.keys(smileTimeline).length === 0);
+  return isEmpty ? { ...smile, smileTimeline: [] } : smile;
+}

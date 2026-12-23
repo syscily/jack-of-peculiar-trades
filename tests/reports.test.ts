@@ -57,7 +57,10 @@ describe("finalTake", () => {
 
   it("restores an empty timeline, so a take nobody was in says so", () => {
     const { laugh } = reportSoFar(takeOf(4), room, 4000);
-    expect(whyUngradeable(finalTake({ ...ids, laugh, smile: { maxSmile: 0 } }))).toBe("no face in view");
+    for (const lost of [{}, { smileTimeline: null }, { smileTimeline: {} }, { smileTimeline: [] }]) {
+      expect(whyUngradeable(finalTake({ ...ids, laugh, smile: { maxSmile: 0, ...lost } }))).toBe("no face in view");
+    }
+    expect(whyUngradeable(finalTake({ ...ids, laugh, smile: { maxSmile: 0, smileTimeline: "none" } }))).toMatch("missing or broken");
   });
 
   it("doesn't hide a missing laugh or missing measurements", () => {
