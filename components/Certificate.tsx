@@ -116,9 +116,6 @@ export function ReportCard({ assessment, earlier, children, restart, isNew = fal
             <p className="verdict">{[verdict, reopened?.remark].filter(Boolean).join(" ")}</p>
           </div>
           <Seal situation={reopened?.situation ?? trial1} className={stamp} ref={seal} />
-          <a className="button quiet" href="#instrument-log">
-            Instrument log ▸
-          </a>
         </div>
       </section>
     </div>

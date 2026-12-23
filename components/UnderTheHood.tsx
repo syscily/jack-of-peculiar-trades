@@ -37,7 +37,7 @@ export function UnderTheHood({ progress, isRestored = false, onRush, refusal, de
   };
 
   return (
-    <section id="instrument-log" className="panel" aria-labelledby="hood-heading">
+    <section className="panel" aria-labelledby="hood-heading">
       <div className="log-summary">
         <h2 id="hood-heading">
           <button type="button" aria-expanded={isOn} aria-controls="log-panel" onClick={flip}>

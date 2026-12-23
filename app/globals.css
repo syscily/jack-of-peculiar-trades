@@ -1436,15 +1436,6 @@ code {
   font-size: 1.0625rem;
 }
 
-.board-notes .button {
-  display: inline-flex;
-  align-items: center;
-  padding: 0 0.875rem;
-  font-size: 0.875rem;
-  font-weight: 500;
-  text-decoration: none;
-}
-
 .rank {
   display: grid;
   flex: 0 1 14rem;
