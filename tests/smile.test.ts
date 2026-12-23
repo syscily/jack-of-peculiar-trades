@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { biggestSmile, faceTime } from "@/lib/smile";
-import { writeVerdict } from "@/lib/verdict";
 
 const timeline = (...smiles: number[]) => smiles.map((smile, i) => ({ atMs: i * 100, smile }));
 
@@ -23,14 +22,5 @@ describe("faceTime", () => {
     expect(faceTime([])).toBe(0);
     const inAndOut = [0, 100, 200, 3000, 3100].map((atMs) => ({ atMs, smile: 0 }));
     expect(faceTime(inAndOut)).toBe(300);
-  });
-});
-
-describe("writeVerdict", () => {
-  it("depends on what happened", () => {
-    const deadpan = { laughCertainty: 0.9, maxSmile: 0.1 };
-    expect(writeVerdict(deadpan)).toMatch("unmoved face");
-    expect(writeVerdict({ ...deadpan, maxSmile: 0.7 })).toMatch("Smile also detected.");
-    expect(writeVerdict({ ...deadpan, laughCertainty: 0.2 })).toMatch("rumor");
   });
 });

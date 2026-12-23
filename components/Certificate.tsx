@@ -1,7 +1,7 @@
 import { type ReactNode, useRef, useState } from "react";
 import { compare, letterGrade, marksFor, percentOf } from "@/lib/report-card";
 import { FACE_POINTS, LAUGH_POINTS } from "@/lib/scoring";
-import { SMILE_THRESHOLD } from "@/lib/smile";
+import { situationOf } from "@/lib/situation";
 import type { AssessmentResponse, ListenerReport, Marks } from "@/lib/types";
 import { LaughTimeline } from "./LaughTimeline";
 import { Seal } from "./Seal";
@@ -113,7 +113,7 @@ export function ReportCard({ assessment, earlier, children, restart, isNew = fal
             <p className="eyebrow">Review Board notes</p>
             <p className="verdict">{verdict}</p>
           </div>
-          {maxSmile < SMILE_THRESHOLD && <Seal className={`seal ${stamp}`} ref={seal} />}
+          <Seal situation={situationOf({ maxSmile, laughCertainty })} className={`seal ${stamp}`} ref={seal} />
           <a className="button quiet" href="#instrument-log">
             Instrument log ▸
           </a>

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { gradeLaugh } from "@/inngest/functions/grade-laugh";
 import { panelChair } from "@/inngest/functions/panel-chair";
 import { getFile } from "@/lib/store";
-import { CHAIR_UNAVAILABLE, writeVerdict } from "@/lib/verdict";
+import { CHAIR_UNAVAILABLE, OBSERVATIONS } from "@/lib/verdict";
 
 type Handler = { fn: (context: object) => Promise<unknown> };
 type Invoke = (id: string, options: { data: object; timeout: string }) => Promise<unknown>;
@@ -37,7 +37,7 @@ const answers: Invoke = (_, { data }) => askChair(panelChair, data);
 
 it("puts the chair's verdict on the certificate", async () => {
   const { certificate, steps, announcement } = await grade(answers);
-  expect(certificate.verdict).toBe(writeVerdict({ laughCertainty: 1, maxSmile: 0.1 }));
+  expect(certificate.verdict).toBe(OBSERVATIONS["held, strong laugh"][0]);
   expect(announcement.data.verdict).toBe(certificate.verdict);
   expect(steps["ask-panel-chair"]).toBe("completed");
 });

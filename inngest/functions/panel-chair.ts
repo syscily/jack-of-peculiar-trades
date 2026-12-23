@@ -1,5 +1,8 @@
 import { invoke, staticSchema } from "inngest";
+import { marksFor } from "@/lib/report-card";
+import { deadpanScore } from "@/lib/scoring";
 import { showStep } from "@/lib/show-step";
+import { getFile, getHistory } from "@/lib/store";
 import { writeVerdict } from "@/lib/verdict";
 import { inngest } from "../client";
 import { ONE_CLERK } from "../concurrency";
@@ -26,7 +29,15 @@ export const panelChair = inngest.createFunction(
     return step.run("write-verdict", () =>
       showStep(assessmentId, "write-verdict", tries, async () => {
         if (isFlaky) throw new Error("The chair fell over (FLAKY_CHAIR=1).");
-        return writeVerdict({ laughCertainty, maxSmile });
+        // The rest is on file already: when they smiled, and how they did before.
+        const { assessment } = await getFile(assessmentId);
+        return writeVerdict({
+          laughCertainty,
+          maxSmile,
+          maxSmileAtMs: assessment?.maxSmileAtMs ?? 0,
+          marks: marksFor({ maxSmile, laughCertainty, deadpanScore: deadpanScore(laughCertainty, maxSmile) }),
+          earlier: assessment?.apprenticeId ? await getHistory(assessment.apprenticeId, assessmentId) : [],
+        });
       }),
     );
   },

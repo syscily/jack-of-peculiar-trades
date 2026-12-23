@@ -1420,6 +1420,10 @@ code {
   text-transform: uppercase;
 }
 
+.seal .long {
+  font-size: 0.6875rem; /* so the longest word stays inside the ring */
+}
+
 /* --- The readout --- */
 
 .timeline {

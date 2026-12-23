@@ -1,14 +1,18 @@
 import type { Ref } from "react";
+import { type Situation, STAMPS } from "@/lib/situation";
 
-/** The Lab's stamp, in ink. Decorative only. */
-export function Seal({ className, ref }: { className?: string; ref?: Ref<HTMLDivElement> }) {
+type Props = { situation: Situation; className?: string; ref?: Ref<HTMLDivElement> };
+
+/** The Lab's stamp, in ink. Every session gets one, and only the words differ. */
+export function Seal({ situation, className, ref }: Props) {
+  const [first, second] = STAMPS[situation];
   return (
-    <div className={className} aria-hidden="true" ref={ref}>
+    <div className={className} ref={ref}>
       <span className="code">LWS Lab</span>
-      <strong>
-        Certified
+      <strong className={first.length > 11 ? "long" : undefined}>
+        {first}
         <br />
-        deadpan
+        {second}
       </strong>
     </div>
   );

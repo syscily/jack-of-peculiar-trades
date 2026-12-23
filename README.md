@@ -119,6 +119,8 @@ and never changes these grades or your progress. The results only say what Trial
   heading is how far you've come since your first, and "Personal best" if you've beaten every earlier score. On your first
   assessment, none of this appears.
 - **The Readout** has a lane for the laughter and one for the smile. Only the smile has a line it shouldn't cross.
+- **Every session gets a stamp:** CERTIFIED DEADPAN for a straight face and an A-range laugh, PROVISIONALLY DEADPAN for a
+  straight face and a fainter laugh, or UNDER OBSERVATION for a smile.
 - **You're graded on your own curve:** your own history, never anyone else's. It's kept under this browser's
   anonymous id, and forgotten 30 days after your last assessment.
 
@@ -197,7 +199,7 @@ At nine moments the page behaves like lab equipment: lamps, a gauge, a printer, 
 | The smile alarm | The live smile crosses 0.40, steadied as the panel does it. Once a trial |
 | Samples are received, then sealed | Each report is accepted; `record-laugh-timeline` has stored a batch |
 | The countdown flips, and a lever cancels it | The time left until the stored wake time |
-| The results are printed and stamped | They arrive while you watch. The stamp needs a straight face |
+| The results are printed and stamped | They arrive while you watch. The words on the stamp depend on Trial 1 |
 | The buzzer | `check-evidence` or `check-attempt` failed fast |
 | The log types | An entry arrives while the page is open |
 | The records turn over | The tally has counted you, and this page knew the old count |
@@ -229,7 +231,7 @@ the size of the set.
 | `submit-final-take` | The panel waits for one such event, and nothing is listening for a second |
 | `step.score`, and the scorer's `write-scores` | A score is set by name, so a repeat replaces it with the same value |
 | `defer` | Inngest keeps one per name in each run |
-| `ask-panel-chair` | The chair only writes a verdict, and the same marks always get the same one |
+| `ask-panel-chair` | The chair only writes a verdict, and the same session always gets the same one |
 
 ## Fail fast, in full
 
@@ -256,7 +258,8 @@ Never laughing at all isn't a failure. The wait times out, and the run ends norm
 ## Invoke, in full
 
 `grade-laugh` does the measuring and the marks. Then it calls `panel-chair` with two numbers, how sure it is of the laugh
-and the biggest smile, and gets one sentence back: the verdict on your certificate.
+and the biggest smile, and gets a short note back: the verdict on your certificate. The chair looks up when you smiled and how
+your earlier sessions went. It goes round its notes by session number, so your next session's is different, and a retry's isn't.
 
 - **Its own function, its own retries.** The chair gets 3 attempts (`retries: 2`). However often it stumbles, the grading
   never runs again. You could swap in another writer without touching `grade-laugh`.
@@ -521,6 +524,7 @@ It's split this way because:
 | `public/models/yamnet.tflite` | The sound classifier, by Google (Apache 2.0) |
 | `lib/ungradeable.ts` | What can never be graded, and how the guild puts it |
 | `lib/scoring.ts`, `lib/verdict.ts` | Take 1's marks and the panel's words |
+| `lib/situation.ts` | How Trial 1 went: a strong laugh, a weak one or a smile. The verdict and the stamp both go by it |
 | `lib/report-card.ts`, `components/Certificate.tsx` | The letter grades, the progress since last time, and the card itself |
 | `lib/assignment.ts` | Choosing the assignment, and grading take 2 |
 | `lib/instrument-log.ts`, `lib/note-in-log.ts` | Every line the Instrument log can say, and writing one down |
