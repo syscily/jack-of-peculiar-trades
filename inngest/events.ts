@@ -5,6 +5,7 @@ type AssessmentStarted = {
   assessmentId: string;
   apprenticeId: string;
   firstAttempt: boolean;
+  // The priority rule needs the next two. If one were missing, the rule would quietly give 0.
   /** Their last take had a smile in it. */
   smiledLastTime: boolean;
   /** They finished an assessment in the last two minutes. */

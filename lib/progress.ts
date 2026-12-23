@@ -1,3 +1,4 @@
+import { priorityFor } from "./priority";
 import type { AssessmentResponse, ListenerReport, StepStatus, StepStatuses } from "./types";
 
 type Progress = Pick<AssessmentResponse, "assessment" | "listeners">;
@@ -65,9 +66,12 @@ export function timelineStatus({ assessment }: Pick<Progress, "assessment">, isR
 /** What seat-apprentice's priority did with this assessment, going by why it was moved. */
 export function priorityStatus(assessment: AssessmentResponse["assessment"] | undefined, advice: string[] | null): ListenerStatus | null {
   const isOpen = Boolean(assessment?.status);
-  if (advice ?? assessment?.advice) return { status: isOpen ? "opened" : "held", about: "Priority −10: absurd advice." };
-  if (!isOpen) return null;
-  return { status: "opened", about: assessment?.midPractice ? "Priority +60: mid-practice." : "Priority 0." };
+  // Only someone who smiled last time gets advice.
+  const smiledLastTime = Boolean(advice ?? assessment?.advice);
+  if (!isOpen && !smiledLastTime) return null;
+  const { seconds, label } = priorityFor({ smiledLastTime, midPractice: Boolean(assessment?.midPractice) });
+  const signed = seconds > 0 ? `+${seconds}` : `${seconds}`.replace("-", "−");
+  return { status: isOpen ? "opened" : "held", about: `Priority ${signed}: ${label}.` };
 }
 
 export type DebounceStatus = { status: "waiting" | "settled"; about: string };

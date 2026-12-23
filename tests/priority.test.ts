@@ -1,15 +1,37 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { seatApprentice } from "@/inngest/functions/seat-apprentice";
+import { POST } from "@/app/api/assessments/route";
+import { inngest } from "@/inngest/client";
+import { PRIORITY_RULE, seatApprentice } from "@/inngest/functions/seat-apprentice";
 import { ADVICE, ADVICE_MS, adviceAt, pickAdvice } from "@/lib/advice";
+import { startAssessment } from "@/lib/guild-api";
 import { readPractice, rememberTake } from "@/lib/practice";
+import { priorityFor } from "@/lib/priority";
 import { priorityStatus } from "@/lib/progress";
 
 const now = Date.parse("2026-12-23T12:00:00Z");
 const NEW = { smiledLastTime: false, midPractice: false };
 
-it("holds someone for exactly as long as the advice lasts", () => {
-  expect(seatApprentice.opts.priority).toEqual({
-    run: `event.data.smiledLastTime ? -${ADVICE_MS / 1000} : (event.data.midPractice ? 60 : 0)`,
+describe("who goes when", () => {
+  const cases = [
+    { smiledLastTime: false, midPractice: false, seconds: 0, label: "standard" },
+    { smiledLastTime: false, midPractice: true, seconds: 60, label: "mid-practice" },
+    { smiledLastTime: true, midPractice: false, seconds: -10, label: "absurd advice" },
+    { smiledLastTime: true, midPractice: true, seconds: -10, label: "absurd advice" },
+  ];
+
+  it.each(cases)("smiled: $smiledLastTime, mid-practice: $midPractice → $seconds", ({ seconds, label, ...practice }) => {
+    expect(priorityFor(practice)).toEqual({ seconds, label });
+    // The rule is written in CEL, but this much of it means the same in JavaScript, so the two can be compared.
+    expect(new Function("event", `return ${PRIORITY_RULE}`)({ data: practice })).toBe(seconds);
+  });
+
+  it("is the rule seat-apprentice really uses", () => {
+    expect(PRIORITY_RULE).toBe("event.data.smiledLastTime ? -10 : (event.data.midPractice ? 60 : 0)");
+    expect(seatApprentice.opts.priority).toEqual({ run: PRIORITY_RULE });
+  });
+
+  it("holds someone for exactly as long as the advice lasts", () => {
+    expect(priorityFor({ smiledLastTime: true, midPractice: false }).seconds).toBe(-ADVICE_MS / 1000);
   });
 });
 
@@ -48,7 +70,7 @@ describe("priorityStatus", () => {
   it("covers everyone else", () => {
     expect(priorityStatus(undefined, null)).toBeNull();
     expect(priorityStatus({ ...open, midPractice: true }, null)?.about).toBe("Priority +60: mid-practice.");
-    expect(priorityStatus(open, null)?.about).toBe("Priority 0.");
+    expect(priorityStatus(open, null)?.about).toBe("Priority 0: standard.");
   });
 });
 
@@ -93,5 +115,31 @@ describe("remembering the last take", () => {
     vi.stubGlobal("localStorage", { getItem: blocked, setItem: blocked });
     expect(() => rememberTake("a:1", true, now)).not.toThrow();
     expect(readPractice(now)).toEqual(NEW);
+  });
+});
+
+describe("the facts the rule needs, since a missing one would quietly count as 0", () => {
+  const apprenticeId = crypto.randomUUID();
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it("are both sent by the page, even for someone new", async () => {
+    const fetch = vi.fn(async (_url: string, _request: { body: string }) => Response.json({ assessmentId: "a", advice: null }));
+    vi.stubGlobal("fetch", fetch);
+    vi.stubGlobal("localStorage", { getItem: (key: string) => (key === "jack.apprenticeId" ? apprenticeId : null), setItem: () => {} });
+    await startAssessment(readPractice());
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ apprenticeId, ...NEW });
+  });
+
+  it.each([
+    [{}, NEW],
+    [{ smiledLastTime: "yes", midPractice: 1 }, NEW],
+    [{ smiledLastTime: true, midPractice: true }, { smiledLastTime: true, midPractice: true }],
+  ])("are booleans in the event, whatever the page sent: %j", async (sent, expected) => {
+    const send = vi.spyOn(inngest, "send").mockResolvedValue({ ids: [] });
+    await POST(new Request("http://guild", { method: "POST", body: JSON.stringify({ apprenticeId, ...sent }) }));
+    expect(send.mock.calls[0][0]).toMatchObject({ name: "assessment.started", data: expected });
   });
 });

@@ -248,9 +248,8 @@ With the app and the Dev Server running, send 40 new assessments at once, then o
 pnpm rush
 ```
 
-In the Runs tab, 25 start right away and the rest follow one every 3 seconds. The one mid-practice jumps the line: when we
-tried it, it opened after 2 seconds, ahead of all 15 who were waiting. Nobody in the rush laughs, so the panel goes home
-after a minute.
+In the Runs tab, 25 start right away and the rest follow one every 3 seconds. The one mid-practice jumps the line; [Priority, in full](#priority-in-full) has our results. Nobody in the rush laughs, so
+the panel goes home after a minute.
 
 ## Priority, in full
 
@@ -258,7 +257,8 @@ after a minute.
 priority: { run: "event.data.smiledLastTime ? -10 : (event.data.midPractice ? 60 : 0)" }
 ```
 
-The number is in seconds, and works differently in each direction.
+**A smile outranks mid-practice: the advice hold can't be skipped by practicing fast.** The number is in seconds, and works
+differently in each direction.
 
 - **+60, for someone who finished an assessment in the last 2 minutes.** They go ahead of anyone who joined the line in
   the last 60 seconds, so practice keeps moving. It does nothing unless there's a line. The line here comes from the
@@ -270,6 +270,13 @@ The number is in seconds, and works differently in each direction.
 - **It has its own small function.** The number applies to a run's steps too, not only its start. When this was on
   `grade-laugh`, the 10 seconds came back each time the run resumed, and a certificate took 24 seconds instead of 4. So
   `seat-apprentice` does the waiting, then sends `assessment.opened`, and `grade-laugh` runs at full speed.
+- **A mistake would be silent.** Inngest counts a broken rule as 0. So the event's type requires both facts, the page
+  always sends both, and a test compares the rule with `priorityFor`, which writes the label under the hood.
+
+Does it reorder runs that are waiting on the throttle? Yes, in our own measurements on the Dev Server. We ran `pnpm rush`
+twice, each time with 15 in line. The one mid-practice opened after 2 seconds, ahead of all 15, and after 6 seconds, ahead
+of 14. With no line, someone who had smiled opened after 10.5 seconds, mid-practice or not, and everyone else after half
+a second.
 
 ## Concurrency keys, in full
 
@@ -357,7 +364,7 @@ It's split this way because:
 | `lib/report-card.ts`, `components/Certificate.tsx` | The letter grades, the progress since last time, and the card itself |
 | `lib/assignment.ts` | Choosing the assignment, and grading take 2 |
 | `lib/halftime.ts`, `lib/progress.ts` | The coach's speeches and the countdown; what "Under the hood" says about each function |
-| `lib/practice.ts`, `lib/advice.ts` | What this browser remembers about your last take, and the advice after a smile |
+| `lib/practice.ts`, `lib/priority.ts`, `lib/advice.ts` | What this browser remembers about your last take, what that does to your place in line, and the advice after a smile |
 | `lib/queue.ts` | Whether a new assessment is starting, in line or expired |
 | `lib/timeline.ts`, `components/LaughTimeline.tsx` | The second-by-second readings, and the chart on the certificate |
 | `lib/listeners.ts` | How halftime, the tally and your progress each report their own trouble |
