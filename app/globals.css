@@ -387,8 +387,24 @@ code {
   border-color: var(--scope-bright);
 }
 
+.start .button.quiet {
+  min-height: 2.75rem;
+  margin: 0.5rem 0 0;
+  padding-inline: 1rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--scope-bright);
+  background: none;
+  border-color: var(--scope-label);
+}
+
 .start .button:focus-visible {
   outline-color: var(--glow);
+}
+
+/* On the narrowest phones, what's in the panel needs more height than its shape gives it. */
+.viewport:has(.start) {
+  min-height: min-content;
 }
 
 .mirror {
@@ -1424,6 +1440,297 @@ code {
   font-size: 0.6875rem; /* so the longest word stays inside the ring */
 }
 
+/* --- The reference specimens --- */
+
+.specimens {
+  width: min(53.75rem, 100% - 1.5rem);
+  max-width: none;
+  max-height: calc(100dvh - 1.5rem);
+  padding: 0;
+  overflow: hidden;
+  color: var(--ink);
+  background: var(--panel);
+  border: 0;
+  border-radius: 10px;
+  box-shadow: 0 20px 60px rgb(0 0 0 / 0.35);
+}
+
+.specimens::backdrop {
+  background: rgb(15 20 26 / 0.6);
+}
+
+/* Only the panels scroll, so the button and the way out are always there. */
+.specimens-body {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  max-height: inherit;
+}
+
+.specimens-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem;
+  color: var(--scope-bright);
+  background: var(--scope);
+}
+
+.specimens-head h2 {
+  font-size: 1.0625rem;
+  letter-spacing: normal;
+}
+
+.specimens-head p {
+  margin-top: 0.125rem;
+  font-size: 0.8125rem;
+  color: var(--bar-label);
+}
+
+.specimens-head button {
+  width: 2.75rem;
+  height: 2.75rem;
+  font-size: 1.125rem;
+  color: inherit;
+  background: none;
+  border: 1px solid #3a4752;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.specimens-head button:focus-visible {
+  outline-color: var(--glow);
+}
+
+.specimen-pair {
+  display: grid;
+  gap: 1rem;
+  padding: 1.25rem;
+  overflow-y: auto;
+}
+
+.specimen {
+  position: relative;
+  display: grid;
+  gap: 0.625rem;
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+}
+
+.specimen.dim {
+  opacity: 0.45;
+}
+
+.specimen-tag,
+.specimen-finding {
+  font: 600 0.75rem/1.4 var(--mono);
+}
+
+.specimen-tag {
+  letter-spacing: 0.06em;
+}
+
+.specimen-finding {
+  min-height: 1.4em;
+  font-size: 0.8125rem;
+}
+
+.before :is(.specimen-tag, .specimen-finding) {
+  color: var(--signal);
+}
+
+.after :is(.specimen-tag, .specimen-finding) {
+  color: var(--laugh);
+}
+
+.specimen h3 {
+  font-size: 1rem;
+}
+
+.specimen-art {
+  display: grid;
+  place-items: center;
+  background: var(--tint);
+  border-radius: var(--radius);
+}
+
+.specimen-art svg {
+  display: block;
+  height: 10.625rem;
+}
+
+.corners {
+  font: 9px var(--mono);
+  opacity: 0;
+}
+
+.corners.shown {
+  opacity: 1;
+}
+
+.before .corners {
+  fill: var(--signal);
+  stroke: var(--signal);
+}
+
+.after .corners {
+  fill: var(--laugh);
+  stroke: var(--laugh);
+}
+
+.corners :is(circle, text) {
+  stroke: none;
+}
+
+.specimen-reading {
+  display: grid;
+  grid-template-columns: 4rem 1fr 2.25rem;
+  gap: 0.5rem;
+  align-items: center;
+  font-size: 0.75rem;
+}
+
+.specimen-reading .readout {
+  text-align: right;
+}
+
+.specimen-bar {
+  position: relative;
+  height: 6px;
+  background: var(--rule);
+  border-radius: 3px;
+}
+
+.specimen-bar i {
+  display: block;
+  height: 100%;
+  background: var(--laugh);
+  border-radius: inherit;
+}
+
+.smile .specimen-bar i {
+  background: var(--ink-soft);
+}
+
+.before .smile .specimen-bar i {
+  background: var(--signal);
+}
+
+/* The smile threshold, 0.40. */
+.specimen-bar b {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  left: 40%;
+  width: 2px;
+  background: var(--signal);
+}
+
+.specimen-stamp {
+  position: absolute;
+  top: 2.75rem;
+  right: 0.875rem;
+  display: grid;
+  place-items: center;
+  width: 5.75rem;
+  height: 5.75rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  background: rgb(249 250 251 / 0.7);
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  transform: rotate(-12deg);
+}
+
+.specimens-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0 1.25rem 1.25rem;
+  font-size: 0.875rem;
+  color: var(--ink-soft);
+}
+
+.specimens-foot .button {
+  width: auto;
+}
+
+.specimens-foot [role="status"] {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.specimens-caveat {
+  margin-top: 0.25rem;
+  font-size: 0.75rem;
+}
+
+.wave {
+  display: flex;
+  flex: none;
+  gap: 3px;
+  align-items: center;
+  height: 1.375rem;
+}
+
+.wave i {
+  width: 3px;
+  height: 4px;
+  background: var(--ink-soft);
+  border-radius: 2px;
+}
+
+.wave.playing i {
+  background: var(--laugh);
+}
+
+/* Small enough that both hyenas fit on most phones. */
+@media (max-width: 40rem) {
+  .specimens-head {
+    padding: 0.5rem 0.75rem;
+  }
+
+  .specimen-pair {
+    gap: 0.5rem;
+    padding: 0.75rem;
+  }
+
+  .specimen {
+    gap: 0.25rem;
+    padding: 0.5rem 0.75rem;
+  }
+
+  .specimen-art svg {
+    height: 7.75rem;
+  }
+
+  .specimen-stamp {
+    top: 1.75rem;
+    right: 0.5rem;
+  }
+
+  .specimens-foot {
+    padding: 0 0.75rem 0.75rem;
+  }
+
+  .specimens-foot .button {
+    width: 100%;
+    min-height: 2.75rem;
+  }
+}
+
+@media (min-width: 40.01rem) {
+  .specimen-pair {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
 /* --- The readout --- */
 
 .timeline {
@@ -1880,6 +2187,32 @@ code {
     animation: shake 0.35s 0.2s;
   }
 
+  /* The reference specimens. */
+  .specimen,
+  .corners {
+    transition: opacity 0.3s;
+  }
+
+  .specimen-bar i {
+    transition: width 0.9s;
+  }
+
+  .specimen-stamp {
+    animation: slam 0.22s ease-in backwards;
+  }
+
+  .wave.playing i {
+    animation: wave 0.5s ease-in-out infinite alternate;
+  }
+
+  .wave i:nth-child(3n + 1) {
+    animation-delay: -0.35s;
+  }
+
+  .wave i:nth-child(3n + 2) {
+    animation-delay: -0.15s;
+  }
+
   /* 7. A rejection. */
   .rejection.new .lamp {
     animation: blink 0.3s 3;
@@ -1973,6 +2306,12 @@ code {
   to {
     opacity: 1;
     transform: translateY(100%);
+  }
+}
+
+@keyframes wave {
+  to {
+    height: 1.25rem;
   }
 }
 

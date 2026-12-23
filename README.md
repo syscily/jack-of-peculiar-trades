@@ -19,8 +19,8 @@ code to run them.)
 You need a camera and microphone, and some music to play. Keep the Instrument log switched on. It's below the
 trial, counts the primitives in the current session, and starts again with each new one.
 
-1. **Start the camera and begin Trial 1, then laugh for five seconds with a level mouth.** Durable steps, wait for event, batching, debounce,
-   concurrency keys, invoke, agent evals and fan-out all appear in the log.
+1. **Start the camera and begin Trial 1, then laugh for five seconds with a level mouth.** Need inspiration? Play the
+   reference specimens first. Durable steps, wait for event, batching, debounce, concurrency keys, invoke, agent evals and fan-out all appear in the log.
 2. **During the countdown, wait it out or pull "Begin trial now".** Sleep and cancel: 9 of 12.
 3. **In Trial 2, play music instead of laughing.** The sample is rejected and not retried. Fail fast: 10 of 12. Then begin
    Trial 2 again and laugh, to finish the session.
@@ -521,6 +521,8 @@ It's split this way because:
 | `lib/audio.ts`, `lib/face.ts`, `lib/smile.ts` | Measuring the laugh and the smile |
 | `lib/reports.ts` | The report sent each second, and what the panel gets from the last one |
 | `lib/ears.ts`, `lib/laughter.ts` | Deciding whether it was a laugh at all |
+| `components/Specimens.tsx`, `lib/specimens.ts` | The reference specimens: two hyenas, one laugh, and what happens when |
+| `public/reference-specimen-r1.mp3` | Reference laugh recorded by the author |
 | `public/models/yamnet.tflite` | The sound classifier, by Google (Apache 2.0) |
 | `lib/ungradeable.ts` | What can never be graded, and how the guild puts it |
 | `lib/scoring.ts`, `lib/verdict.ts` | Take 1's marks and the panel's words |

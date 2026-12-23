@@ -15,6 +15,7 @@ import {
   watchLine,
 } from "@/lib/guild-api";
 import { levelOf, type LiveSigns, liveSigns, placeFace } from "@/lib/live-signs";
+import { isAtRest, mayRecord, type Phase } from "@/lib/phase";
 import { readPractice, rememberTake } from "@/lib/practice";
 import { wasReplaced } from "@/lib/progress";
 import { letterGrade } from "@/lib/report-card";
@@ -38,6 +39,7 @@ import { ProtocolCard, Targets } from "./ProtocolCard";
 import { Rejection } from "./Rejection";
 import { SampleIntake } from "./SampleIntake";
 import { SmileGauge } from "./SmileGauge";
+import { Specimens } from "./Specimens";
 import { UnderTheHood } from "./UnderTheHood";
 import { useArrived } from "./use-arrived";
 import { useAssessmentProgress } from "./use-assessment-progress";
@@ -48,8 +50,6 @@ const PANEL_PATIENCE_MS = 45_000;
 
 /** Remembered for this tab, so a refresh at halftime picks up where it left off. */
 const CERTIFICATE_KEY = "jack.lastCertificate";
-
-type Phase = "idle" | "opening" | "advised" | "in line" | "countdown" | "laughing" | "reviewing" | "submitting" | "submitted";
 
 export function Workshop() {
   const [phase, setPhase] = useState<Phase>("idle");
@@ -83,6 +83,9 @@ export function Workshop() {
   const senses = useRef<Senses | null>(null);
   const take2StartedFor = useRef<string | null>(null);
   const buzzedFor = useRef<string | null>(null);
+  const [isShowingSpecimens, setIsShowingSpecimens] = useState(false);
+  const specimensAreOpen = useRef(false); // for a trial that starts by itself, which can't see the latest state
+  const specimensButton = useRef<HTMLButtonElement>(null);
 
   const progress = useAssessmentProgress(assessmentId);
   const assessment = progress?.assessment;
@@ -96,7 +99,7 @@ export function Workshop() {
   const settled = take === 1 ? (take1IsOver && !isPreparingTake2) || replaced : Boolean(attempt);
   const readyForEvidence = take === 2 || (assessment?.status === "waiting" && !replaced);
 
-  const canStart = phase === "idle" || (settled && (phase === "submitting" || phase === "submitted"));
+  const canStart = isAtRest(phase, settled);
   const missedTake2 = progress?.steps["wait-for-attempt"] === "timed out";
   const awaitsTake2 = canStart && Boolean(assessment?.wakeAt) && !attempt && !missedTake2;
   const offersTake2 = awaitsTake2 && Boolean(assessment?.take2);
@@ -138,6 +141,7 @@ export function Workshop() {
     if (!offersTake2) return;
     const start = () => {
       if (take2StartedFor.current === assessmentId || document.hidden || !navigator.userActivation?.hasBeenActive) return;
+      if (specimensAreOpen.current) return; // they'll find its button when they close it
       take2StartedFor.current = assessmentId;
       video.current?.closest("section")?.scrollIntoView(); // they may be reading the certificate below
       void record(2);
@@ -175,6 +179,12 @@ export function Workshop() {
     return () => clearTimeout(timer);
   }, [phase, settled]);
 
+  function showSpecimens(isShown: boolean) {
+    specimensAreOpen.current = isShown;
+    setIsShowingSpecimens(isShown);
+    if (!isShown) specimensButton.current?.focus(); // not every browser gives a clicked button the focus, so it may not go back
+  }
+
   function forgetLastSession() {
     setAssessmentId(null);
     setAdvice(null);
@@ -182,7 +192,7 @@ export function Workshop() {
   }
 
   async function record(nextTake: 1 | 2, rush = false) {
-    if (!video.current) return;
+    if (!mayRecord(specimensAreOpen.current, video.current !== null) || !video.current) return;
     setPhase("opening");
     setTake(nextTake);
     setError(null);
@@ -430,6 +440,11 @@ export function Workshop() {
                   </button>
                   <p>Needs camera and microphone · {TAKE_MS / 1000}-second recording</p>
                   <p>Keep your whole face in view of the camera.</p>
+                  {!awaitsTake2 && (
+                    <button className="button quiet" type="button" onClick={() => showSpecimens(true)} ref={specimensButton}>
+                      ▶ Play reference specimens
+                    </button>
+                  )}
                 </div>
               )}
               {phase === "opening" && take === 1 && (
@@ -520,6 +535,7 @@ export function Workshop() {
       )}
       {isDismissed && <Dismissal reason={assessment?.dismissal} isRejected={isRejected} isNew={rejectionIsNew} />}
 
+      {isShowingSpecimens && <Specimens onClose={() => showSpecimens(false)} />}
       <UnderTheHood
         progress={progress}
         isRestored={assessmentId !== null && assessmentId === restoredId}
