@@ -56,9 +56,16 @@ happens, and the Dev Server shows every step in its Runs tab.
 
 ## How it works
 
-The page speaks as a laboratory. The code keeps its original names, from when this was a trades guild: a trainee is an
-`apprentice`, a trial is a `take`, the results are a `certificate`, the Review Board is the `panel-chair`, and the
-countdown to Trial 2 is `halftime`. The sections on each primitive use the code's names.
+The page and the code use different words for the same things:
+
+| Page term | In code |
+| --- | --- |
+| trainee | `apprentice` |
+| Trial | `take` |
+| Results | `certificate` |
+| Review Board | `panel-chair` |
+| countdown | `halftime` / `schedule-retake` |
+| Technician's note | `halftime-tip` |
 
 ```
 Browser                     API route                          Inngest: seat-apprentice
@@ -105,34 +112,34 @@ numbers only ────────────▶  /api/assessments/[id]/atte
   with. If the classifier can't load, the Lab goes by loudness, and the results say "Laughter unverified." The live
   meter only shows loudness; it's just for fun.
 - Keep your face in view for at least half of the trial.
-- The countdown starts only once the Lab is waiting. An event sent before a `waitForEvent` starts is missed.
+- The 3-2-1 starts only once the Lab is waiting. An event sent before a `waitForEvent` starts is missed.
 
 ### Results
 
 The results are for Trial 1, with a letter for each measure and one overall, the Classification. Trial 2 has its own card,
-and never changes these grades or your progress. A smile in it changes only the stamp, and adds a
+and never changes these grades or your progress. A smile in it changes only your rank, and adds a
 line to the Review Board's note. The rest is about Trial 1:
 
 - **Straight face (70%)** and **Laughter (30%)**. The trade is laughing without smiling, so the face counts most. Each
   letter goes by that measure's own percentage, to the nearest whole one: 65 of 70 points is 93%, an A.
 - **The scale is the usual American one:** A+ from 97, A 93, A- 90, B+ 87, B 83, B- 80, C+ 77, C 73, C- 70, D 60, and F
   below that. It's one small function, `letterGrade` in `lib/report-card.ts`.
-- **Since last session** compares each measure with your last assessment, in points. Under the
+- **Since last session** compares each measure with your last session, in points. Under the
   heading is how far you've come since your first, and "Personal best" if you've beaten every earlier score. On your first
-  assessment, none of this appears.
+  session, none of this appears.
 - **The Readout** has a lane each for the laughter, the smile and how open your mouth was. Only the smile has a line it
   shouldn't cross.
 - **Every session ends with a rank:** Specialist, Technician or Trainee. Fellow of the Lab: no trainee has qualified.
   It's stamped on your results: SPECIALIST for a straight face and an A-range laugh, TECHNICIAN for a straight face and a
   fainter laugh, or TRAINEE for a smile in either trial.
 - **You're graded on your own curve:** your own history, never anyone else's. It's kept under this browser's
-  anonymous id, and forgotten 30 days after your last assessment.
+  anonymous id, and forgotten 30 days after your last session.
 
 The page doesn't wait for your history. The progress appears once `record-progress` has saved it.
 
 ### Trial 2, the protocol adjustment
 
-A master can laugh any way on command. So the Lab finds the most extreme thing about Trial 1 (loudness,
+A Specialist can laugh any way on command. So the Lab finds the most extreme thing about Trial 1 (loudness,
 length or how open your mouth was) and asks you to change it, still without smiling. For example: "Asked to make your laugh shorter:
 target 1.7 s (Trial 1: 3.5 s)." It's chosen once, in `choose-assignment`, and everything after that reads the recorded one.
 
@@ -141,14 +148,12 @@ target 1.7 s (Trial 1: 3.5 s)." It's chosen once, in `choose-assignment`, and ev
   microphone can't tell.
 - The mouth's opening is MediaPipe's `jawOpen`, averaged over the trial. Opening it isn't smiling, but in our tests a mouth
   60% open could be mistaken for one, so the target is never above 45%.
-- Mouth opening replaced pitch on December 23, 2026, so earlier experiment scores used pitch. Many real laughs are mostly
-  air, with no clear note to measure.
 - Loudness is that of your loudest second in total. An average would undercount a louder laugh, because more of each
   "ha" fading away would be counted too.
 - It's **TARGET MET** if Trial 2 reaches the target, or goes past it, with a straight face. Anything else is **TARGET NOT
-  MET**, and the report says why: "Missed by 4 dB." A smile always counts as not met, even on target.
-- If Trial 2 can't be graded (music, silence, no face), it fails fast and you may try it again. If you never try, the only score written is
-  `took-take-2`, as false: the Lab doesn't know whether its technician's note worked, which isn't the same as knowing
+  MET**, and the card says why: "Missed by 4 dB." A smile always counts as not met, even on target.
+- If Trial 2 can't be graded (music, silence, no face), it fails fast and you may try it again. If you never try, the only Trial 2 score
+  written is `took-take-2`, as false: the Lab doesn't know whether its Technician's note worked, which isn't the same as knowing
   it failed.
 
 ## The twelve primitives
@@ -158,21 +163,21 @@ Each one does a job for the one laugh being graded. The functions are in `innges
 | Primitive | What it does here | Where |
 | --- | --- | --- |
 | Durable steps | A finished step's result is saved, so a retry skips it and resumes at the first unfinished one. A step can run more than once, so every side effect is safe to repeat | `step.run` and `retries` in `grade-laugh.ts`; see [Durable steps, in full](#durable-steps-in-full) |
-| Wait for event | The run pauses until your laugh arrives, or 60 seconds pass and the panel goes home. Trial 2 gets 2 minutes. If nothing usable arrives, the results say "Specimen not found." | `wait-for-evidence` in `grade-laugh.ts`; `wait-for-attempt` in `score-take-2.ts` for Trial 2 |
-| Fail fast | `NonRetriableError` stops a take that can never be graded: a sound that isn't laughter, silence, no face for most of it, or missing or broken data. `onFailure` then announces why, and `record-dismissal` writes it down. A Trial 2 like that is turned away too, but may be repeated | `check-evidence` in `grade-laugh.ts`; `record-dismissal.ts`; `reject-attempt.ts` for Trial 2; the rules are in `lib/ungradeable.ts`; see [Fail fast, in full](#fail-fast-in-full) |
-| Invoke | `grade-laugh` hands the verdict to `panel-chair`, a function of its own, and waits up to 30 seconds for the answer. If the chair fails or takes too long, the marks stand without it | `ask-panel-chair` in `grade-laugh.ts`; `panel-chair.ts`; see [Invoke, in full](#invoke-in-full) |
-| Agent evals | Scores each take, and tests whether a halftime tip made for your assignment beats a generic one | `step.score` and `halftime-tip` in `grade-laugh.ts`; the deferred scorer in `score-take-2.ts`; see [Agent evals, in full](#agent-evals-in-full) |
-| Throttling | About 20 new assessments a minute may start, so a rush can't burn through the month's free storage commands. In a rush, people wait in line for up to a minute | `throttle` and `timeouts` in `seat-apprentice.ts`; see [Throttling, in full](#throttling-in-full) |
-| Priority | Smiled last time? Your next run is held for 10 seconds while the page shows some advice (`-10`). Practicing? You go ahead of the line when the panel is busy (`+60`). It's worked out from the event that starts the run | `priority` in `seat-apprentice.ts`; see [Priority, in full](#priority-in-full) |
-| Debounce | The panel waits until you've finished laughing. The page reports every second, and each report restarts a clock. After 2 quiet seconds (`period`), or once 15 seconds are up (`timeout`), the function runs with the last report only. That's why every report covers the whole laugh so far. Each assessment has its own clock (`key`). If you close the tab mid-laugh, your last report is still judged | `debounce` in `finish-laugh.ts`; the reports are in `lib/reports.ts` |
-| Batching | Records how the laugh went, second by second, for the timeline on your certificate. The page's reports are saved 5 at a time (`maxSize`), or after 5 seconds (`timeout`), in one write per batch. Each assessment has its own batch (`key`). It's a separate function from debounce because the two can't be combined, and they want opposite things: debounce keeps only the last report, and batching keeps them all | `batchEvents` in `record-laugh-timeline.ts`; merging is in `lib/timeline.ts` |
+| Wait for event | The run pauses until your laugh arrives, or 60 seconds pass and the Review Board goes home: "No sample received." Trial 2 gets 2 minutes. If nothing usable arrives, its card says "Specimen not found." | `wait-for-evidence` in `grade-laugh.ts`; `wait-for-attempt` in `score-take-2.ts` for Trial 2 |
+| Fail fast | `NonRetriableError` stops a sample that can never be graded: a sound that isn't laughter, silence, no face for most of it, or missing or broken data. `onFailure` then announces why, and `record-dismissal` writes it down. A Trial 2 like that is turned away too, but may be repeated | `check-evidence` in `grade-laugh.ts`; `record-dismissal.ts`; `reject-attempt.ts` for Trial 2; the rules are in `lib/ungradeable.ts`; see [Fail fast, in full](#fail-fast-in-full) |
+| Invoke | `grade-laugh` asks `panel-chair` (the Review Board), a function of its own, for its note, and waits up to 30 seconds for the answer. If the Board fails or is too slow, the marks stand without it | `ask-panel-chair` in `grade-laugh.ts`; `panel-chair.ts`; see [Invoke, in full](#invoke-in-full) |
+| Agent evals | Scores each trial, and tests whether a Technician's note made for your protocol adjustment beats a generic one | `step.score` and `halftime-tip` in `grade-laugh.ts`; the deferred scorer in `score-take-2.ts`; see [Agent evals, in full](#agent-evals-in-full) |
+| Throttling | About 20 new sessions a minute may start, so a rush can't burn through the month's free storage commands. In a rush, people wait in line for up to a minute | `throttle` and `timeouts` in `seat-apprentice.ts`; see [Throttling, in full](#throttling-in-full) |
+| Priority | Smiled last time? Your next session is held for 10 seconds while the page shows some advice (`-10`). Finished a trial in the last 2 minutes? You go ahead of the line when the Lab is busy (`+60`). It's worked out from the event that starts the run | `priority` in `seat-apprentice.ts`; see [Priority, in full](#priority-in-full) |
+| Debounce | The Lab waits until you've finished laughing. The page reports every second, and each report restarts a clock. After 2 quiet seconds (`period`), or once 15 seconds are up (`timeout`), the function runs with the last report only. That's why every report covers the whole laugh so far. Each session has its own clock (`key`). If you close the tab mid-laugh, your last report is still judged | `debounce` in `finish-laugh.ts`; the reports are in `lib/reports.ts` |
+| Batching | Records how the laugh went, second by second, for the Readout in your Results. The page's reports are saved 5 at a time (`maxSize`), or after 5 seconds (`timeout`), in one write per batch. Each session has its own batch (`key`). It's a separate function from debounce because the two can't be combined, and they want opposite things: debounce keeps only the last report, and batching keeps them all | `batchEvents` in `record-laugh-timeline.ts`; merging is in `lib/timeline.ts` |
 | Concurrency keys | One clerk per case file. Only one task works on your file at a time, so nothing gets written over. Different cases run in parallel | `ONE_CLERK` in `inngest/concurrency.ts`, shared by six functions; see [Concurrency keys, in full](#concurrency-keys-in-full) |
-| Fan-out | One `certificate.issued` event starts three functions: halftime, the tally and your progress. Each runs and retries on its own | `announce-certificate` in `grade-laugh.ts` starts `schedule-retake.ts`, `tally-certificates.ts` and `record-progress.ts`; see [Fan-out, in full](#fan-out-in-full) |
-| Sleep and cancel | Halftime. After your certificate, `schedule-retake` stores a wake time 10 seconds away and uses `sleepUntil` to pause until then, so a refresh rejoins the same countdown. "Begin trial now" cancels it (`match` on the assessment), and so does starting over (`if` on the apprentice). Starting over also cancels a grading run you abandoned, and gives up your old place in line | `sleepUntil` and `cancelOn` in `schedule-retake.ts`; `cancelOn` in `grade-laugh.ts` and `seat-apprentice.ts` |
+| Fan-out | One `certificate.issued` event starts three functions: the countdown, the tally and your progress. Each runs and retries on its own | `announce-certificate` in `grade-laugh.ts` starts `schedule-retake.ts`, `tally-certificates.ts` and `record-progress.ts`; see [Fan-out, in full](#fan-out-in-full) |
+| Sleep and cancel | The countdown. Once Trial 1 is graded, `schedule-retake` stores a wake time 10 seconds away and uses `sleepUntil` to pause until then, so a refresh rejoins the same countdown. "Begin trial now" cancels it (`match` on the session), and so does starting over (`if` on the trainee). Starting over also cancels a grading run you abandoned, and gives up your old place in line | `sleepUntil` and `cancelOn` in `schedule-retake.ts`; `cancelOn` in `grade-laugh.ts` and `seat-apprentice.ts` |
 
 ## The Instrument log
 
-The log at the bottom of the page lists what each primitive did in your session, newest first. An entry has the time, the
+The log below the trial lists what each primitive did in your session, newest first. An entry has the time, the
 primitive, what happened, and the function and step it happened in. Primitives you haven't seen yet are gray, each with a
 way to see it. Failing fast in Trial 1 ends the session. In Trial 2 it doesn't, so one session can show all 12.
 
@@ -186,8 +191,8 @@ way to see it. Failing fast in Trial 1 ends the session. In Trial 2 it doesn't, 
 
 | Entry | What it goes by |
 | --- | --- |
-| Throttling | The time from your start to your turn. It appears only if you waited more than 3 seconds beyond any priority hold. It gives the wait, not the cause |
-| Priority | The facts the rule was given, if they moved you. Not whether anyone was overtaken |
+| Throttling | The time from your start to your turn. It appears if you waited more than 3 seconds beyond any priority hold, and always in a rush. It gives the wait, not the cause |
+| Priority | The facts the rule was given, if they moved you. Whether there was a line to jump is judged from how long you waited |
 | Debounce | The time from your last report to the handover |
 | Batching | How many reports came in one batch |
 | Concurrency keys | Only that the rule applies. Inngest doesn't tell our code whether a step had to queue |
@@ -204,12 +209,12 @@ At nine moments the page behaves like lab equipment: lamps, a gauge, a printer, 
 | Moment | What sets it off |
 | --- | --- |
 | Six lamps light | The camera, both models and the first reading are each ready |
-| The camera panel is annotated | The trial is recording. The dots are MediaPipe's own landmarks, the trace is the live loudness, and MOUTH OPEN is the last half second. Trial 2 is graded on the average |
-| The smile alarm | The live smile crosses 0.40, steadied as the panel does it. Once a trial |
+| The camera picture is annotated | The trial is recording. The dots are MediaPipe's own landmarks, the trace is the live loudness, and MOUTH OPEN is the last half second. Trial 2 is graded on the average |
+| The smile alarm | The live smile crosses 0.40, steadied the way `measure-smile` does it. Once a trial |
 | Samples are received, then sealed | Each report is accepted; `record-laugh-timeline` has stored a batch |
 | The countdown flips, and a lever cancels it | The time left until the stored wake time |
-| The results are printed and stamped | They arrive while you watch. The words on the stamp depend on the laugh in Trial 1, and on a smile in either |
-| The buzzer | `check-evidence` or `check-attempt` failed fast |
+| The results are printed and stamped | They arrive while you watch, and the stamp lands once it's in view. The rank depends on the laugh in Trial 1, and on a smile in either |
+| The buzzer | `check-evidence` or `check-attempt` failed fast, or a trial with a smile alarm has finished recording |
 | The log types | An entry arrives while the page is open |
 | The records turn over | The tally has counted you, and this page knew the old count |
 
@@ -221,26 +226,26 @@ At nine moments the page behaves like lab equipment: lamps, a gauge, a printer, 
 ## Durable steps, in full
 
 - **Finished steps are saved.** If `issue-certificate` fails, the laugh isn't measured again: the retry skips every
-  finished step and resumes at the first unfinished one. Each step gets one try and up to four retries (`retries: 4`).
+  finished step and resumes at the first unfinished one. Each of its steps gets one try and up to four retries (`retries: 4`).
 - **A step can still run more than once.** It might do its work and then lose the connection before Inngest hears about
   it. Inngest can't tell, so it runs the step again.
 
 So every side effect has to be safe to repeat. The tally is the clearest example. "Add one" would count a repeated
-certificate twice, so it's a set of assessment ids instead: adding the same id again changes nothing, and the count is
+session twice, so it's a set of session ids instead: adding the same id again changes nothing, and the count is
 the size of the set.
 
 | Side effect | Why it's safe to repeat |
 | --- | --- |
-| `count-certificate` | Adds the assessment's id to a set, and a set holds each id once |
-| `save-progress` | History is kept by assessment id, and the first entry for an id stays |
-| Saving to the assessment file (every step that shows its progress) | Sets fields to a value, and never adds to one |
+| `count-certificate` | Adds the session's id to a set, and a set holds each id once |
+| `save-progress` | History is kept by session id, and the first entry for an id stays |
+| Saving to the session's file (every step that shows its progress) | Sets fields to a value, and never adds to one |
 | `save-timeline` | The timeline remembers which runs it has saved, and skips a repeat |
-| `note-wake-time`, `pick-tailored-tip`, `pick-generic-tip` | The time and the tip may change, but the last one saved is the one that's used |
+| `note-wake-time`, `pick-tailored-tip`, `pick-generic-tip` | The time and the note may change, but the last one saved is the one that's used |
 | `open-the-door`, `announce-certificate`, `announce-dismissal` | The events have an `id`, and Inngest ignores one it has already seen in the last 24 hours |
-| `submit-final-take` | The panel waits for one such event, and nothing is listening for a second |
-| `step.score`, and the scorer's `write-scores` | A score is set by name, so a repeat replaces it with the same value |
+| `submit-final-take` | The Lab waits for one such event, and nothing is listening for a second |
+| `step.score`, and the scorer's `write-scores` | A score is set by name, so a repeat writes the same value again |
 | `defer` | Inngest keeps one per name in each run |
-| `ask-panel-chair` | The chair only writes a verdict, and the same session always gets the same one |
+| `ask-panel-chair` | The Review Board only writes a note, and the same session always gets the same one |
 
 ## Fail fast, in full
 
@@ -249,7 +254,7 @@ A flaky save is worth retrying. A recording of music is not. So there are two ki
 | What went wrong | Kind | What happens |
 | --- | --- | --- |
 | It wasn't laughter: speech, music, a dog, silence, or nothing louder than the room | Can never pass | `NonRetriableError`: 1 attempt, no retries |
-| A face in view for less than half the take | Can never pass | The same |
+| A face in view for less than half the trial | Can never pass | The same |
 | Missing or broken data | Can never pass | The same, and the error's `cause` names the field that was wrong |
 | Storage or the network stumbled | Might pass next time | An ordinary error: `grade-laugh` gives each step up to 5 attempts, waiting between them |
 
@@ -266,21 +271,22 @@ Never laughing at all isn't a failure. The wait times out, and the run ends norm
 
 ## Invoke, in full
 
-`grade-laugh` does the measuring and the marks. Then it calls `panel-chair` with two numbers, how sure it is of the laugh
-and the biggest smile, and gets a short note back: the verdict on your certificate. The chair looks up when you smiled and how
-your earlier sessions went. It goes round its notes by session number, so your next session's is different, and a retry's isn't.
+`grade-laugh` does the measuring and the marks. Then it calls `panel-chair` (the Review Board) with two numbers, how sure it
+is of the laugh and the biggest smile, and gets a short note back for your Results. The Board looks up when you smiled and
+how your earlier sessions went. It goes round its notes by session number, so your next session's is different, and a
+retry's isn't.
 
-- **Its own function, its own retries.** The chair gets 3 attempts (`retries: 2`). However often it stumbles, the grading
+- **Its own function, its own retries.** The Board gets 3 attempts (`retries: 2`). However often it stumbles, the grading
   never runs again. You could swap in another writer without touching `grade-laugh`.
-- **A timeout.** `timeout: "30s"` is the longest `grade-laugh` waits. The page gives up on the panel 45 seconds after
+- **A timeout.** `timeout: "30s"` is the longest `grade-laugh` waits. The page gives up on the Board 45 seconds after
   your laugh is handed over, so 30 leaves time for the steps before and after.
-- **A fallback.** `step.invoke` throws if the chair runs out of attempts, or out of time. `grade-laugh` catches that and
-  the certificate says "The chair was unavailable. The marks stand." Your score is the same either way.
+- **A fallback.** `step.invoke` throws if the Board runs out of attempts, or out of time. `grade-laugh` catches that and
+  the Results say "The Review Board was unavailable. The marks stand." Your score is the same either way.
 
 Inngest waits longer before each retry, so the 30 seconds may run out before the third attempt. A timeout only stops the
-waiting: the chair's run carries on by itself, and nobody reads its verdict.
+waiting: the Board's run carries on by itself, and nobody reads its note.
 
-### Watch the chair fall over
+### Watch the Review Board fall over
 
 With the Dev Server running:
 
@@ -288,67 +294,61 @@ With the Dev Server running:
 FLAKY_CHAIR=1 pnpm dev   # instead of pnpm dev
 ```
 
-Laugh as usual. The Dev Server shows the chair's attempts, and the Instrument log ends up with "No notes came back, so the
+Laugh as usual. The Dev Server shows the Board's attempts, and the Instrument log ends up with "No notes came back, so the
 marks stand without them." This only works in `pnpm dev`: production
 builds ignore it.
 
 ## Agent evals, in full
 
-"We changed the prompt. Is it actually better?" Here the prompt is the coach's tip at halftime, and you're the model.
-Does a tip made for your assignment help more than one that would suit anybody?
+"We changed the prompt. Is it actually better?" Here the prompt is the Technician's note shown during the countdown, and
+you're the model. Does a note made for your protocol adjustment help more than one that would suit anybody?
 
 - **Tailored:** "Shorter, please. The timer considers most seconds unnecessary.", if you were asked for a shorter laugh. Each
   direction has two of its own.
 - **Generic:** "Laugh as instructed. Enjoyment remains optional and discouraged." There are six, and none hints at a
   direction.
 
-The notes were reworded on December 23, 2026, so earlier experiment scores used the old wording.
+Compare experiment runs from December 23, 2026 onward.
 
-1. **Score now.** `step.score` records take 1's `real-laugh`, `laugh-certainty`, `deadpan-score` and
+1. **Score now.** `step.score` records Trial 1's `real-laugh`, `laugh-certainty`, `deadpan-score` and
    `no-smile-detected`. If you were held for advice first, `face-held-after-advice` says whether you then kept from
    smiling.
-2. **Experiment.** `group.experiment` gives each run one kind of tip at random, 50/50 (`experiment.weighted`), and it
-   keeps it on retries. Everything else is the same for everyone, the assignment rule included.
-3. **Score later.** Nobody knows yet whether the tip worked, so `grade-laugh` defers a scorer and ends. The scorer waits
-   for take 2, then credits its scores to take 1's run and to the kind of tip it was given:
+2. **Experiment.** `group.experiment` gives each run one kind of note at random, 50/50 (`experiment.weighted`), and it
+   keeps it on retries. Everything else is the same for everyone, the rule that picks the protocol adjustment included.
+3. **Score later.** Nobody knows yet whether the note worked, so `grade-laugh` defers a scorer and ends. The scorer waits
+   for Trial 2, then credits its scores to Trial 1's run and to the kind of note it was given:
 
 | Score | True when |
 | --- | --- |
-| `reached-target` | Take 2 reached the target, smiling or not. **This is the main one:** it's what a tip can change |
-| `kept-straight-face` | No smile was detected in take 2 |
+| `reached-target` | Trial 2 reached the target, smiling or not. **This is the main one:** it's what a note can change |
+| `kept-straight-face` | No smile was detected in Trial 2 |
 | `hit-target` | Both of the above |
-| `moved-toward-target` | Take 2 went at least half a step the right way: 3 dB, about 1.4 times the length, or 10 points of mouth. It's partial credit for moving the right way, even on a miss, smiling or not |
-| `took-take-2` | There was a take 2. If not, this is false and the other four aren't written |
+| `moved-toward-target` | Trial 2 went at least half a step the right way: 3 dB, about 1.4 times the length, or 10 points of mouth. It's partial credit for moving the right way, even on a miss, smiling or not |
+| `took-take-2` | There was a Trial 2. If not, this is false and the other four aren't written |
 
-**An honest note.** An earlier version compared two kinds of assignment: do the opposite of your most extreme trait, or
-more of it. That was biased. An extreme reading tends to be less extreme the second time anyway (regression to the mean),
-so "opposite" could win without any coaching. Now the assignment rule is the same for everyone, so that drift helps both
-kinds of tip equally, and a difference that lasts reflects the tip. With few visitors, any lead is mostly luck. It's
-ongoing research.
-
-Someone who presses "Begin trial now" may barely see their tip. They're counted anyway, because they were given it: leaving
+Someone who presses "Begin trial now" may barely see their note. They're counted anyway, because they were given it: leaving
 them out could tilt the comparison. And `face-held-after-advice` has nothing to compare with, so it can't show that the
 advice works, only how often the face held.
 
 ## Throttling, in full
 
 What a rush could wear out is storage. [Upstash's free plan](https://upstash.com/pricing/redis) allows 500,000 commands a
-month. Without a throttle, a crowd could spend that in minutes, and the guild would be shut until the month ends.
+month. Without a throttle, a crowd could spend that in minutes, and the Lab would be shut until the month ends.
 
-| One assessment | Commands |
+| One session | Commands |
 | --- | --- |
-| 41 updates to the file, a `GET` and a `SET` each | 82 |
-| The page asking for news, about once a second (`MGET`) | 38 |
-| Checking the file when the page sends something | 8 |
+| 40 updates to the file, a `GET` and a `SET` each | 80 |
+| The page asking for news 39 times, about once a second: the file (`MGET`) and the Instrument log (`HGETALL`) | 78 |
+| Writing the Instrument log | 33 |
+| Saving your history, and reading it for the Review Board's note and for your progress | 9 |
+| Checking the file when the page sends something, or the Review Board or your progress needs it | 8 |
 | The tally, and remembering your last visit | 7 |
-| Saving your history, and reading it once for the report card | 7 |
-| The Instrument log: 35 to write it, 29 to read it with each request for news | 64 |
-| **Total, with both takes** | **about 200** |
+| **Total, with both trials** | **215** |
 
-These are our own measurements, from one full assessment, plus 6 worked out for `measure-mouth`, added later. At 20 starts a minute, that's about
-4,000 commands a minute, so a nonstop flood would need about 2 hours to use up the month: about 2,500 assessments. If
-everyone wandered off after take 1, it would be about 1 hour, because the page keeps asking until take 2 expires (about
-400 commands, worked out from an earlier measurement of 230 without the log).
+This is our own count of one full session, with the countdown left to run out. At 20 starts a minute, that's about 4,300
+commands a minute, so a nonstop flood would need about 2 hours to use up the month: about 2,300 sessions. If everyone
+wandered off after Trial 1, it would be about 1 hour, because the page keeps asking until Trial 2 expires (about 400
+commands each, worked out rather than counted).
 
 - **`limit: 20`, `period: "1m"`** let in 20 a minute, spread out: one every 3 seconds.
 - **`burst: 5`** adds a little extra room, so a small crowd doesn't have to line up. After a quiet spell, 25 can start
@@ -356,11 +356,11 @@ everyone wandered off after take 1, it would be about 1 hour, because the page k
 - **`timeouts.start`** cancels a run that has waited in line for 60 seconds, instead of grading someone who has left.
 - **`key` splits the line into lanes.** Everyone shares one, `public`, because everyone shares the same storage. Only
   ["Send a rush"](#send-a-rush) uses another, so it can't hold up anyone else.
-- **It isn't concurrency.** The throttle caps how many assessments *start* each minute. Concurrency caps how many steps
-  *run* at once: here, one per assessment.
+- **It isn't concurrency.** The throttle caps how many sessions *start* each minute. Concurrency caps how many steps
+  *run* at once: here, one per session.
 
-In our own test of a rush, 44 started in the first minute: the 25 together, then 19 more, one every 3 seconds, as places
-came free. In the next minute it was 20.
+With a long enough line, 44 start in the first minute: the 25 together, then 19 more, one every 3 seconds, as places
+come free. In the next minute it's 20.
 
 The throttle is at intake, `seat-apprentice`, because nearly every command follows from someone being let in. It
 doesn't cover a note or two when you press Start, or the page asking for news while you're in line.
@@ -371,7 +371,7 @@ An ordinary visitor never sees the throttle, so the Instrument log has a button 
 trainees, then a real session of yours, all into a lane of their own. The page shows how many decoys are still ahead.
 
 - **They go through the real throttle.** Once let in, a decoy is counted in one step, `count-decoy`, and leaves. It opens no
-  case and gets no grade.
+  session and gets no grade.
 - **The count is measured.** It's a set of decoy ids, so a step that runs twice counts its decoy once. The page asks for it
   twice a second. When you're let in, `count-decoys-ahead` records it, and that's the number in the log: "Admitted after 29
   decoys", with "MEASURED 14.4 s in line" under it.
@@ -379,13 +379,14 @@ trainees, then a real session of yours, all into a lane of their own. The page s
   second's pause after the decoys are sent. That's about 14 seconds, or 24 if you smiled last time. It's also why the
   display starts near 4.
 - **The pause and the priority keep the order.** Without the pause, you could be let in before the decoys lined up. And the
-  decoys copy your priority: when we gave `+60` to the trainee alone, they were let in after 25 decoys and 2.4 seconds. Even
-  so, the order isn't guaranteed. In one of our rushes, only 27 went first, and the log says so when that happens.
-- **What it costs:** about 59 extra Inngest executions, and about 95 storage commands.
+  decoys copy your priority: with `+60` on the trainee alone, they're let in after 25 decoys and 2.4 seconds. Even
+  so, the order isn't guaranteed. If fewer go first, the wait is shorter and the log says so, such as
+  "Admitted after 26 of 29 decoys" and 5.3 seconds.
+- **What it costs:** about 59 extra Inngest executions, about 95 storage commands, and about 30 more while the page waits.
 - **Limits:** one an hour for each browser, and 3 a minute and 30 a day for everyone.
 
-In our own test, a session in the public lane started as usual during a rush. The lanes share one thing: the number of steps
-an Inngest account may run at once.
+To check that the lanes are separate, send a rush in one browser and begin a session in another: the second starts as
+usual. The lanes share one thing: the number of steps an Inngest account may run at once.
 
 ### Watch the line
 
@@ -395,10 +396,10 @@ With the app and the Dev Server running:
 pnpm rush
 ```
 
-It sends 25 assessments, which all start right away. Then it keeps a line of 4, and 8 times over it lets one mid-practice
-and one ordinary apprentice join at the same moment. In the Runs tab, one starts every 3 seconds. It takes about two and a
+It sends 25 sessions, which all start right away. Then it keeps a line of 4, and 8 times over it lets one mid-practice
+and one ordinary trainee join at the same moment. In the Runs tab, one starts every 3 seconds. It lasts about two and a
 half minutes, and ends with a table of who opened first; [Priority, in full](#priority-in-full) has ours. Nobody in the
-rush laughs, so each panel goes home after a minute.
+rush laughs, so the Review Board goes home from each session after a minute.
 
 ## Priority, in full
 
@@ -409,44 +410,44 @@ priority: { run: "event.data.smiledLastTime ? -10 : (event.data.midPractice ? 60
 **A smile outranks mid-practice: the advice hold can't be skipped by practicing fast.** The number is in seconds, and works
 differently in each direction.
 
-- **+60, for someone who finished an assessment in the last 2 minutes.** The documented rule: a positive number, N, moves a
+- **+60, for someone who finished a trial in the last 2 minutes.** The documented rule: a positive number, N, moves a
   run ahead of runs queued in the preceding N seconds, while they're still waiting. It does nothing unless there's a line.
 - **-10, for someone who smiled last time.** Also documented: a negative number delays the run by that many seconds, even
   when nobody else is around. The page fills the time with advice.
 - **It goes by the starting event only.** The run doesn't exist yet, so it can't look anything up. The page remembers
-  your last take in this browser and sends both facts along. For the same reason, the API route picks the advice.
-- **It has its own small function.** The number applies to a run's steps too, not only its start. When this was on
-  `grade-laugh`, the 10 seconds came back each time the run resumed, and a certificate took 24 seconds instead of 4. So
-  `seat-apprentice` does the waiting, then sends `assessment.opened`, and `grade-laugh` runs at full speed.
+  your last trial in this browser and sends both facts along. For the same reason, the API route picks the advice.
+- **It has its own small function.** The number applies to a run's steps too, not only its start. On
+  `grade-laugh`, the 10 seconds come back each time the run resumes, and grading lasts 24 seconds instead of 4. So
+  `seat-apprentice` (intake) does the waiting, then sends `assessment.opened`, and `grade-laugh` runs at full speed.
 - **A mistake would be silent.** Inngest counts a broken rule as 0. So the event's type requires both facts, the page
   always sends both, and a test compares the rule with `priorityFor`, which the Instrument log uses.
 
 **Does +60 work in a line made by a throttle?** Inngest's docs don't quite say. They pair priority with concurrency "or
 another control that creates a backlog", without naming throttling, and they say a throttle's line is first in, first out.
-So we measured it, on the Dev Server, with `pnpm rush`. In each round, both joined a line of 4 in the same request, and we
-alternated which was listed first.
+`pnpm rush` measures it on the Dev Server. In each round, both join a line of 4 in the same request, and which is listed
+first alternates.
 
 | Our own measurement | Mid-practice waited | Ordinary waited | Opened first |
 | --- | --- | --- | --- |
 | Round 1, on each of two servers | 0.6 s | 15.9 to 16.1 s | Mid-practice, 2 of 2 |
 | Rounds 2 to 8, on each of two servers | 1.7 to 2.2 s | 16.6 to 17.1 s | Mid-practice, 14 of 14 |
-| Two earlier tries, with 15 in line | 2 s, then 6 s | Not measured | Mid-practice, but the slower one let 1 of the 15 go first |
-| Two later runs of 8 rounds, with other sessions about | 0.4 to 14 s | 4.7 to 32.1 s | Mid-practice, 14 of 16 |
+| Two runs with 15 in line | 2 s and 6 s | Not measured | Mid-practice, but in the slower one, 1 of the 15 goes first |
+| Two runs of 8 rounds, with other sessions about | 0.4 to 14 s | 4.7 to 32.1 s | Mid-practice, 14 of 16 |
 
-So it usually jumped the line, but not always. That's what we saw, not a promise: we haven't measured it on Inngest
+So it usually jumps the line, but not always. That's a measurement, not a promise, and it isn't measured on Inngest
 Cloud.
 
-The hold is steadier. With no line, someone who had smiled opened after 10.5 seconds, mid-practice or not, and everyone
+The hold is steadier. With no line, someone who smiled opens after 10.5 seconds, mid-practice or not, and everyone
 else after half a second.
 
 ## Concurrency keys, in full
 
 **One clerk per case file. Only one task works on your file at a time, so nothing gets written over.** A task is a step, from any
-function, and a case is one assessment. Different cases run in parallel.
+function, and a case is one session. Different cases run in parallel.
 
-Everything about an assessment is in one file. To change it, a function reads the whole file and writes it all back, so
-two at once could erase each other's work. That's a real risk after the certificate: `schedule-retake` (the
-countdown) and `score-take-2` (opening take 2) start at the same moment. So every function that writes to the file
+Everything about a session is in one file. To change it, a function reads the whole file and writes it all back, so
+two at once could erase each other's work. That's a real risk once Trial 1 is graded: `schedule-retake` (the
+countdown) and `score-take-2` (waiting for Trial 2) start at the same moment. So every function that writes to the file
 shares one constant, from `inngest/concurrency.ts`:
 
 ```ts
@@ -462,61 +463,61 @@ reason and never write the file. These are the exceptions:
 | --- | --- |
 | `seat-apprentice` | Only announces whose turn it is |
 | `finish-laugh` | Only passes on the last report |
-| `tally-certificates` | Only adds to guild-wide sets |
-| `record-progress` | Only writes the apprentice's own history |
+| `tally-certificates` | Only adds to Lab-wide sets |
+| `record-progress` | Only writes the trainee's own history |
 | `reject-attempt` | Only writes in the Instrument log |
 | `grade-laugh-failure` | Only announces the dismissal. It's `grade-laugh`'s `onFailure` |
 
-- **`key`** gives each assessment its own clerk. **`scope: "env"`** makes the functions share that clerk; without it, each
+- **`key`** gives each session its own clerk. **`scope: "env"`** makes the functions share that clerk; without it, each
   function would have its own.
 - **It counts steps running, not runs.** Waiting, sleeping and invoking don't hold the clerk, so `grade-laugh` can wait
-  for the verdict while `panel-chair` writes it.
+  for the Review Board's note while `panel-chair` writes it.
 - **`onFailure` only announces.** Inngest runs it as a separate function that doesn't share `grade-laugh`'s limit, so it
   sends `assessment.dismissed`, and `record-dismissal` waits its turn to write.
-- **It only covers Inngest functions.** API routes don't take turns, so their four notes (the advice, "mid-practice",
+- **It only covers Inngest functions.** API routes don't wait in turn, so their four notes (the advice, "mid-practice",
   "ready early" and "started over") are kept beside the file, not in it.
 
 ### Watch the clerk
 
-The clerk takes milliseconds, so slow it down. With the Dev Server running:
+The clerk needs only milliseconds, so slow it down. With the Dev Server running:
 
 ```sh
 SLOW_CLERK_MS=300 pnpm dev   # instead of pnpm dev
-pnpm clerk                   # runs two assessments, then dismisses a third while its timeline is being saved
+pnpm clerk                   # runs two sessions, then dismisses a third while its timeline is being saved
 ```
 
-In the Runs tab, compare the step times for one assessment: `schedule-retake` and `score-take-2` start together, but
-their steps never overlap. The two assessments do overlap each other.
+In the Runs tab, compare the step times for one session: `schedule-retake` and `score-take-2` start together, but
+their steps never overlap. The two sessions do overlap each other.
 
-In the third, `save-timeline` and `dismiss-assessment` want the file at about the same moment, and take turns. (If one
+In the third, `save-timeline` and `dismiss-assessment` want the file at about the same moment, and go one at a time. (If one
 finished before the other was ready, run it again.)
 
-Delete the `concurrency` lines and try again, and changes go missing: we lost a countdown in one assessment, take 2 in
-another, and all 5 readings in the third.
+Delete the `concurrency` lines and run it again, and changes go missing: a countdown in one session, Trial 2 in another,
+and all 5 readings in the third.
 
 ## Fan-out, in full
 
 One `certificate.issued` event starts three functions. `grade-laugh` sends it in its `announce-certificate` step.
 
-- `schedule-retake` runs halftime.
-- `tally-certificates` keeps the guild's running count.
-- `record-progress` adds your marks to your own history, for the progress on your results. It's your own curve only:
-  the history is kept per apprentice, and nothing compares two of them.
+- `schedule-retake` runs the countdown.
+- `tally-certificates` keeps the Lab's running count.
+- `record-progress` adds your marks to your own history, for the progress on your Results. It's your own curve only:
+  the history is kept per trainee, and nothing compares two of them.
 
-The event has an `id`, `certificate-` plus the assessment's own id. If it's ever sent twice, Inngest ignores the second
+The event has an `id`, `certificate-` plus the session's own id. If it's ever sent twice, Inngest ignores the second
 one for 24 hours, so none of the three starts again.
 
 It's split this way because:
 
-- **Each retries on its own.** If the tally stumbles, halftime and your progress carry on, and the same goes for the
+- **Each retries on its own.** If the tally stumbles, the countdown and your progress carry on, and the same goes for the
   others. The Instrument log has an entry from each one.
 - **Each is safe to retry.** The tally is a set of ids, so counting one again changes nothing. History is kept by id
-  too. Halftime saves its wake time first, so a later retry keeps the same countdown.
+  too. The countdown saves its wake time first, so a later retry keeps the same countdown.
 - **Grading finishes sooner.** `grade-laugh` doesn't wait for a countdown, a count or your history.
 - **A new reaction doesn't touch grading.** Another function would only need to listen for the same event, which carries
   all that its listeners need.
 
-`pnpm clerk`, above, issues two certificates. In the Runs tab, look for one run each of `schedule-retake`,
+`pnpm clerk`, above, grades two sessions. In the Runs tab, look for one run each of `schedule-retake`,
 `tally-certificates` and `record-progress` for both.
 
 ## Files
@@ -524,32 +525,32 @@ It's split this way because:
 | Path | What it does |
 | --- | --- |
 | `inngest/` | The client, the events, the shared clerk and the eleven functions |
-| `app/api/` | Serves Inngest; starts an assessment, accepts evidence, reports progress |
-| `components/Workshop.tsx` | The assessment, from Start to certificate |
+| `app/api/` | Serves Inngest; starts a session, accepts samples, reports progress |
+| `components/Workshop.tsx` | The session, from Start to Results |
 | `components/DarkDisplay.tsx`, `components/Digits.tsx` | The one dark display, shared by a rush's line, the samples and the Lab's records |
-| `lib/boot.ts`, `lib/live-signs.ts` | Which lamps are lit; what the camera panel says while recording |
-| `lib/senses.ts` | Opens the camera and microphone, and takes readings from both |
+| `lib/boot.ts`, `lib/live-signs.ts` | Which lamps are lit; what the camera picture says while recording |
+| `lib/senses.ts` | Opens the camera and microphone, and reads from both |
 | `lib/audio.ts`, `lib/face.ts`, `lib/smile.ts`, `lib/mouth.ts` | Measuring the laugh, the smile and the mouth |
-| `lib/reports.ts` | The report sent each second, and what the panel gets from the last one |
+| `lib/reports.ts` | The report sent each second, and what gets graded from the last one |
 | `lib/ears.ts`, `lib/laughter.ts` | Deciding whether it was a laugh at all |
 | `components/Specimens.tsx`, `lib/specimens.ts` | The reference specimens: three faces, two recordings, and what happens when |
 | `public/reference-specimen-r1.mp3`, `public/reference-specimen-r3.mp3` | Reference recordings by the author. |
 | `public/models/yamnet.tflite` | The sound classifier, by Google (Apache 2.0) |
-| `lib/ungradeable.ts` | What can never be graded, and how the guild puts it |
-| `lib/scoring.ts`, `lib/verdict.ts` | Take 1's marks and the panel's words |
-| `lib/situation.ts` | How Trial 1 went: a strong laugh, a weak one or a smile. The verdict and the stamp both go by it, until a smile in Trial 2 reopens the file |
+| `lib/ungradeable.ts` | What can never be graded, and how the Lab puts it |
+| `lib/scoring.ts`, `lib/verdict.ts` | Trial 1's marks and the Review Board's notes |
+| `lib/situation.ts` | How Trial 1 went: a strong laugh, a weak one or a smile. The Review Board's note and the rank both go by it, until a smile in Trial 2 reopens the file |
 | `lib/report-card.ts`, `components/Certificate.tsx` | The letter grades, the progress since last time, and the card itself |
-| `lib/assignment.ts` | Choosing the assignment, and grading take 2 |
+| `lib/assignment.ts` | Choosing the protocol adjustment, and grading Trial 2 |
 | `lib/instrument-log.ts`, `lib/note-in-log.ts` | Every line the Instrument log can say, and writing one down |
 | `lib/log-switch.ts` | Remembers whether the Instrument log is switched on |
 | `lib/rush.ts` | "Send a rush": its size, its limits and its decoys |
-| `lib/protocol-copy.ts` | The only place that puts the assignment into words |
-| `lib/halftime.ts`, `lib/progress.ts` | The coach's tips and the countdown; whether a newer session replaced this one |
-| `lib/practice.ts`, `lib/priority.ts`, `lib/advice.ts` | What this browser remembers about your last take, what that does to your place in line, and the advice after a smile |
-| `lib/queue.ts` | Whether a new assessment is starting, in line or expired |
-| `lib/timeline.ts`, `components/LaughTimeline.tsx` | The second-by-second readings, and the chart on the certificate |
-| `lib/listeners.ts` | How halftime, the tally and your progress each report their own trouble |
-| `lib/store.ts` | What the guild remembers, for 24 hours (your history for 30 days, and the tally for good): Upstash Redis, or memory in local dev |
+| `lib/protocol-copy.ts` | The only place that puts the protocol adjustment into words |
+| `lib/halftime.ts`, `lib/progress.ts` | The Technician's notes and the countdown; whether a newer session has superseded this one |
+| `lib/practice.ts`, `lib/priority.ts`, `lib/advice.ts` | What this browser remembers about your last trial, what that does to your place in line, and the advice after a smile |
+| `lib/queue.ts` | Whether a new session is starting, in line or expired |
+| `lib/timeline.ts`, `components/LaughTimeline.tsx` | The second-by-second readings, and the Readout in the Results |
+| `lib/listeners.ts` | How the countdown, the tally and your progress each report their own trouble |
+| `lib/store.ts` | What the Lab remembers, for 24 hours (your history for 30 days, and the tally for good): Upstash Redis, or memory in local dev |
 
 ## Checks
 
@@ -567,9 +568,9 @@ Vercel runs the app, Inngest Cloud runs the workflow, and Upstash Redis remember
 | --- | --- |
 | `INNGEST_EVENT_KEY`, `INNGEST_SIGNING_KEY` | Set by Inngest's Vercel integration |
 | `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Set when you connect Upstash Redis in Vercel (`UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` also work) |
-| `EVIDENCE_TIMEOUT` | Optional. How long the panel waits for a laugh; the default is `60s` |
-| `FLAKY_CHAIR` | For `pnpm dev` only. Set it to `1` and the chair always fails |
+| `EVIDENCE_TIMEOUT` | Optional. How long the Review Board waits for a laugh; the default is `60s` |
+| `FLAKY_CHAIR` | For `pnpm dev` only. Set it to `1` and the Review Board always fails |
 | `SLOW_CLERK_MS` | Optional, for local use. Slows each update down, so you can watch the clerk |
-| `ATTEMPT_TIMEOUT` | Optional. How long the scorer waits for take 2; the default is `2m`. The page stops watching after three minutes |
+| `ATTEMPT_TIMEOUT` | Optional. How long the scorer waits for Trial 2; the default is `2m`. The page stops watching after three minutes |
 
 Don't set `INNGEST_DEV` on Vercel: it would point the live app at a local Dev Server.
