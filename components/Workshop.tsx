@@ -76,10 +76,16 @@ export function Workshop() {
 
   // Start take 2 when it opens, but only for someone who is here: browsers want a click before they allow sound.
   useEffect(() => {
-    if (!offersTake2 || take2StartedFor.current === assessmentId) return;
-    if (document.hidden || !navigator.userActivation?.hasBeenActive) return;
-    take2StartedFor.current = assessmentId;
-    void record(2);
+    if (!offersTake2) return;
+    const start = () => {
+      if (take2StartedFor.current === assessmentId || document.hidden || !navigator.userActivation?.hasBeenActive) return;
+      take2StartedFor.current = assessmentId;
+      video.current?.closest("section")?.scrollIntoView(); // they may be reading the certificate below
+      void record(2);
+    };
+    start();
+    document.addEventListener("visibilitychange", start); // or when they come back from another tab
+    return () => document.removeEventListener("visibilitychange", start);
   }, [offersTake2, assessmentId]);
 
   // Let go of the camera and microphone if the apprentice leaves mid-laugh.
@@ -262,7 +268,9 @@ export function Workshop() {
       </section>
 
       {assignment && attempt && <AssignmentReport assignment={assignment} attempt={attempt} />}
-      {assessment?.status === "issued" && <Certificate assessment={assessment} />}
+      {assessment?.status === "issued" && (
+        <Certificate assessment={assessment} progressReport={progress?.listeners["record-progress"]} />
+      )}
       {assessment?.status === "dismissed" && <Dismissal reason={assessment.dismissal} />}
 
       <UnderTheHood progress={progress} isReporting={isReporting} advice={advice} />

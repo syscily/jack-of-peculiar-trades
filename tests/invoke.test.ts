@@ -47,6 +47,11 @@ it("gives the certificate's event an id of its own, so a duplicate is ignored", 
   expect(announcement).toMatchObject({ name: "certificate.issued", id: `certificate-${assessmentId}` });
 });
 
+it("sends the listeners whose certificate it is, and the marks for each subject", async () => {
+  const { announcement } = await grade(answers);
+  expect(announcement.data).toMatchObject({ apprenticeId: "jack", deadpanScore: 0.93, straightFacePoints: 63, laughterPoints: 30 });
+});
+
 describe.each([
   ["runs out of retries", "The chair fell over."],
   ["runs out of time", "Timed out waiting for function to complete"],

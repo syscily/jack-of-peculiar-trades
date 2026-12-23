@@ -79,6 +79,10 @@ type CertificateIssued = {
   assessmentId: string;
   apprenticeId: string;
   deadpanScore: number;
+  /** Out of 70. */
+  straightFacePoints: number;
+  /** Out of 30. */
+  laughterPoints: number;
   verdict: string;
   keptStraightFace: boolean;
   /** What take 2 asks for, such as "louder". */

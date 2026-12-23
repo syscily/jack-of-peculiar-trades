@@ -1,4 +1,3 @@
-import { isLaughter } from "./laughter";
 import type { Laugh } from "./types";
 
 export const TAKE_MS = 5000;
@@ -6,7 +5,6 @@ export const TAKE_MS = 5000;
 /** The Deadpan Score is out of 100: mostly for not smiling, the rest for laughing. */
 export const FACE_POINTS = 70;
 export const LAUGH_POINTS = 30;
-export const SPEECH_CAP = 50;
 
 const QUIETEST_DB = -50;
 const LOUDEST_DB = -20;
@@ -15,11 +13,11 @@ const FULL_CONFIDENCE = 0.5;
 
 /**
  * How sure the panel is that it was a laugh, from 0 to 1. A recognized laugh gets at least half, because YAMNet is
- * shy about real ones, and one that sounded like speech gets nothing. Goes by loudness if YAMNet couldn't run.
+ * shy about real ones. Goes by loudness if YAMNet couldn't run. Anything else was dismissed before it got here.
  */
 export function laughCertainty(laugh: Laugh): number {
   if (laugh.laughConfidence === null) return round(clamp((laugh.loudDb - QUIETEST_DB) / (LOUDEST_DB - QUIETEST_DB)));
-  return isLaughter(laugh) ? round(0.5 + clamp(laugh.laughConfidence / FULL_CONFIDENCE) / 2) : 0;
+  return round(0.5 + clamp(laugh.laughConfidence / FULL_CONFIDENCE) / 2);
 }
 
 /** Points for a straight face, out of 70. */
@@ -32,10 +30,9 @@ export function laughPoints(certainty: number): number {
   return Math.round(LAUGH_POINTS * clamp(certainty));
 }
 
-/** The two added together, from 0 to 1. Talking with a straight face shouldn't score well, so speech is capped. */
+/** The two added together, from 0 to 1. */
 export function deadpanScore(certainty: number, maxSmile: number): number {
-  const points = facePoints(maxSmile) + laughPoints(certainty);
-  return (certainty === 0 ? Math.min(points, SPEECH_CAP) : points) / 100;
+  return (facePoints(maxSmile) + laughPoints(certainty)) / 100;
 }
 
 function clamp(value: number): number {

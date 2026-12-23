@@ -274,11 +274,8 @@ code {
   color: var(--oxblood);
 }
 
-.score-label {
-  display: block;
-  margin-top: 0.5rem;
-  font-size: 1rem;
-  color: var(--ink-soft);
+.score-number {
+  font-size: 2.5rem;
 }
 
 .verdict {
@@ -311,6 +308,60 @@ code {
   text-align: right;
 }
 
+.report-card {
+  width: 100%;
+  max-width: 28rem;
+  margin: 1.5rem auto 1rem;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.report-card th,
+.report-card td {
+  padding: 0.4rem 0.5rem 0.4rem 0;
+  font-weight: 400;
+  border-bottom: 1px solid var(--rule);
+}
+
+.report-card td {
+  white-space: nowrap;
+}
+
+.report-card thead th {
+  color: var(--brass);
+}
+
+.report-card th {
+  font-variant: small-caps;
+}
+
+.report-card .grade {
+  font-family: var(--display);
+  font-size: 1.6rem;
+  line-height: 1.2;
+  color: var(--oxblood);
+}
+
+.best {
+  font-family: var(--display);
+  font-size: 1.5rem;
+  color: var(--ok);
+}
+
+.progress-summary {
+  font-style: italic;
+}
+
+.comment-label {
+  margin: 1.5rem 0 0;
+  font-variant: small-caps;
+  color: var(--brass);
+}
+
+.comment-label + .verdict {
+  margin-top: 0.25rem;
+}
+
 .certificate .seal {
   margin-bottom: 0;
 }
@@ -338,22 +389,10 @@ code {
   font-size: 12px;
 }
 
-.timeline-key {
-  margin: 0;
+.timeline .lane-name {
+  fill: var(--ink);
+  font-size: 14px;
   font-variant: small-caps;
-}
-
-.timeline-key span::first-letter {
-  color: var(--laugh);
-}
-
-.timeline-key .smile::first-letter {
-  color: var(--smile);
-}
-
-.timeline-key span {
-  display: inline-block;
-  margin: 0 0.5rem;
 }
 
 .timeline .axis {
@@ -466,6 +505,7 @@ code {
 [data-status="completed"] > .step-status,
 [data-status="settled"] > .step-status,
 [data-status="done"] > .step-status,
+[data-status="saved"] > .step-status,
 [data-status="opened"] > .step-status,
 [data-status="batched"] > .step-status,
 [data-status="woke up"] > .step-status {

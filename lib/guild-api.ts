@@ -2,7 +2,7 @@ import { ADVICE_MS } from "./advice";
 import { getApprenticeId } from "./apprentice";
 import type { Practice } from "./practice";
 import { placeInLine } from "./queue";
-import type { AssessmentResponse, Evidence, LaughReport } from "./types";
+import type { AssessmentResponse, Evidence, HistoryResponse, LaughReport } from "./types";
 
 /** How often the page asks for news. */
 export const POLL_MS = 1000;
@@ -47,6 +47,12 @@ export async function submitAttempt(assessmentId: string, evidence: Evidence): P
 /** Null if the guild couldn't be reached this time; ask again later. */
 export async function fetchAssessment(assessmentId: string): Promise<AssessmentResponse | null> {
   const response = await fetch(`/api/assessments/${assessmentId}`, { cache: "no-store" }).catch(() => null);
+  return response?.ok ? response.json() : null;
+}
+
+/** The marks this apprentice got before this assessment. Null if the guild couldn't be reached. */
+export async function fetchHistory(assessmentId: string): Promise<HistoryResponse | null> {
+  const response = await fetch(`/api/assessments/${assessmentId}/history`, { cache: "no-store" }).catch(() => null);
   return response?.ok ? response.json() : null;
 }
 

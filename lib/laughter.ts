@@ -42,7 +42,7 @@ export function isLaughter({ laughConfidence }: Hearing): boolean {
   return laughConfidence !== null && laughConfidence >= LAUGH_THRESHOLD;
 }
 
-/** YAMNet mistakes some real laughs for speech, so those are graded, for fewer marks, rather than dismissed. */
-export function mightBeLaughter(hearing: Hearing): boolean {
-  return isLaughter(hearing) || hearing.laughConfidence === null || hearing.heardInstead === "Speech";
+/** Speech and music count. If the classifier couldn't run, nobody knows, so the take is graded. */
+export function isSomethingElse(hearing: Hearing): boolean {
+  return hearing.laughConfidence !== null && !isLaughter(hearing);
 }

@@ -69,7 +69,14 @@ describe("measureLaugh", () => {
 
   it("hears nothing in silence", () => {
     const nothing = { durationMs: 0, loudDb: -100, peakDb: -100, pitchHz: null };
-    expect(measureLaugh(frames(100, -100), 5000, -100)).toEqual(nothing);
+    const silence: Frame[] = frames(100, -100, null).map((frame) => ({ ...frame, peakDb: -100 }));
+    expect(measureLaugh(silence, 5000, -100)).toEqual(nothing);
+  });
+
+  it("remembers how loud a steady sound was, so it isn't mistaken for silence", () => {
+    const { durationMs, peakDb } = measureLaugh(frames(100, -31), 5000, -31);
+    expect(durationMs).toBe(0);
+    expect(peakDb).toBeGreaterThan(-45);
   });
 
   it("names a note only if there were enough of them", () => {

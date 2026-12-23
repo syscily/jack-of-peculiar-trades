@@ -1,9 +1,9 @@
 import { experiment, NonRetriableError } from "inngest";
 import { chooseAssignment, directionOf, type Strategy } from "@/lib/assignment";
 import { isLaughter } from "@/lib/laughter";
-import { deadpanScore, laughCertainty } from "@/lib/scoring";
+import { deadpanScore, facePoints, laughCertainty, laughPoints } from "@/lib/scoring";
 import { showStep } from "@/lib/show-step";
-import { biggestSmile, SMILE_THRESHOLD, smileTime } from "@/lib/smile";
+import { biggestSmile, SMILE_THRESHOLD } from "@/lib/smile";
 import { saveAssessment, saveStepStatus } from "@/lib/store";
 import { explainDismissal, whyUngradeable } from "@/lib/ungradeable";
 import { faultIn, parseEvidence, readEvidence } from "@/lib/validate";
@@ -97,7 +97,7 @@ export const gradeLaugh = inngest.createFunction(
     const { maxSmile } = await step.run("measure-smile", () =>
       showStep(assessmentId, "measure-smile", tries, async () => {
         const { smile: maxSmile, atMs: maxSmileAtMs } = biggestSmile(smile.smileTimeline);
-        await saveAssessment(assessmentId, { maxSmile, maxSmileAtMs, smileTimeMs: smileTime(smile.smileTimeline) });
+        await saveAssessment(assessmentId, { maxSmile, maxSmileAtMs });
         return { maxSmile, maxSmileAtMs };
       }),
     );
@@ -159,6 +159,8 @@ export const gradeLaugh = inngest.createFunction(
           assessmentId,
           apprenticeId,
           deadpanScore: score,
+          straightFacePoints: facePoints(maxSmile),
+          laughterPoints: laughPoints(strength),
           verdict,
           keptStraightFace: maxSmile < SMILE_THRESHOLD,
           direction: directionOf(assignment),

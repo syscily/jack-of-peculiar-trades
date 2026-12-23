@@ -28,11 +28,6 @@ export function faceTime(timeline: SmileReading[]): number {
   return timeWhere(timeline, () => true);
 }
 
-/** How much of the take was spent smiling. */
-export function smileTime(timeline: SmileReading[]): number {
-  return timeWhere(steady(timeline), ({ smile }) => smile >= SMILE_THRESHOLD);
-}
-
 /** Adds up the time from each matching reading to the next, leaving out gaps in the readings. */
 function timeWhere(timeline: SmileReading[], matches: (reading: SmileReading) => boolean): number {
   return timeline.slice(1).reduce((total, { atMs }, i) => {

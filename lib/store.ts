@@ -6,6 +6,7 @@ import type {
   Listener,
   ListenerReport,
   ListenerReports,
+  Marks,
   Reading,
   StepAttempts,
   StepStatus,
@@ -26,6 +27,7 @@ import type {
 type AssessmentFile = { assessment: Partial<Assessment>; steps: StepStatuses; attempts?: StepAttempts };
 
 const ONE_DAY = 60 * 60 * 24;
+const THIRTY_DAYS = 30 * ONE_DAY;
 
 /** Off unless set. Makes the clerk slow, so the turns can be watched in the Dev Server. */
 const SLOW_CLERK_MS = Number(process.env.SLOW_CLERK_MS ?? 0);
@@ -96,21 +98,27 @@ type FileAndNotes = { assessment: Assessment | null; steps: StepStatuses; attemp
 
 /** The file and everything kept beside it, or a null assessment if there's no such file. */
 export async function getFile(assessmentId: string): Promise<FileAndNotes> {
-  type Records = [AssessmentFile | null, AssessmentNotes | null, ListenerReport | null, ListenerReport | null];
+  type Report = ListenerReport | null;
+  type Records = [AssessmentFile | null, AssessmentNotes | null, Report, Report, Report];
   const keys = [
     fileKey(assessmentId),
     notesKey(assessmentId),
     listenerKey(assessmentId, "schedule-retake"),
     listenerKey(assessmentId, "tally-certificates"),
+    listenerKey(assessmentId, "record-progress"),
   ];
-  const [file, notes, retake, tally] = redis
+  const [file, notes, retake, tally, progress] = redis
     ? await redis.mget<Records>(...keys)
     : (keys.map((key) => memory().get(key) ?? null) as Records);
   return {
     assessment: file || notes ? ({ ...file?.assessment, ...notes } as Assessment) : null,
     steps: file?.steps ?? {},
     attempts: file?.attempts ?? {},
-    listeners: { ...(retake && { "schedule-retake": retake }), ...(tally && { "tally-certificates": tally }) },
+    listeners: {
+      ...(retake && { "schedule-retake": retake }),
+      ...(tally && { "tally-certificates": tally }),
+      ...(progress && { "record-progress": progress }),
+    },
   };
 }
 
@@ -133,6 +141,51 @@ async function addToSet(key: string, id: string): Promise<number> {
 
 async function sizeOfSet(key: string): Promise<number> {
   return redis ? redis.scard(key) : ((memory().get(key) as Set<string> | undefined)?.size ?? 0);
+}
+
+/** One apprentice's assessments, in the order they were issued. */
+const historyKey = (apprenticeId: string) => `progress:${apprenticeId}`;
+/** The marks for each of them, by assessment id. */
+const marksKey = (apprenticeId: string) => `progress-marks:${apprenticeId}`;
+
+type Entry = { assessmentId: string; issuedAt: number; marks: Marks };
+
+/** Adds one assessment to its apprentice's history. The first entry for an id stays, so adding it again changes nothing. */
+export async function saveToHistory(apprenticeId: string, assessmentId: string, issuedAt: number, marks: Marks): Promise<void> {
+  if (!redis) {
+    const history = (memory().get(historyKey(apprenticeId)) as Entry[] | undefined) ?? [];
+    if (history.some((entry) => entry.assessmentId === assessmentId)) return;
+    memory().set(historyKey(apprenticeId), [...history, { assessmentId, issuedAt, marks }]);
+    return;
+  }
+  // Marks first, so every assessment in the list has some. Each write restarts the 30 days.
+  await redis
+    .pipeline()
+    .hsetnx(marksKey(apprenticeId), assessmentId, marks)
+    .zadd(historyKey(apprenticeId), { nx: true }, { score: issuedAt, member: assessmentId })
+    .expire(marksKey(apprenticeId), THIRTY_DAYS)
+    .expire(historyKey(apprenticeId), THIRTY_DAYS)
+    .exec();
+}
+
+/** The marks this apprentice got before this assessment, oldest first. */
+export async function getHistory(apprenticeId: string, assessmentId: string): Promise<Marks[]> {
+  const history = await readHistory(apprenticeId);
+  const current = history.findIndex((entry) => entry.assessmentId === assessmentId);
+  return (current === -1 ? history : history.slice(0, current)).map(({ marks }) => marks);
+}
+
+async function readHistory(apprenticeId: string): Promise<Omit<Entry, "issuedAt">[]> {
+  if (!redis) {
+    const history = (memory().get(historyKey(apprenticeId)) as Entry[] | undefined) ?? [];
+    return history.toSorted((a, b) => a.issuedAt - b.issuedAt);
+  }
+  const [ids, marks] = await redis
+    .pipeline()
+    .zrange<string[]>(historyKey(apprenticeId), 0, -1)
+    .hgetall<Record<string, Marks>>(marksKey(apprenticeId))
+    .exec();
+  return ids.flatMap((assessmentId) => (marks?.[assessmentId] ? { assessmentId, marks: marks[assessmentId] } : []));
 }
 
 /** Notes that this apprentice has begun an assessment, and returns the id of their last one, if any. */

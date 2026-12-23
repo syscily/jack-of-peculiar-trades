@@ -45,6 +45,14 @@ export function tallyStatus({ assessment, listeners }: Progress): ListenerStatus
   return trouble(report) ?? { status: "running", about: "Counting your certificate." };
 }
 
+/** Where record-progress is. */
+export function progressStatus({ assessment, listeners }: Progress): ListenerStatus | null {
+  const report = listeners["record-progress"];
+  if (report?.status === "saved") return { status: "saved", about: "Saved to your own history, and no one else’s." };
+  if (assessment?.status !== "issued") return null;
+  return trouble(report) ?? { status: "running", about: "Adding this to your history." };
+}
+
 /** Where record-laugh-timeline is. A batch has no run until it closes, so this goes by what has been written. */
 export function timelineStatus({ assessment }: Pick<Progress, "assessment">, isReporting: boolean): ListenerStatus | null {
   const { received = 0, writes = 0 } = assessment?.timeline ?? {};

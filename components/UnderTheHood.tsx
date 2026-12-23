@@ -1,4 +1,13 @@
-import { attemptsNote, debounceStatus, priorityStatus, retakeStatus, tallyStatus, timelineStatus, wasReplaced } from "@/lib/progress";
+import {
+  attemptsNote,
+  debounceStatus,
+  priorityStatus,
+  progressStatus,
+  retakeStatus,
+  tallyStatus,
+  timelineStatus,
+  wasReplaced,
+} from "@/lib/progress";
 import type { AssessmentResponse } from "@/lib/types";
 
 type Step = { id: string; primitive: string; about: string; invokes?: { name: string; steps: Step[] } };
@@ -23,7 +32,7 @@ const GRADE_LAUGH: Step[] = [
   { id: "choose-coaching", primitive: "Agent evals", about: "An experiment: ask for the opposite, or for more?" },
   { id: "choose-assignment", primitive: "Durable step", about: "Finds your most extreme trait and sets take 2." },
   { id: "issue-certificate", primitive: "Durable step", about: "Signs and seals the result." },
-  { id: "announce-certificate", primitive: "Fan-out", about: "certificate.issued → schedule-retake, tally-certificates." },
+  { id: "announce-certificate", primitive: "Fan-out", about: "certificate.issued → schedule-retake, tally-certificates, record-progress." },
 ];
 
 /** And of inngest/functions/score-take-2.ts. */
@@ -51,6 +60,10 @@ export function UnderTheHood({ progress, isReporting, advice }: Props) {
   const tally = (progress && tallyStatus(progress)) ?? {
     status: "not started",
     about: "Adds your certificate to the guild’s count.",
+  };
+  const history = (progress && progressStatus(progress)) ?? {
+    status: "not started",
+    about: "Adds this to your own history, for the progress on your report card.",
   };
   const timeline = (progress && timelineStatus(progress, isReporting)) ?? {
     status: "not started",
@@ -81,16 +94,20 @@ export function UnderTheHood({ progress, isReporting, advice }: Props) {
       </p>
       <OneStep id="save-timeline" status={timeline.status} about={`Batching. ${timeline.about}`} />
       <p className="next-function">
-        One <code>certificate.issued</code> event starts both of the next two. Each runs, and retries, on its own.
+        One <code>certificate.issued</code> event starts all of the next three. Each runs, and retries, on its own.
       </p>
       <p>
         This one runs halftime: <code>schedule-retake</code>.
       </p>
       <OneStep id="halftime" status={retake.status} about={`Sleep and cancel. ${retake.about}`} />
       <p className="next-function">
-        And this one keeps count: <code>tally-certificates</code>.
+        This one keeps count: <code>tally-certificates</code>.
       </p>
       <OneStep id="count-certificate" status={tally.status} about={`Fan-out. ${tally.about}`} />
+      <p className="next-function">
+        And this one follows your progress: <code>record-progress</code>. You’re graded on your own curve.
+      </p>
+      <OneStep id="save-progress" status={history.status} about={`Fan-out. ${history.about}`} />
       <p className="next-function">
         When <code>grade-laugh</code> ends, it starts another to grade take 2: <code>score-take-2</code>.
       </p>

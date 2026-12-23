@@ -11,10 +11,6 @@ describe("laughCertainty", () => {
     expect(laughCertainty(hearty)).toBe(1);
   });
 
-  it("gives nothing for speech", () => {
-    expect(laughCertainty({ ...hearty, laughConfidence: 0 })).toBe(0);
-  });
-
   it("goes by loudness if the classifier couldn't run", () => {
     expect(laughCertainty({ ...hearty, laughConfidence: null, loudDb: -35 })).toBe(0.5);
   });
@@ -26,11 +22,6 @@ describe("deadpanScore", () => {
     expect(deadpanScore(1, 1)).toBe(0.3);
     expect(deadpanScore(0.54, 0)).toBe(0.86);
     expect(deadpanScore(1, 0.33)).toBe(0.77);
-  });
-
-  it("stops at 50 for speech", () => {
-    expect(deadpanScore(0, 0)).toBe(0.5);
-    expect(deadpanScore(0, 0.8)).toBe(0.14);
   });
 });
 

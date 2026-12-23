@@ -40,6 +40,9 @@ function isFinished({ assessment, steps, listeners }: AssessmentResponse): boole
   const take2IsOver = Boolean(assessment?.attempt) || steps["wait-for-attempt"] === "timed out";
   const tally = listeners["tally-certificates"]?.status;
   const isTallied = tally === "done" || tally === "failed";
-  const settled = assessment?.status === "dismissed" || (assessment?.status === "issued" && take2IsOver && isTallied);
+  const history = listeners["record-progress"]?.status;
+  const isRecorded = history === "saved" || history === "failed";
+  const isReported = assessment?.status === "issued" && take2IsOver && isTallied && isRecorded;
+  const settled = assessment?.status === "dismissed" || isReported;
   return settled && !Object.values(steps).includes("running");
 }

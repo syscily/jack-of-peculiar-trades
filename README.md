@@ -3,7 +3,7 @@
 *Master of none. Assessed on all.*
 
 A deadpan, earnest guild that offers exactly one trade: **laughing without smiling**. Press Start, laugh for
-five seconds while trying not to smile, and a panel grades you and issues a certificate. More trades coming never.
+five seconds while trying not to smile, and a panel grades you and issues a report card. More trades coming never.
 
 **Try it:** https://jack-of-peculiar-trades.vercel.app
 
@@ -50,8 +50,9 @@ numbers, every second ───▶  /api/assessments/[id]/evidence ──▶ lau
 polls every second ◀──────  /api/assessments/[id] ◀── store      announce-certificate ──▶ certificate.issued
                                                                  defer(…)
 
-                                                               Inngest: certificate.issued starts both of these
+                                                               Inngest: certificate.issued starts all three of these
                                                                tally-certificates: adds one to the count
+                                                               record-progress: adds to your own history
                                                                schedule-retake:
 Halftime, 10 s                                                   sleepUntil the stored wake time
 "I'm ready now" ─────────▶  /api/assessments/[id]/ready ─────▶ retake.started-early  (cancels it)
@@ -68,11 +69,27 @@ numbers only ────────────▶  /api/assessments/[id]/atte
 - **Deadpan Score** is out of 100: **70 for a straight face** (less your biggest smile, which MediaPipe's Face Landmarker
   reads about ten times a second) and **30 for how sure the panel is that you laughed**. Any recognized laugh gets at
   least 15 of those 30, since the classifier is so shy.
-- **Benefit of the doubt.** Some real laughs sound like speech to it, so speech is graded instead of dismissed, but
-  scores 50 at most. If the classifier can't load, the panel goes by loudness. Either way the certificate says
-  "Laughter unverified." The live meter only shows loudness; it's just for fun.
+- **Speech and music aren't graded.** Below that 0.02, the take is dismissed, and the guild says what it heard instead.
+  If the classifier can't load, the panel goes by loudness, and the certificate says "Laughter unverified." The live
+  meter only shows loudness; it's just for fun.
 - Keep your face in view for at least half of the take.
 - The countdown starts only once the panel is waiting. An event sent before a `waitForEvent` starts is missed.
+
+### The report card
+
+The certificate is a report card, with a letter for each subject and one overall. It only says what your take produced:
+
+- **Straight face (70%)** and **Laughter (30%)**. The trade is laughing without smiling, so the face counts most. Each
+  letter goes by that subject's own percentage, to the nearest whole one: 65 of 70 points is 93%, an A.
+- **The scale is the usual American one:** A+ from 97, A 93, A- 90, B+ 87, B 83, B- 80, C+ 77, C 73, C- 70, D 60, and F
+  below that. It's one small function, `letterGrade` in `lib/report-card.ts`.
+- **Progress** compares each subject with your last assessment, in points. Below it is how far you've come since your
+  first, and "Personal best!" if you've beaten every earlier score. On your first assessment, none of this appears.
+- **The timeline** has a lane for the laugh and one for the smile. Only the smile has a line it shouldn't cross.
+- **You're graded on your own curve:** your own history, never anyone else's. It's kept under this browser's
+  anonymous id, and forgotten 30 days after your last assessment.
+
+The card doesn't wait for your history. The progress appears once `record-progress` has saved it.
 
 ### Take 2, the assignment
 
@@ -105,7 +122,7 @@ Each one does a job for the one laugh being graded. The functions are in `innges
 | Debounce | The panel waits until you've finished laughing. The page reports every second, and each report restarts a clock. After 2 quiet seconds (`period`), or once 15 seconds are up (`timeout`), the function runs with the last report only. That's why every report covers the whole laugh so far. Each assessment has its own clock (`key`). If you close the tab mid-laugh, your last report is still judged | `debounce` in `finish-laugh.ts`; the reports are in `lib/reports.ts` |
 | Batching | Records how the laugh went, second by second, for the timeline on your certificate. The page's reports are saved 5 at a time (`maxSize`), or after 5 seconds (`timeout`), in one write per batch. Each assessment has its own batch (`key`). It's a separate function from debounce because the two can't be combined, and they want opposite things: debounce keeps only the last report, and batching keeps them all | `batchEvents` in `record-laugh-timeline.ts`; merging is in `lib/timeline.ts` |
 | Concurrency keys | One clerk per assessment file: only one step at a time, from any function, touches a given assessment. Different assessments run in parallel | `ONE_CLERK` in `inngest/concurrency.ts`, shared by six functions; see [Concurrency keys, in full](#concurrency-keys-in-full) |
-| Fan-out | One `certificate.issued` event starts two functions, halftime and the tally. Each runs and retries on its own | `announce-certificate` in `grade-laugh.ts` starts `schedule-retake.ts` and `tally-certificates.ts`; see [Fan-out, in full](#fan-out-in-full) |
+| Fan-out | One `certificate.issued` event starts three functions: halftime, the tally and your progress. Each runs and retries on its own | `announce-certificate` in `grade-laugh.ts` starts `schedule-retake.ts`, `tally-certificates.ts` and `record-progress.ts`; see [Fan-out, in full](#fan-out-in-full) |
 | Sleep and cancel | Halftime. After your certificate, `schedule-retake` stores a wake time 10 seconds away and uses `sleepUntil` to pause until then, so a refresh rejoins the same countdown. "I'm ready now" cancels it (`match` on the assessment), and so does starting over (`if` on the apprentice). Starting over also cancels a grading run you abandoned, and gives up your old place in line | `sleepUntil` and `cancelOn` in `schedule-retake.ts`; `cancelOn` in `grade-laugh.ts` and `seat-apprentice.ts` |
 
 ## Durable steps, in full
@@ -122,6 +139,7 @@ the size of the set.
 | Side effect | Why it's safe to repeat |
 | --- | --- |
 | `count-certificate` | Adds the assessment's id to a set, and a set holds each id once |
+| `save-progress` | History is kept by assessment id, and the first entry for an id stays |
 | Saving to the assessment file (every step that shows its progress) | Sets fields to a value, and never adds to one |
 | `save-timeline` | The timeline remembers which runs it has saved, and skips a repeat |
 | `note-wake-time`, `pick-halftime-speech` | The time and the speech may change, but the last one saved is the one that's used |
@@ -137,7 +155,7 @@ A flaky save is worth retrying. A recording of music is not. So there are two ki
 
 | What went wrong | Kind | What happens |
 | --- | --- | --- |
-| It wasn't laughter: music, a dog, silence | Can never pass | `NonRetriableError`: 1 attempt, no retries |
+| It wasn't laughter: speech, music, a dog, silence, or nothing louder than the room | Can never pass | `NonRetriableError`: 1 attempt, no retries |
 | A face in view for less than half the take | Can never pass | The same |
 | Missing or broken data | Can never pass | The same, and the error's `cause` names the field that was wrong |
 | Storage or the network stumbled | Might pass next time | An ordinary error: `grade-laugh` gives each step up to 5 attempts, waiting between them |
@@ -200,11 +218,13 @@ month. Without a throttle, a crowd could spend that in minutes, and the guild wo
 | The page asking for news, about once a second (`MGET`) | 35 |
 | Checking the file when the page sends something | 7 |
 | The tally, and remembering your last visit | 7 |
-| **Total, with both takes** | **about 125** |
+| Saving your history, and reading it once for the report card | 8 |
+| **Total, with both takes** | **about 133** |
 
-These are our own measurements. At 20 starts a minute, that's about 2,500 commands a minute, so a nonstop flood would
-need a little over 3 hours to use up the month: about 4,000 assessments. If everyone wandered off after take 1, it would
-be about 2 hours, because the page keeps asking until take 2 expires (about 220 commands).
+The history row is counted from the code, and the rest are our own measurements. At 20 starts a minute, that's about
+2,700 commands a minute, so a nonstop flood would need about 3 hours to use up the month: about 3,750 assessments. If
+everyone wandered off after take 1, it would be about 2 hours, because the page keeps asking until take 2 expires (about
+230 commands).
 
 - **`limit: 20`, `period: "1m"`** let in 20 a minute, spread out: one every 3 seconds.
 - **`burst: 5`** adds a little extra room, so a small crowd doesn't have to line up. After a quiet spell, 25 can start
@@ -266,6 +286,7 @@ export const ONE_CLERK = { scope: "env", key: "event.data.assessmentId", limit: 
 ```
 
 They are `grade-laugh`, `panel-chair`, `record-laugh-timeline`, `record-dismissal`, `schedule-retake` and `score-take-2`.
+`tally-certificates` and `record-progress` don't need the clerk, because they never write to the file.
 
 - **`key`** gives each assessment its own clerk. **`scope: "env"`** makes the functions share that clerk; without it, each
   function would have its own.
@@ -296,30 +317,34 @@ another, and all 5 readings in the third.
 
 ## Fan-out, in full
 
-One `certificate.issued` event starts two functions: `schedule-retake` runs halftime, and `tally-certificates` keeps the
-guild's running count. `grade-laugh` sends it in its `announce-certificate` step.
+One `certificate.issued` event starts three functions. `grade-laugh` sends it in its `announce-certificate` step.
+
+- `schedule-retake` runs halftime.
+- `tally-certificates` keeps the guild's running count.
+- `record-progress` adds your marks to your own history, for the progress on your report card. It's your own curve only:
+  the history is kept per apprentice, and nothing compares two of them.
 
 The event has an `id`, `certificate-` plus the assessment's own id. If it's ever sent twice, Inngest ignores the second
-one for 24 hours, so neither function starts again.
+one for 24 hours, so none of the three starts again.
 
 It's split this way because:
 
-- **Each retries on its own.** If the tally stumbles, halftime carries on, and the other way around. "Under the hood"
-  shows each one's own status.
-- **Each is safe to retry.** The tally is a set of ids, so counting one again changes nothing. Halftime saves its wake
-  time first, so a later retry keeps the same countdown.
-- **Grading finishes sooner.** `grade-laugh` doesn't wait for a countdown or a count.
+- **Each retries on its own.** If the tally stumbles, halftime and your progress carry on, and the same goes for the
+  others. "Under the hood" shows each one's own status.
+- **Each is safe to retry.** The tally is a set of ids, so counting one again changes nothing. History is kept by id
+  too. Halftime saves its wake time first, so a later retry keeps the same countdown.
+- **Grading finishes sooner.** `grade-laugh` doesn't wait for a countdown, a count or your history.
 - **A new reaction doesn't touch grading.** Another function would only need to listen for the same event, which carries
   all that its listeners need.
 
-`pnpm clerk`, above, issues two certificates. In the Runs tab, look for one `schedule-retake` run and one
-`tally-certificates` run for each.
+`pnpm clerk`, above, issues two certificates. In the Runs tab, look for one run each of `schedule-retake`,
+`tally-certificates` and `record-progress` for both.
 
 ## Files
 
 | Path | What it does |
 | --- | --- |
-| `inngest/` | The client, the events, the shared clerk and the nine functions |
+| `inngest/` | The client, the events, the shared clerk and the ten functions |
 | `app/api/` | Serves Inngest; starts an assessment, accepts evidence, reports progress |
 | `components/Workshop.tsx` | The assessment, from Start to certificate |
 | `lib/senses.ts` | Opens the camera and microphone, and takes readings from both |
@@ -329,13 +354,14 @@ It's split this way because:
 | `public/models/yamnet.tflite` | The sound classifier, by Google (Apache 2.0) |
 | `lib/ungradeable.ts` | What can never be graded, and how the guild puts it |
 | `lib/scoring.ts`, `lib/verdict.ts` | Take 1's marks and the panel's words |
+| `lib/report-card.ts`, `components/Certificate.tsx` | The letter grades, the progress since last time, and the card itself |
 | `lib/assignment.ts` | Choosing the assignment, and grading take 2 |
 | `lib/halftime.ts`, `lib/progress.ts` | The coach's speeches and the countdown; what "Under the hood" says about each function |
 | `lib/practice.ts`, `lib/advice.ts` | What this browser remembers about your last take, and the advice after a smile |
 | `lib/queue.ts` | Whether a new assessment is starting, in line or expired |
 | `lib/timeline.ts`, `components/LaughTimeline.tsx` | The second-by-second readings, and the chart on the certificate |
-| `lib/listeners.ts` | How halftime and the tally each report their own trouble |
-| `lib/store.ts` | What the guild remembers, for 24 hours (the tally is kept for good): Upstash Redis, or memory in local dev |
+| `lib/listeners.ts` | How halftime, the tally and your progress each report their own trouble |
+| `lib/store.ts` | What the guild remembers, for 24 hours (your history for 30 days, and the tally for good): Upstash Redis, or memory in local dev |
 
 ## Checks
 

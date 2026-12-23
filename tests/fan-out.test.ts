@@ -4,11 +4,11 @@ import { functions } from "@/inngest/functions";
 import { reportListener } from "@/lib/listeners";
 import { countCertificate, getFile } from "@/lib/store";
 
-it("one certificate starts exactly two of the functions the app serves", () => {
+it("one certificate starts exactly three of the functions the app serves", () => {
   const listensFor = (event: string) => (fn: (typeof functions)[number]) =>
     (fn.opts.triggers as { event: string }[]).some((trigger) => trigger.event === event);
   const listeners = functions.filter(listensFor(certificateIssued.name));
-  expect(listeners.map((fn) => fn.id())).toEqual(["schedule-retake", "tally-certificates"]);
+  expect(listeners.map((fn) => fn.id())).toEqual(["schedule-retake", "tally-certificates", "record-progress"]);
 });
 
 describe("the tally", () => {

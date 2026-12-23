@@ -63,7 +63,6 @@ export type Assessment = {
   maxSmile?: number;
   /** When the biggest smile happened, in ms from the start of the take. */
   maxSmileAtMs?: number;
-  smileTimeMs?: number;
   deadpanScore?: number;
   verdict?: string;
   assignment?: Assignment;
@@ -98,14 +97,17 @@ export type StepAttempts = Record<string, number>;
 export type Tries = { attempt: number; maxAttempts?: number };
 
 /** The functions that certificate.issued starts. */
-export type Listener = "schedule-retake" | "tally-certificates";
+export type Listener = "schedule-retake" | "tally-certificates" | "record-progress";
 
 /** The guild's running count. */
 export type Tally = { laughs: number; straightFaces: number };
 
-/** What a listener says about itself. Each has its own, so one's trouble never shows up on the other. */
+/** One assessment's points: overall out of 100, the face out of 70 and the laugh out of 30. */
+export type Marks = { overall: number; straightFace: number; laughter: number };
+
+/** What a listener says about itself. Each has its own, so one's trouble never shows up on the others. */
 export type ListenerReport =
-  | { status: "retrying" | "recovered" | "failed" }
+  | { status: "retrying" | "recovered" | "failed" | "saved" }
   | ({ status: "done" } & Tally);
 
 export type ListenerReports = Partial<Record<Listener, ListenerReport>>;
@@ -117,3 +119,6 @@ export type AssessmentResponse = {
   attempts: StepAttempts;
   listeners: ListenerReports;
 };
+
+/** What GET /api/assessments/[id]/history returns: the same apprentice's earlier marks, oldest first. */
+export type HistoryResponse = { earlier: Marks[] };

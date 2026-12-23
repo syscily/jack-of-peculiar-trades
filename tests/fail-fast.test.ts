@@ -18,12 +18,15 @@ const { laughConfidence: _, ...unclassified } = laugh;
 
 const BROKEN = ["missing or broken data", "Part of that take went missing. The guild can't grade what never arrived."];
 const SILENCE = ["silence", "Silence is not a laugh."];
+const TOO_LOUD = ["nothing louder than the room", "The room was as loud as you were. Try somewhere quieter, or laugh over it."];
 const NO_FACE = ["no face in view", "We need to see you not smiling. Please keep your face in view."];
 const ungradeable = [
   ["music", { laugh: music, smile }, "sounded like music", "That sounded like music. The guild only grades laughter."],
   ["music that never stops", { laugh: { ...music, durationMs: 0 }, smile }, "sounded like music", "That sounded like music. The guild only grades laughter."],
+  ["speech", { laugh: { ...laugh, laughConfidence: 0 }, smile }, "sounded like speech", "That sounded like speech. The guild only grades laughter."],
   ["an unnamed sound", { laugh: { ...music, heardInstead: null }, smile }, "not laughter", "That didn't sound like a laugh. The guild only grades laughter."],
   ["silence", { laugh: { ...laugh, durationMs: 0, loudDb: -100, peakDb: -100 }, smile }, ...SILENCE],
+  ["a laugh no louder than the room", { laugh: { ...laugh, durationMs: 0, loudDb: -100 }, smile }, ...TOO_LOUD],
   ["a take too short to be a laugh", { laugh: { ...laugh, durationMs: 150 }, smile }, ...SILENCE],
   ["no face", { laugh, smile: { maxSmile: 0, smileTimeline: [] } }, ...NO_FACE],
   ["a face for less than half of it", { laugh, smile: facingUntil(2000) }, ...NO_FACE],
@@ -35,7 +38,6 @@ const ungradeable = [
 const gradeable: [string, { laugh: unknown; smile: unknown }][] = [
   ["a laugh with a face", { laugh, smile }],
   ["a laugh it's barely sure of", { laugh: { ...music, laughConfidence: 0.02 }, smile }],
-  ["anything that sounded like speech", { laugh: { ...laugh, laughConfidence: 0 }, smile }],
   ["a sound that couldn't be classified", { laugh: { ...laugh, laughConfidence: null, heardInstead: null }, smile }],
   ["a face for just over half of it", { laugh, smile: facingUntil(3000) }],
 ];

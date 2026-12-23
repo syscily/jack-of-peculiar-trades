@@ -3,6 +3,7 @@ import { gradeLaugh } from "./grade-laugh";
 import { panelChair } from "./panel-chair";
 import { recordDismissal } from "./record-dismissal";
 import { recordLaughTimeline } from "./record-laugh-timeline";
+import { recordProgress } from "./record-progress";
 import { scheduleRetake } from "./schedule-retake";
 import { scoreTake2 } from "./score-take-2";
 import { seatApprentice } from "./seat-apprentice";
@@ -18,5 +19,6 @@ export const functions = [
   panelChair,
   scheduleRetake,
   tallyCertificates,
+  recordProgress,
   scoreTake2,
 ];
