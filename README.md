@@ -101,7 +101,8 @@ The page doesn't wait for your history. The progress appears once `record-progre
 ### Trial 2, the protocol adjustment
 
 A master can laugh any way on command. So the Lab finds the most extreme thing about Trial 1 (loudness, length or
-pitch) and asks you to change it, still without smiling.
+pitch) and asks you to change it, still without smiling. For example: "Asked to make your laugh shorter:
+target 1.7 s (Trial 1: 3.5 s)." It's chosen once, in `choose-assignment`, and everything after that reads the recorded one.
 
 - Every adjustment has a target: 6 dB louder or quieter, which is easy to hear, twice or half as long, half as high
   again or a third lower. It's always back towards ordinary, and never a loudness the microphone can't tell.
@@ -413,6 +414,7 @@ It's split this way because:
 | `lib/scoring.ts`, `lib/verdict.ts` | Take 1's marks and the panel's words |
 | `lib/report-card.ts`, `components/Certificate.tsx` | The letter grades, the progress since last time, and the card itself |
 | `lib/assignment.ts` | Choosing the assignment, and grading take 2 |
+| `lib/protocol-copy.ts` | The only place that puts the assignment into words |
 | `lib/halftime.ts`, `lib/progress.ts` | The coach's tips and the countdown; what "Instrument log" says about each function |
 | `lib/practice.ts`, `lib/priority.ts`, `lib/advice.ts` | What this browser remembers about your last take, what that does to your place in line, and the advice after a smile |
 | `lib/queue.ts` | Whether a new assessment is starting, in line or expired |
