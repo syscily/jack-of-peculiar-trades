@@ -16,6 +16,6 @@ export const finishLaugh = inngest.createFunction(
   },
   async ({ event, step }) => {
     // Safe to repeat: the panel waits for one of these, and nothing hears a second.
-    await step.sendEvent("submit-final-take", evidenceSubmitted.create(finalTake(event.data)));
+    await step.sendEvent("submit-final-take", evidenceSubmitted.create({ ...finalTake(event.data), lastReportAt: event.ts }));
   },
 );

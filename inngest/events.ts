@@ -17,9 +17,12 @@ export const assessmentStarted = eventType("assessment.started", {
   schema: staticSchema<AssessmentStarted>(),
 });
 
+/** startedAt: when assessment.started was sent, so the Instrument log can say how long they waited. */
+type AssessmentOpened = AssessmentStarted & { startedAt?: number };
+
 /** Sent by seat-apprentice when it is their turn. */
 export const assessmentOpened = eventType("assessment.opened", {
-  schema: staticSchema<AssessmentStarted>(),
+  schema: staticSchema<AssessmentOpened>(),
 });
 
 type LaughReported = {
@@ -45,6 +48,8 @@ type EvidenceSubmitted = {
   /** Straight from the browser. The check-evidence step decides whether to believe it. */
   laugh: unknown;
   smile: unknown;
+  /** When its last report was sent, for the Instrument log. */
+  lastReportAt?: number;
 };
 
 /** Sent when the laugh is over, with the evidence from its last report. */

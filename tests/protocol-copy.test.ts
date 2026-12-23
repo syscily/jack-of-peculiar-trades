@@ -6,9 +6,9 @@ import { ProtocolCard } from "@/components/ProtocolCard";
 import { UnderTheHood } from "@/components/UnderTheHood";
 import { gradeLaugh } from "@/inngest/functions/grade-laugh";
 import type { Assignment } from "@/lib/assignment";
+import { choseProtocol, type LogEntry } from "@/lib/instrument-log";
 import { describeProtocol } from "@/lib/protocol-copy";
 import { getFile } from "@/lib/store";
-import type { Assessment } from "@/lib/types";
 
 const FALLBACK = "Asked to adjust one thing for Trial 2.";
 const shorter: Assignment = { trait: "length", before: 3500, target: 1700 };
@@ -18,14 +18,8 @@ const miss = { after: 2000, reached: false, smiledAtMs: null, hit: false };
 
 const text = (element: Parameters<typeof renderToStaticMarkup>[0]) =>
   renderToStaticMarkup(element).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
-const log = (assessment: Partial<Assessment>) =>
-  text(
-    createElement(UnderTheHood, {
-      progress: { assessment: { assessmentId: "a", status: "issued", ...assessment }, steps: {}, attempts: {}, listeners: {} },
-      isReporting: false,
-      advice: null,
-    }),
-  );
+const log = (entries: LogEntry[]) =>
+  text(createElement(UnderTheHood, { progress: { assessment: null, steps: {}, attempts: {}, listeners: {}, log: entries } }));
 
 describe("describeProtocol", () => {
   it.each<[Assignment, string, string, string]>([
@@ -57,8 +51,8 @@ describe("what the trainee was asked to do", () => {
   });
 
   it("is in the instrument log once it's been chosen", () => {
-    expect(log({ assignment: shorter })).toContain(ASKED);
-    expect(log({ status: "grading" })).not.toContain("Asked to");
+    expect(log([{ at: "2026-12-23T12:00:00.000Z", ...choseProtocol(shorter) }])).toContain(ASKED);
+    expect(log([])).not.toContain("Asked to");
   });
 });
 
@@ -76,10 +70,6 @@ describe("a record with no protocol", () => {
     expect(card).toContain("Face Held");
     expect(card).not.toMatch(/Hz|dB|\d s/);
     expect(text(createElement(AssignmentReport, { message: "The Lab notes your absence." }))).toContain(FALLBACK);
-  });
-
-  it("says so in the instrument log", () => {
-    expect(log({})).toContain(FALLBACK);
   });
 });
 

@@ -1022,82 +1022,67 @@ code {
   margin-bottom: 0.75rem;
 }
 
-.steps .failure {
-  color: var(--ink);
-  font-weight: 600;
+.panel h3 {
+  margin: 1.25rem 0 0.5rem;
+  font-size: 1rem;
 }
 
-.panel > .next-function {
-  margin-top: 1.25rem;
-}
-
-.steps {
+.log {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.steps li {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 1rem;
+.log li {
+  display: grid;
+  grid-template-columns: 6.5rem 9.5rem 1fr;
+  gap: 0.25rem 1rem;
+  align-items: baseline;
   padding: 0.5rem 0;
   border-top: 1px solid var(--rule);
 }
 
-.steps li:has(> .invoked) {
-  flex-wrap: wrap;
-}
-
-.steps li:has(> .invoked) > div:first-child {
-  flex: 1;
-}
-
-.steps .invoked {
-  flex-basis: 100%;
-  padding-left: 1rem;
-  border-left: 2px solid var(--rule);
-}
-
-.steps p {
-  font-size: 0.9375rem;
-  color: var(--ink-soft);
-}
-
-.step-status {
-  flex-shrink: 0;
+.log time,
+.log code {
   font-family: var(--mono);
   font-size: 0.8125rem;
   color: var(--ink-soft);
 }
 
-[data-status="running"] > .step-status,
-[data-status="waiting"] > .step-status,
-[data-status="sleeping"] > .step-status,
-[data-status="held"] > .step-status,
-[data-status="retrying"] > .step-status,
-[data-status="unavailable"] > .step-status {
+.log p {
+  font-size: 0.9375rem;
+}
+
+.pill {
+  justify-self: start;
+  padding: 0.125rem 0.625rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  white-space: nowrap;
   color: var(--laugh);
-  font-weight: 500;
+  border: 1px solid var(--laugh);
+  border-radius: 999px;
 }
 
-[data-status="completed"] > .step-status,
-[data-status="settled"] > .step-status,
-[data-status="done"] > .step-status,
-[data-status="saved"] > .step-status,
-[data-status="opened"] > .step-status,
-[data-status="batched"] > .step-status,
-[data-status="woke up"] > .step-status {
-  color: var(--ink);
+.log.not-yet li {
+  grid-template-columns: 9.5rem 1fr;
 }
 
-[data-status="failed"] > .step-status,
-[data-status="failed fast"] > .step-status,
-[data-status="timed out"] > .step-status {
-  color: var(--ink);
-  font-weight: 500;
-  text-decoration: underline;
+.not-yet p,
+.not-yet .pill {
+  color: var(--ink-soft);
+  border-color: var(--rule);
+}
+
+@media (max-width: 40rem) {
+  .log li {
+    grid-template-columns: auto 1fr;
+  }
+
+  .log li > div,
+  .log.not-yet p {
+    grid-column: 1 / -1;
+  }
 }
 
 /* On a phone, the button goes right under the camera, so whoever presses it can see their face and the cue. */

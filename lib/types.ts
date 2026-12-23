@@ -1,4 +1,5 @@
 import type { Assignment, Attempt } from "./assignment";
+import type { LogEntry } from "./instrument-log";
 import type { SmileReading } from "./smile";
 
 /** What the microphone measured. No audio ever leaves the page, only these numbers. */
@@ -94,7 +95,7 @@ export type StepStatuses = Record<string, StepStatus>;
 export type StepAttempts = Record<string, number>;
 
 /** Inngest's own count: attempt is 0 the first time. */
-export type Tries = { attempt: number; maxAttempts?: number };
+export type Tries = { attempt: number; maxAttempts?: number; runId?: string };
 
 /** The functions that certificate.issued starts. */
 export type Listener = "schedule-retake" | "tally-certificates" | "record-progress";
@@ -118,6 +119,8 @@ export type AssessmentResponse = {
   steps: StepStatuses;
   attempts: StepAttempts;
   listeners: ListenerReports;
+  /** The Instrument log. Left out by the oldest sessions. */
+  log?: LogEntry[];
 };
 
 /** What GET /api/assessments/[id]/history returns: the same apprentice's earlier marks, oldest first. */

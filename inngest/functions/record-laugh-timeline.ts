@@ -1,3 +1,5 @@
+import { batched } from "@/lib/instrument-log";
+import { noteInLog } from "@/lib/note-in-log";
 import { saveReadings } from "@/lib/store";
 import { readReading } from "@/lib/validate";
 import { inngest } from "../client";
@@ -13,9 +15,12 @@ export const recordLaughTimeline = inngest.createFunction(
     batchEvents: { maxSize: 5, timeout: "5s", key: "event.data.assessmentId" },
     concurrency: ONE_CLERK,
   },
-  async ({ events, step, runId }) => {
+  async ({ events, step, runId, attempt }) => {
     const { assessmentId } = events[0].data; // the key means they all share one
     const readings = events.flatMap(({ data }) => readReading(data.reading) ?? []);
-    await step.run("save-timeline", () => saveReadings(assessmentId, runId, readings));
+    await step.run("save-timeline", async () => {
+      await saveReadings(assessmentId, runId, readings);
+      await noteInLog(assessmentId, { runId, stepId: "save-timeline", attempt }, batched(events.length));
+    });
   },
 );

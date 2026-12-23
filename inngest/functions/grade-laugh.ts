@@ -1,7 +1,25 @@
 import { experiment, NonRetriableError } from "inngest";
 import { chooseAssignment, directionOf } from "@/lib/assignment";
 import { GENERIC_TIPS, pickTip, TAILORED_TIPS } from "@/lib/halftime";
+import {
+  askedBoard,
+  between,
+  choseProtocol,
+  drewNote,
+  failedFast,
+  type Finding,
+  frontDoor,
+  heardLaughter,
+  laughArrived,
+  measuredLaugh,
+  measuredSmile,
+  nothingArrived,
+  oneClerk,
+  scoredTrial1,
+  settled,
+} from "@/lib/instrument-log";
 import { isLaughter } from "@/lib/laughter";
+import { noteInLog } from "@/lib/note-in-log";
 import { deadpanScore, facePoints, laughCertainty, laughPoints } from "@/lib/scoring";
 import { showStep } from "@/lib/show-step";
 import { biggestSmile, SMILE_THRESHOLD } from "@/lib/smile";
@@ -38,13 +56,16 @@ export const gradeLaugh = inngest.createFunction(
       );
     },
   },
-  async ({ event, step, group, defer, attempt, maxAttempts }) => {
+  async ({ event, step, group, defer, runId, attempt, maxAttempts }) => {
     const { assessmentId, apprenticeId } = event.data;
-    const tries = { attempt, maxAttempts };
+    const tries = { attempt, maxAttempts, runId };
+    const note = (stepId: string, ...findings: Finding[]) => noteInLog(assessmentId, { ...tries, stepId }, ...findings);
 
     // Durable step: once this succeeds its result is saved, and retries skip past it.
     await step.run("open-assessment", () =>
       showStep(assessmentId, "open-assessment", tries, async () => {
+        // What the front door did is written here, because seat-apprentice has no step of its own to do it in.
+        await note("open-assessment", ...frontDoor(event.data, between(event.data.startedAt, event.ts)), oneClerk());
         await saveAssessment(assessmentId, { assessmentId, apprenticeId, status: "waiting" });
         await saveStepStatus(assessmentId, "wait-for-evidence", "waiting");
       }),
@@ -59,6 +80,7 @@ export const gradeLaugh = inngest.createFunction(
 
     if (!submitted) {
       await step.run("send-panel-home", async () => {
+        await note("send-panel-home", nothingArrived("laugh", between(event.ts, Date.now())));
         await saveStepStatus(assessmentId, "wait-for-evidence", "timed out");
         await saveAssessment(assessmentId, {
           status: "dismissed",
@@ -79,6 +101,13 @@ export const gradeLaugh = inngest.createFunction(
       await saveStepStatus(assessmentId, "wait-for-evidence", "completed");
       return showStep(assessmentId, "check-evidence", tries, async () => {
         const reason = whyUngradeable(submitted.data);
+        await note(
+          "check-evidence",
+          laughArrived(between(event.ts, submitted.ts)),
+          settled(between(submitted.data.lastReportAt, submitted.ts)),
+          ...(heard && heard.laughConfidence !== null ? [heardLaughter(isLaughter(heard))] : []),
+          ...(reason ? [failedFast(explainDismissal(reason), attempt)] : []),
+        );
         // Without this, Inngest would retry 4 more times (5 attempts in total), and the music would still be music.
         if (reason) throw new NonRetriableError(reason, { cause: faultIn(submitted.data) });
         const evidence = parseEvidence(submitted.data);
@@ -91,6 +120,7 @@ export const gradeLaugh = inngest.createFunction(
       showStep(assessmentId, "measure-laugh", tries, async () => {
         const result = laughCertainty(laugh);
         await saveAssessment(assessmentId, { laughCertainty: result });
+        await note("measure-laugh", measuredLaugh(result));
         return result;
       }),
     );
@@ -99,6 +129,7 @@ export const gradeLaugh = inngest.createFunction(
       showStep(assessmentId, "measure-smile", tries, async () => {
         const { smile: maxSmile, atMs: maxSmileAtMs } = biggestSmile(smile.smileTimeline);
         await saveAssessment(assessmentId, { maxSmile, maxSmileAtMs });
+        await note("measure-smile", measuredSmile(maxSmile, maxSmileAtMs));
         return { maxSmile, maxSmileAtMs };
       }),
     );
@@ -139,6 +170,12 @@ export const gradeLaugh = inngest.createFunction(
       return showStep(assessmentId, "choose-assignment", tries, async () => {
         const result = chooseAssignment(laugh);
         await saveAssessment(assessmentId, { assignment: result });
+        await note(
+          "choose-assignment",
+          choseProtocol(result),
+          askedBoard(chairStatus === "completed"),
+          scoredTrial1(score, maxSmile < SMILE_THRESHOLD),
+        );
         return result;
       });
     });
@@ -147,6 +184,7 @@ export const gradeLaugh = inngest.createFunction(
       showStep(assessmentId, "halftime-tip", tries, async () => {
         const result = pickTip(tips);
         await saveAssessment(assessmentId, { tip: result });
+        await note("halftime-tip", drewNote());
         return result;
       });
 

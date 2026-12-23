@@ -5,6 +5,8 @@ import type { AssessmentResponse } from "@/lib/types";
 
 /** A little longer than the scorer waits for take 2. */
 const GIVE_UP_MS = 180_000;
+/** The last entries in the Instrument log are written just after the session finishes, so the page looks once more. */
+const LAST_LOOK_MS = 3_000;
 
 /** Follows an assessment until the panel is done with it, take 2 included. */
 export function useAssessmentProgress(assessmentId: string | null): AssessmentResponse | null {
@@ -16,13 +18,15 @@ export function useAssessmentProgress(assessmentId: string | null): AssessmentRe
     const startedAt = Date.now();
     let stopped = false;
     let timer: ReturnType<typeof setTimeout>;
+    let isLastLook = false;
 
     const poll = async () => {
       const next = await fetchAssessment(assessmentId);
       if (stopped) return;
       if (next) setProgress(next);
-      if ((next && isFinished(next)) || Date.now() - startedAt > GIVE_UP_MS) return;
-      timer = setTimeout(poll, POLL_MS);
+      if (isLastLook || Date.now() - startedAt > GIVE_UP_MS) return;
+      isLastLook = Boolean(next && isFinished(next));
+      timer = setTimeout(poll, isLastLook ? LAST_LOOK_MS : POLL_MS);
     };
     void poll();
 

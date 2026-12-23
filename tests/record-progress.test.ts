@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET } from "@/app/api/assessments/[id]/history/route";
 import { recordProgress } from "@/inngest/functions/record-progress";
-import { progressStatus } from "@/lib/progress";
 import { getFile, getHistory, saveAssessment, saveToHistory } from "@/lib/store";
 
 type Handler = { fn: (context: object) => Promise<unknown> };
@@ -103,16 +102,5 @@ describe("in Redis", () => {
       ["expire", "progress-marks:jack", month],
       ["expire", "progress:jack", month],
     ]);
-  });
-});
-
-describe("progressStatus", () => {
-  const issued = { assessment: { assessmentId: "a", status: "issued" as const }, listeners: {} };
-
-  it("follows the listener from certificate to saved", () => {
-    expect(progressStatus({ assessment: null, listeners: {} })).toBeNull();
-    expect(progressStatus(issued)?.status).toBe("running");
-    expect(progressStatus({ ...issued, listeners: { "record-progress": { status: "retrying" } } })?.status).toBe("retrying");
-    expect(progressStatus({ ...issued, listeners: { "record-progress": { status: "saved" } } })?.status).toBe("saved");
   });
 });

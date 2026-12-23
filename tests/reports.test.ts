@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Frame } from "@/lib/audio";
-import { debounceStatus } from "@/lib/progress";
 import { finalTake, measureTake, reportEverySecond, reportSoFar } from "@/lib/reports";
 import type { Take } from "@/lib/senses";
 import { whyUngradeable } from "@/lib/ungradeable";
@@ -105,14 +104,5 @@ describe("reportEverySecond", () => {
     await vi.advanceTimersByTimeAsync(2000);
     await stop();
     expect(send).toHaveBeenCalledTimes(2);
-  });
-});
-
-describe("debounceStatus", () => {
-  it("waits while reports arrive, then settles", () => {
-    expect(debounceStatus({ "wait-for-evidence": "waiting" }, false)).toBeNull();
-    expect(debounceStatus({ "wait-for-evidence": "waiting" }, true)?.status).toBe("waiting");
-    expect(debounceStatus({ "wait-for-evidence": "completed" }, false)?.status).toBe("settled");
-    expect(debounceStatus({ "wait-for-evidence": "timed out" }, true)).toBeNull();
   });
 });

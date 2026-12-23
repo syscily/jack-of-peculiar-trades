@@ -1,4 +1,5 @@
 import { Redis } from "@upstash/redis";
+import type { LogEntry } from "./instrument-log";
 import { addToTimeline } from "./timeline";
 import type {
   Assessment,
@@ -92,6 +93,28 @@ export async function addNote(assessmentId: string, note: AssessmentNotes): Prom
 /** What a certificate's listener says about itself. Kept beside the file, so it needs no clerk. */
 export async function saveListenerReport(listener: Listener, id: string, report: ListenerReport): Promise<void> {
   await write(listenerKey(id, listener), report);
+}
+
+const logKey = (assessmentId: string) => `log:${assessmentId}`;
+
+/** Adds to the Instrument log. The first entry under a key stays, so writing it again changes nothing. It needs no clerk. */
+export async function addToLog(assessmentId: string, entries: [string, LogEntry][]): Promise<void> {
+  const key = logKey(assessmentId);
+  if (!redis) {
+    const log = memory().get(key) as Record<string, LogEntry> | undefined;
+    memory().set(key, { ...log, ...Object.fromEntries(entries.filter(([field]) => !log?.[field])) });
+    return;
+  }
+  const pipeline = redis.pipeline();
+  for (const [field, entry] of entries) pipeline.hsetnx(key, field, entry);
+  await pipeline.expire(key, ONE_DAY).exec();
+}
+
+/** Everything in the log, in no particular order. Empty for sessions from before it was kept. */
+export async function getLog(assessmentId: string): Promise<LogEntry[]> {
+  const key = logKey(assessmentId);
+  const log = redis ? await redis.hgetall<Record<string, LogEntry>>(key) : (memory().get(key) as Record<string, LogEntry> | undefined);
+  return Object.values(log ?? {});
 }
 
 type FileAndNotes = { assessment: Assessment | null; steps: StepStatuses; attempts: StepAttempts; listeners: ListenerReports };

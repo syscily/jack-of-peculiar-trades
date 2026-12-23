@@ -4,7 +4,8 @@
  */
 export const ONE_CLERK = { scope: "env", key: "event.data.assessmentId", limit: 1 } as const;
 
-/** Every other function, and why it needs no clerk: none of them writes an assessment's file. A test checks both lists. */
+/** Every other function, and why it needs no clerk: none of them writes an assessment's file. (The Instrument log
+ * is kept beside it, one field per entry, so writing there needs no clerk.) A test checks both lists. */
 export const NO_CLERK_NEEDED: Record<string, string> = {
   "seat-apprentice": "only announces whose turn it is",
   "finish-laugh": "only passes on the last report",

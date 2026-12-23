@@ -6,7 +6,6 @@ import { ADVICE, ADVICE_MS, adviceAt, pickAdvice } from "@/lib/advice";
 import { startAssessment } from "@/lib/guild-api";
 import { readPractice, rememberTake } from "@/lib/practice";
 import { priorityFor } from "@/lib/priority";
-import { priorityStatus } from "@/lib/progress";
 
 const now = Date.parse("2026-12-23T12:00:00Z");
 const NEW = { smiledLastTime: false, midPractice: false };
@@ -56,21 +55,6 @@ describe("advice", () => {
     expect(at(3_100)).toEqual({ shown: ["a", "b"], secondsLeft: 7 });
     expect(at(6_100)).toEqual({ shown: ["a", "b", "c"], secondsLeft: 4 });
     expect(at(14_000)).toEqual({ shown: ["a", "b", "c"], secondsLeft: 0 });
-  });
-});
-
-describe("priorityStatus", () => {
-  const open = { assessmentId: "a", status: "waiting" as const };
-
-  it("says held while there's advice and no run yet, then opened", () => {
-    expect(priorityStatus(undefined, ["a"])).toEqual({ status: "held", about: "Priority −10: calibration period." });
-    expect(priorityStatus({ ...open, advice: ["a"] }, null)?.status).toBe("opened");
-  });
-
-  it("covers everyone else", () => {
-    expect(priorityStatus(undefined, null)).toBeNull();
-    expect(priorityStatus({ ...open, midPractice: true }, null)?.about).toBe("Priority +60: trainees in an active session are seen first.");
-    expect(priorityStatus(open, null)?.about).toBe("Priority 0: standard.");
   });
 });
 

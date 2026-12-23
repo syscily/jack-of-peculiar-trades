@@ -192,7 +192,6 @@ export function Workshop() {
   const secondsRecorded = TAKE_MS / 1000 - secondsLeft;
   const isReviewing = !canStart && (phase === "reviewing" || phase === "submitting" || phase === "submitted");
 
-  const isReporting = take === 1 && (phase === "laughing" || isReviewing);
   const isSettling = take === 1 && isReviewing && progress?.steps["wait-for-evidence"] === "waiting" && !replaced;
 
   function startTake2Early() {
@@ -365,7 +364,7 @@ export function Workshop() {
       )}
       {assessment?.status === "dismissed" && <Dismissal reason={assessment.dismissal} />}
 
-      <UnderTheHood progress={progress} isReporting={isReporting} advice={advice} />
+      <UnderTheHood progress={progress} />
       {isComplete && tally?.status === "done" && (
         <p className="lab-records">
           LAB RECORDS · Trials conducted: {tally.laughs} · Straight faces recorded: {tally.straightFaces} · Updated with

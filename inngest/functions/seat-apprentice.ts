@@ -14,8 +14,8 @@ export const seatApprentice = inngest.createFunction(
   {
     id: "seat-apprentice",
     triggers: [assessmentStarted],
-    // Throttling: a full assessment costs ~138 storage commands. 20 starts/min caps a rush at ~2,800 commands/min, so
-    // even a nonstop flood takes ~3 hours to burn the 500,000 free commands a month, not minutes.
+    // Throttling: a full assessment costs ~200 storage commands. 20 starts/min caps a rush at ~4,000 commands/min, so
+    // even a nonstop flood takes ~2 hours to burn the 500,000 free commands a month, not minutes.
     throttle: { limit: 20, period: "1m", burst: 5 },
     timeouts: { start: `${LONGEST_WAIT_S}s` },
     priority: { run: PRIORITY_RULE },
@@ -30,6 +30,6 @@ export const seatApprentice = inngest.createFunction(
   async ({ event, step }) => {
     // The id makes a repeat harmless: Inngest ignores an event it has already seen, so grading never starts twice.
     const id = `opened-${event.data.assessmentId}`;
-    await step.sendEvent("open-the-door", assessmentOpened.create(event.data, { id }));
+    await step.sendEvent("open-the-door", assessmentOpened.create({ ...event.data, startedAt: event.ts }, { id }));
   },
 );

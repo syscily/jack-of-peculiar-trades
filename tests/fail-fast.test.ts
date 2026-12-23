@@ -3,7 +3,6 @@ import { describe, expect, it, vi } from "vitest";
 import { assessmentDismissed } from "@/inngest/events";
 import { gradeLaugh } from "@/inngest/functions/grade-laugh";
 import { recordDismissal } from "@/inngest/functions/record-dismissal";
-import { attemptsNote } from "@/lib/progress";
 import { showStep } from "@/lib/show-step";
 import { getFile } from "@/lib/store";
 import type { Laugh, Smile } from "@/lib/types";
@@ -143,17 +142,4 @@ describe("showStep", () => {
     expect(await statusAfter(1, async () => {})).toEqual(["completed", 2]);
     expect(await statusAfter(4, flaky)).toEqual(["failed", 5]);
   });
-});
-
-it("says how many attempts a step took, unless it simply worked", () => {
-  expect(attemptsNote("failed fast", 1)).toBe("Failed fast: 1 attempt, no retries.");
-  expect(attemptsNote("failed fast", 2)).toBe("Failed fast: 2 attempts, no more retries.");
-  expect(attemptsNote("retrying", 1)).toBe("Stumbled on attempt 1, so it's trying again.");
-  expect(attemptsNote("running", 2)).toBe("On attempt 2.");
-  expect(attemptsNote("completed", 2)).toBe("Took 2 attempts.");
-  expect(attemptsNote("failed", 5)).toBe("Gave up after 5 attempts.");
-  expect(attemptsNote("completed", 1)).toBeNull();
-  expect(attemptsNote("completed", 1, true)).toBe("Took 1 attempt.");
-  expect(attemptsNote("unavailable")).toBe("Review Board unavailable: the marks stand.");
-  expect(attemptsNote(undefined, 1, true)).toBeNull();
 });
