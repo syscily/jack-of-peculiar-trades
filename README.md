@@ -89,8 +89,8 @@ and never changes these grades or your progress. The results only say what Trial
   letter goes by that measure's own percentage, to the nearest whole one: 65 of 70 points is 93%, an A.
 - **The scale is the usual American one:** A+ from 97, A 93, A- 90, B+ 87, B 83, B- 80, C+ 77, C 73, C- 70, D 60, and F
   below that. It's one small function, `letterGrade` in `lib/report-card.ts`.
-- **Since last session** compares each measure with your last assessment, in points. Beside your
-  grade is how far you've come since your first, and "Personal best" if you've beaten every earlier score. On your first
+- **Since last session** compares each measure with your last assessment, in points. Under the
+  heading is how far you've come since your first, and "Personal best" if you've beaten every earlier score. On your first
   assessment, none of this appears.
 - **The Readout** has a lane for the laughter and one for the smile. Only the smile has a line it shouldn't cross.
 - **You're graded on your own curve:** your own history, never anyone else's. It's kept under this browser's
