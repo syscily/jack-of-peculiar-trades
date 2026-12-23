@@ -1567,8 +1567,9 @@ code {
   color: var(--signal);
 }
 
-.r2 :is(.specimen-tag, .specimen-finding) {
-  color: var(--laugh);
+/* The only green in the Lab: "do this". */
+.r2 :is(.specimen-tag, .specimen-finding, .specimen-stamp) {
+  color: #1c7a46;
 }
 
 .specimen h3 {
@@ -1689,11 +1690,6 @@ code {
 
 .specimen-stamp.rejected {
   color: var(--signal);
-}
-
-/* The only green in the Lab. */
-.specimen-stamp.accepted {
-  color: #1c7a46;
 }
 
 .specimens-foot {
