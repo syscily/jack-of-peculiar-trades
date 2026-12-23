@@ -3,16 +3,13 @@ import { SMILE_THRESHOLD } from "@/lib/smile";
 import { firstSmileAt } from "@/lib/timeline";
 import type { Reading } from "@/lib/types";
 
-const WIDTH = 320;
-const HEIGHT = 170;
-const LEFT = 8;
-const RIGHT = WIDTH - 12;
-const LANE_HEIGHT = 46;
-/** Where each lane's zero line is. */
-const LAUGH_LANE = 66;
-const SMILE_LANE = 146;
+const WIDTH = 400;
+const HEIGHT = 48;
+const MARGIN_X = 10;
+const MARGIN_Y = 4;
 
-const x = (ms: number) => LEFT + (Math.min(ms, TAKE_MS) / TAKE_MS) * (RIGHT - LEFT);
+const x = (ms: number) => MARGIN_X + (Math.min(ms, TAKE_MS) / TAKE_MS) * (WIDTH - 2 * MARGIN_X);
+const y = (level: number) => HEIGHT - MARGIN_Y - level * (HEIGHT - 2 * MARGIN_Y);
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
 const percent = (level: number) => `${Math.round(level * 100)}%`;
 
@@ -23,30 +20,19 @@ export function LaughTimeline({ readings, maxSmile, maxSmileAtMs }: Props) {
   const smiledAt = maxSmile >= SMILE_THRESHOLD ? (firstSmileAt(readings) ?? maxSmileAtMs) : null;
   const laughs = readings.map(({ elapsedMs, laugh }) => ({ ms: elapsedMs, level: laugh }));
   const smiles = readings.flatMap(({ elapsedMs, smile }) => (smile === undefined ? [] : { ms: elapsedMs, level: smile }));
-  const threshold = SMILE_LANE - SMILE_THRESHOLD * LANE_HEIGHT;
-  const inWords = readings
-    .map((r) => `${seconds(r.elapsedMs)}: laughter ${percent(r.laugh)}, smile ${r.smile === undefined ? "unseen" : percent(r.smile)}`)
-    .join("; ");
 
   return (
     <figure className="timeline">
       <p className="eyebrow">Readout</p>
-      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-label={`Your trial, second by second. ${inWords}.`}>
-        <Lane name="laugh" bottom={LAUGH_LANE} points={laughs} />
-        <line className="threshold" x1={LEFT} x2={RIGHT} y1={threshold} y2={threshold} />
-        <text x={RIGHT} y={threshold - 5} textAnchor="end">
-          smile threshold
-        </text>
-        {smiledAt !== null && (
-          <line className="crept-in" x1={x(smiledAt)} x2={x(smiledAt)} y1={SMILE_LANE - LANE_HEIGHT} y2={SMILE_LANE} />
-        )}
-        <Lane name="smile" bottom={SMILE_LANE} points={smiles} />
-        {[0, 1, 2, 3, 4, 5].map((second) => (
-          <text key={second} x={x(second * 1000)} y={HEIGHT - 5} textAnchor="middle">
-            {second}s
-          </text>
-        ))}
-      </svg>
+      <div className="lanes">
+        <Lane label="Laughter" points={laughs} />
+        <Lane label="Smile" points={smiles} smiledAt={smiledAt} threshold={SMILE_THRESHOLD} />
+        <p className="axis code">
+          <span>0 s</span>
+          <span>{TAKE_MS / 1000} s</span>
+        </p>
+      </div>
+      <p className="lane-note">Dashed red line: smile threshold.</p>
       <figcaption>
         {smiledAt === null ? "Your face held the whole way." : `Your smile crept in at ${seconds(smiledAt)}.`}
       </figcaption>
@@ -54,29 +40,35 @@ export function LaughTimeline({ readings, maxSmile, maxSmileAtMs }: Props) {
   );
 }
 
-type LaneProps = { name: "laugh" | "smile"; bottom: number; points: { ms: number; level: number }[] };
+type LaneProps = {
+  label: "Laughter" | "Smile";
+  points: { ms: number; level: number }[];
+  threshold?: number;
+  smiledAt?: number | null;
+};
 
-function Lane({ name, bottom, points }: LaneProps) {
-  const label = name === "laugh" ? "Laughter" : "Smile";
-  const y = (level: number) => bottom - level * LANE_HEIGHT;
+/** Hover over any moment for its reading. */
+function Lane({ label, points, threshold, smiledAt = null }: LaneProps) {
+  const inWords = points.map(({ ms, level }) => `${seconds(ms)}: ${percent(level)}`).join(", ");
   return (
-    <g className={name}>
-      <text className="lane-name" x={LEFT} y={bottom - LANE_HEIGHT - 6}>
-        {label}
-      </text>
-      <line className="axis" x1={LEFT} x2={RIGHT} y1={bottom} y2={bottom} />
-      <polyline points={points.map(({ ms, level }) => `${x(ms)},${y(level)}`).join(" ")} />
-      {points.map(({ ms, level }) => (
-        <g key={ms}>
-          <title>{`${label} at ${seconds(ms)}: ${percent(level)}`}</title>
-          <circle className="target" cx={x(ms)} cy={y(level)} r={12} />
-          {name === "laugh" ? (
-            <circle cx={x(ms)} cy={y(level)} r={4} />
-          ) : (
-            <rect x={x(ms) - 4} y={y(level) - 4} width={8} height={8} />
-          )}
-        </g>
-      ))}
-    </g>
+    <>
+      <span aria-hidden="true">{label}</span>
+      <svg
+        className={label.toLowerCase()}
+        viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+        preserveAspectRatio="none"
+        role="img"
+        aria-label={`${label}, second by second. ${inWords}.`}
+      >
+        {threshold !== undefined && <line className="threshold" x1={0} x2={WIDTH} y1={y(threshold)} y2={y(threshold)} />}
+        {smiledAt !== null && <line className="crept-in" x1={x(smiledAt)} x2={x(smiledAt)} y1={0} y2={HEIGHT} />}
+        <polyline points={points.map(({ ms, level }) => `${x(ms)},${y(level)}`).join(" ")} />
+        {points.map(({ ms, level }) => (
+          <rect key={ms} x={x(ms) - 38} width={76} height={HEIGHT}>
+            <title>{`${label} at ${seconds(ms)}: ${percent(level)}`}</title>
+          </rect>
+        ))}
+      </svg>
+    </>
   );
 }

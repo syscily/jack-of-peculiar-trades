@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Frame } from "@/lib/audio";
 import { listenForLaughter, loadSoundModel } from "@/lib/ears";
 import { loadFaceModel } from "@/lib/face";
-import { inUnits, protocolFor } from "@/lib/assignment";
+import { inUnits, MEASURES, protocolFor } from "@/lib/assignment";
 import { reportLaugh, startAssessment, startRetakeEarly, submitAttempt, waitForPanel } from "@/lib/guild-api";
 import { readPractice, rememberTake } from "@/lib/practice";
 import { wasReplaced } from "@/lib/progress";
@@ -52,9 +52,11 @@ export function Workshop() {
   const readyForEvidence = take === 2 || (assessment?.status === "waiting" && !replaced);
 
   const canStart = phase === "idle" || (settled && (phase === "submitting" || phase === "submitted"));
-  const awaitsTake2 = canStart && Boolean(assessment?.wakeAt) && !attempt && progress?.steps["wait-for-attempt"] !== "timed out";
+  const missedTake2 = progress?.steps["wait-for-attempt"] === "timed out";
+  const awaitsTake2 = canStart && Boolean(assessment?.wakeAt) && !attempt && !missedTake2;
   const offersTake2 = awaitsTake2 && Boolean(assessment?.take2);
   const isHalftime = awaitsTake2 && !assessment?.take2;
+  const isComplete = canStart && assessment?.status === "issued" && (Boolean(attempt) || missedTake2);
 
   // Fetch the models while the apprentice reads the page. The face goes first: it's needed sooner.
   useEffect(() => {
@@ -185,6 +187,7 @@ export function Workshop() {
   }
 
   const isWatching = phase === "countdown" || phase === "laughing";
+  const secondsRecorded = TAKE_MS / 1000 - secondsLeft;
   const isReviewing = !canStart && (phase === "reviewing" || phase === "submitting" || phase === "submitted");
 
   const isReporting = take === 1 && (phase === "laughing" || isReviewing);
@@ -204,26 +207,46 @@ export function Workshop() {
     if (attempt) return "The Review Board has finished.";
     if (isHalftime) return "Your results are below. When the countdown ends, your camera comes back on.";
     if (offersTake2) return "Your results are below. One trial remains.";
-    if (progress?.steps["wait-for-attempt"] === "timed out") return "The Lab notes your absence.";
+    if (missedTake2) return ABSENT;
     return take1IsOver ? "The Review Board has finished." : STATUS.idle;
   }
 
+  const take2Problem = missedTake2 ? ABSENT : take === 2 ? error : null;
+
   return (
     <>
-      <section className="stage" aria-labelledby="stage-heading">
-        <div className="stage-head">
-          <h2 id="stage-heading">{awaitsTake2 ? "Protocol adjustment" : `Trial ${take} of 2`}</h2>
-          <p className="code">Protocol: laugh without smiling · {(TAKE_MS / 1000).toFixed(1)} seconds</p>
-        </div>
+      <section className={isComplete ? "stage complete" : "stage"} aria-labelledby="stage-heading">
+        {!awaitsTake2 && (
+          <div className="stage-head">
+            <h2 id="stage-heading">Trial {take} of 2</h2>
+            <p className="code">Protocol: laugh without smiling · {(TAKE_MS / 1000).toFixed(1)} seconds</p>
+          </div>
+        )}
 
         {assignment && (take === 2 || awaitsTake2) && (
           <div className="protocol">
             <div className="adjustment">
+              {awaitsTake2 && (
+                <>
+                  <p className="code">Trial 1 recorded · {smiled ? "Smile detected" : "Face held"} · Next: Trial 2</p>
+                  <h2 id="stage-heading">Protocol adjustment</h2>
+                </>
+              )}
               <p className="assignment">
                 For Trial 2, {protocolFor(assignment)}. Keep the corners of your mouth level.
               </p>
               <div className={assignment.target > assignment.before ? "card" : "card lowers"}>
-                {awaitsTake2 && <div className="gauge" aria-hidden="true" />}
+                {awaitsTake2 && (
+                  <>
+                    <p className="measure">
+                      {MEASURES[assignment.trait].name} <span>{MEASURES[assignment.trait].unit}</span>
+                    </p>
+                    <div className="gauge" aria-hidden="true">
+                      <span className="from">Trial 1</span>
+                      <span className="to">Target</span>
+                    </div>
+                  </>
+                )}
                 <p className="targets">
                   <span>Trial 1: {inUnits(assignment.trait, assignment.before)}</span>
                   <span className="target">Target: {inUnits(assignment.trait, assignment.target)}</span>
@@ -246,10 +269,25 @@ export function Workshop() {
               <video ref={video} className="mirror" muted playsInline hidden={!isWatching} aria-label="Your own face" />
               {canStart && <p className="code">Camera off</p>}
               {phase === "countdown" && <p className="big-number">{secondsLeft}</p>}
-              {phase === "laughing" && <p className="big-number">Laugh. {secondsLeft}</p>}
+              {phase === "laughing" && (
+                <>
+                  <p className="recording" aria-hidden="true">
+                    REC 00:0{secondsRecorded} / 00:0{TAKE_MS / 1000}
+                  </p>
+                  <p className="big-number">Laugh. {secondsLeft}</p>
+                  <div className="recorded" aria-hidden="true">
+                    <div style={{ width: `${(secondsRecorded * 100_000) / TAKE_MS}%` }} />
+                  </div>
+                </>
+              )}
+              {isWatching && moment && (
+                <p className="face-lock" aria-hidden="true">
+                  FACE LOCK: {moment.smile === null ? "NONE" : "OK"}
+                </p>
+              )}
               {isReviewing && <p className="big-number reviewing">Hm.</p>}
             </div>
-            <p className="privacy">Audio and video stay on this device. Only measurements are transmitted.</p>
+            <p className="privacy">{PRIVACY}</p>
           </div>
 
           <div className="controls">
@@ -262,8 +300,7 @@ export function Workshop() {
               <div className="card instructions">
                 <h3>Instructions</h3>
                 <p>
-                  Begin the trial, wait for the count, then laugh for five seconds. Keep the corners of your mouth level.
-                  The Lab measures laughter, not joy.
+                  Laugh for five seconds. Keep the corners of your mouth level. The Lab measures laughter, not joy.
                 </p>
               </div>
             )}
@@ -275,7 +312,7 @@ export function Workshop() {
                 </button>
               )}
               <button
-                className={awaitsTake2 ? "button quiet" : "button"}
+                className={awaitsTake2 ? "button quiet" : phase === "laughing" ? "button recording-now" : "button"}
                 type="button"
                 onClick={() => record(1)}
                 disabled={!canStart}
@@ -296,16 +333,33 @@ export function Workshop() {
         </div>
       </section>
 
-      {assignment && attempt && <AssignmentReport assignment={assignment} attempt={attempt} />}
       {assessment?.status === "issued" && (
-        <Certificate assessment={assessment} progressReport={progress?.listeners["record-progress"]} />
+        <Certificate
+          assessment={assessment}
+          progressReport={progress?.listeners["record-progress"]}
+          restart={
+            isComplete && (
+              <button className="button" type="button" onClick={() => record(1)}>
+                Begin a new session
+              </button>
+            )
+          }
+        >
+          {assignment && (attempt || take2Problem) && (
+            <AssignmentReport assignment={assignment} attempt={attempt} message={take2Problem ?? undefined} />
+          )}
+        </Certificate>
       )}
       {assessment?.status === "dismissed" && <Dismissal reason={assessment.dismissal} />}
 
       <UnderTheHood progress={progress} isReporting={isReporting} advice={advice} />
+      {isComplete && <p className="privacy">{PRIVACY}</p>}
     </>
   );
 }
+
+const PRIVACY = "Audio and video stay on this device. Only measurements are transmitted.";
+const ABSENT = "The Lab notes your absence.";
 
 const STATUS: Record<Phase, string> = {
   idle: "The Lab is ready when you are.",

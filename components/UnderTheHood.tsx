@@ -70,7 +70,7 @@ export function UnderTheHood({ progress, isReporting, advice }: Props) {
     about: "Saves your readings 5 at a time.",
   };
   return (
-    <section className="panel" aria-labelledby="hood-heading">
+    <section id="instrument-log" className="panel" aria-labelledby="hood-heading">
       <h2 id="hood-heading">Instrument log</h2>
       <p>
         Every session starts at the front door: <code>seat-apprentice</code>. Throttling lets in 20 a minute. Priority

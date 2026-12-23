@@ -3,6 +3,7 @@
   --panel: #ffffff;
   --rule: #d8dcdf;
   --track: #e9ecee;
+  --tint: #f7f8f8;
   --ink: #111417;
   --ink-soft: #59616a;
   --laugh: #2d5b8a;
@@ -19,13 +20,13 @@ body {
   margin: 0;
   background: var(--ground);
   color: var(--ink);
-  font: 1rem/1.5 var(--font-plex-sans), system-ui, sans-serif;
+  font: 1rem/1.3 var(--font-plex-sans), system-ui, sans-serif;
   overflow-anchor: none; /* or the page follows the results down when a trial begins, away from the camera */
 }
 
 main,
 footer {
-  max-width: 75rem;
+  max-width: 79rem;
   margin: 0 auto;
   padding: 1.75rem 1rem;
 }
@@ -43,7 +44,7 @@ p {
 }
 
 h2 {
-  font-size: clamp(1.6rem, 6vw, 2.1rem);
+  font-size: 2.125rem;
   font-weight: 600;
   letter-spacing: -0.02em;
   line-height: 1.1;
@@ -75,6 +76,18 @@ code {
 :focus-visible {
   outline: 3px solid var(--ink);
   outline-offset: 3px;
+}
+
+/* Sentences get more room than labels do. */
+.assignment,
+.instructions p,
+.status,
+.error,
+.advice,
+.remark,
+.verdict,
+.panel p {
+  line-height: 1.5;
 }
 
 /* --- The top bar --- */
@@ -112,7 +125,8 @@ code {
 
 .card,
 .panel,
-.certificate,
+.trial,
+.board-notes,
 .countdown,
 .calibration {
   background: var(--panel);
@@ -148,12 +162,17 @@ code {
 .camera,
 .controls {
   display: grid;
+  align-content: start;
   gap: 0.875rem;
+}
+
+.camera {
+  gap: 0.75rem;
 }
 
 .card {
   display: grid;
-  gap: 0.75rem;
+  gap: 0.875rem;
   padding: 1.125rem;
 }
 
@@ -190,11 +209,57 @@ code {
 }
 
 /* Over the video, out of the way of the face, on a ground dark enough to read. */
-.mirror:not([hidden]) ~ .big-number {
+.mirror:not([hidden]) ~ p {
   position: absolute;
-  bottom: 0.75rem;
   background: rgb(26 30 34 / 0.85);
   border-radius: var(--radius);
+}
+
+.mirror:not([hidden]) ~ .big-number {
+  bottom: 1.875rem;
+  font-size: 1.5rem;
+}
+
+.recording,
+.face-lock {
+  top: 0.625rem;
+  padding: 0.125rem 0.5rem;
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+  color: #e8ecef;
+}
+
+.recording {
+  left: 0.5rem;
+}
+
+.recording::before {
+  content: "";
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 0.5rem;
+  background: currentcolor;
+  border-radius: 50%;
+}
+
+.face-lock {
+  right: 0.5rem;
+}
+
+.recorded {
+  position: absolute;
+  inset: auto 1rem 0.875rem;
+  height: 8px;
+  background: #3a4248;
+  border: 2px solid #1a1e22; /* so it shows over a bright room */
+  border-radius: 4px;
+}
+
+.recorded div {
+  height: 100%;
+  background: #e8ecef;
+  border-radius: 2px;
 }
 
 /* Between trials the camera is off and there is nothing to read. Calibration takes the camera's place. */
@@ -204,8 +269,24 @@ code {
   display: none;
 }
 
+/* The results replace the recorder. Its status stays for screen readers, which announce it. */
+.complete {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.complete .stage-head,
+.complete .protocol,
+.complete .bench > .camera,
+.complete .controls > :not(.status) {
+  display: none;
+}
+
 .privacy {
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   color: var(--ink-soft);
 }
 
@@ -213,9 +294,11 @@ code {
   display: grid;
   grid-template-columns: 1fr auto;
   gap: 0.375rem;
+  font-size: 0.875rem;
 }
 
 .meter-row .code {
+  font-size: inherit;
   color: var(--ink);
 }
 
@@ -225,7 +308,7 @@ code {
 }
 
 .meter-note {
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   color: var(--ink-soft);
 }
 
@@ -259,6 +342,14 @@ code {
   background: var(--signal);
 }
 
+.instructions {
+  gap: 0.5rem;
+}
+
+.instructions p {
+  font-size: 0.9375rem;
+}
+
 .buttons {
   display: grid;
   gap: 0.75rem;
@@ -285,6 +376,10 @@ code {
 .button:disabled {
   opacity: 0.6;
   cursor: default;
+}
+
+.button.recording-now {
+  opacity: 1;
 }
 
 .status {
@@ -329,29 +424,46 @@ code {
   font-size: 1.0625rem;
 }
 
+.adjustment .card {
+  padding: 1.25rem;
+}
+
+.measure {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.measure span {
+  font-family: var(--mono);
+  font-weight: 400;
+}
+
 .targets {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 0.25rem 1rem;
   font-family: var(--mono);
+  font-size: 0.9375rem;
 }
 
-.targets .target {
+.target {
   color: var(--laugh);
 }
 
 /* From Trial 1 (hollow) to the target (solid). It shows which way, not how far. */
 .gauge {
   --from: 30%;
-  --to: 70%;
+  --to: 60%;
   position: relative;
-  height: 18px;
-  background: linear-gradient(var(--track), var(--track)) center / 100% 4px no-repeat;
+  height: 56px;
 }
 
 .lowers .gauge {
-  --from: 70%;
+  --from: 60%;
   --to: 30%;
 }
 
@@ -362,24 +474,55 @@ code {
 .gauge::before,
 .gauge::after {
   content: "";
-  box-sizing: border-box;
   position: absolute;
-  top: 0;
-  width: 18px;
-  height: 18px;
-  margin-left: -9px;
-  border-radius: 50%;
-}
-
-.gauge::before {
-  left: var(--from);
-  background: var(--panel);
-  border: 2px solid var(--ink-soft);
+  top: 26px;
+  left: 0;
+  width: 100%;
+  height: 4px;
+  background: var(--track);
 }
 
 .gauge::after {
-  left: var(--to);
+  left: 30%;
+  width: 30%;
   background: var(--laugh);
+}
+
+.gauge span {
+  position: absolute;
+  z-index: 1;
+  transform: translateX(-50%);
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+}
+
+.gauge .from {
+  left: var(--from);
+  color: var(--ink-soft);
+}
+
+.gauge .to {
+  left: var(--to);
+  color: var(--laugh);
+}
+
+.gauge span::after {
+  content: "";
+  box-sizing: border-box;
+  position: absolute;
+  top: 19px;
+  left: 50%;
+  width: 18px;
+  height: 18px;
+  margin-left: -9px;
+  background: var(--panel);
+  border: 2px solid currentcolor;
+  border-radius: 50%;
+}
+
+.gauge .to::after {
+  background: currentcolor;
 }
 
 .halftime {
@@ -400,6 +543,7 @@ code {
 .technician p {
   margin-top: 0.375rem;
   font-size: 1.125rem;
+  line-height: 1.45;
 }
 
 .countdown {
@@ -418,7 +562,7 @@ code {
 .halftime-count .readout {
   display: block;
   margin-top: 0.5rem;
-  font-size: 5rem;
+  font-size: 5.5rem;
   font-weight: 500;
   line-height: 1;
   letter-spacing: -0.03em;
@@ -434,7 +578,8 @@ code {
   color: var(--ink-soft);
 }
 
-.halftime-note.code {
+.halftime-schedule {
+  font-size: 0.75rem;
   text-transform: none;
 }
 
@@ -456,30 +601,41 @@ code {
 
 /* --- Results --- */
 
-.certificate,
-.panel {
-  max-width: 54rem;
-  margin: 1.5rem auto 0;
-  padding: 1.5rem 1.25rem;
-}
-
-.certificate {
+.results {
   display: grid;
   gap: 1.25rem;
 }
 
-.case-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 1rem;
-  padding-bottom: 1.25rem;
-  border-bottom: 1px solid var(--rule);
+.stage:not(.complete) + .results,
+.panel {
+  margin-top: 1.25rem;
 }
 
-.case-header .code {
-  margin-top: 0.375rem;
+.results-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.results-head > div:first-child {
+  display: grid;
+  gap: 0.375rem;
+}
+
+.results-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+}
+
+.results .button {
+  width: auto;
+  min-height: 2.75rem;
+  padding: 0 1.25rem;
+  font-size: 0.9375rem;
 }
 
 .barcode {
@@ -492,32 +648,20 @@ code {
   background: var(--ink);
 }
 
-.classification {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 1rem 1.5rem;
-}
-
-.score {
-  font-size: 5.5rem;
-  font-weight: 600;
-  line-height: 0.95;
-  letter-spacing: -0.04em;
-}
-
-.score-number {
-  font-family: var(--mono);
-  font-size: 1.375rem;
-  font-weight: 400;
-  letter-spacing: 0;
+.progress-summary {
+  font-size: 0.9375rem;
   color: var(--ink-soft);
 }
 
+.progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+}
+
 .best {
-  width: fit-content;
-  margin: 0.375rem 0;
-  padding: 0.25rem 0.625rem;
+  padding: 0.0625rem 0.5rem;
   font-size: 0.8125rem;
   font-weight: 600;
   color: #ffffff;
@@ -525,8 +669,58 @@ code {
   border-radius: 4px;
 }
 
-.progress-summary,
+/* Side by side where both fit, else stacked with Trial 1 first. */
+.trials {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr));
+  gap: 1.25rem;
+}
+
+.trial {
+  display: grid;
+  align-content: start;
+  gap: 1.25rem;
+  min-width: 0;
+  padding: 1.75rem;
+}
+
+.trial-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 0.75rem;
+  padding-bottom: 0.875rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.trial-head h3 {
+  font-size: 1.375rem;
+  color: var(--ink);
+}
+
+.trial-head .code {
+  font-size: 0.75rem;
+}
+
+.score {
+  margin-top: 0.25rem;
+  font-size: 4.5rem;
+  font-weight: 600;
+  line-height: 0.95;
+  letter-spacing: -0.04em;
+}
+
+.score-number {
+  font-family: var(--mono);
+  font-size: 1.25rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--ink-soft);
+}
+
 .unverified {
+  margin-top: 0.25rem;
   font-size: 0.875rem;
   color: var(--ink-soft);
 }
@@ -534,22 +728,24 @@ code {
 .report-card {
   width: 100%;
   border-collapse: collapse;
+  font-size: 0.875rem;
   text-align: left;
 }
 
 .report-card th,
 .report-card td {
-  padding: 0.75rem 0.5rem 0.75rem 0;
+  padding: 0.625rem 0.5rem 0.625rem 0;
   font-weight: 400;
-  border-bottom: 1px solid var(--rule);
+  border-bottom: 1px solid var(--track);
 }
 
 .report-card thead th {
-  padding-block: 0.5rem;
-  font-size: 0.8125rem;
+  padding-block: 0.375rem;
+  font-size: 0.75rem;
   font-weight: 600;
   color: var(--ink-soft);
   vertical-align: bottom;
+  border-color: var(--rule);
 }
 
 .report-card td {
@@ -557,37 +753,46 @@ code {
 }
 
 .report-card .grade {
-  font-size: 1.125rem;
   font-weight: 600;
 }
 
 .outcome {
-  font-size: 1.75rem;
+  font-size: 2.5rem;
   font-weight: 700;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.01em;
+  line-height: 1.1;
 }
 
-.verdict {
-  font-size: 1.125rem;
+.outcome-detail {
+  margin-top: 0.25rem;
+  font-size: 0.9375rem;
 }
 
-.certificate dl {
+.remark {
+  padding: 0.875rem 1rem;
+  background: var(--tint);
+  border: 1px solid #e2e5e7;
+  border-radius: var(--radius);
+}
+
+.trial dl {
   margin: 0;
+  font-size: 0.875rem;
 }
 
-.certificate dl div {
+.trial dl div {
   display: flex;
   justify-content: space-between;
   gap: 1.5rem;
-  padding: 0.5rem 0;
-  border-bottom: 1px solid var(--rule);
+  padding: 0.625rem 0;
+  border-bottom: 1px solid var(--track);
 }
 
-.certificate dt {
+.trial dt {
   white-space: nowrap;
 }
 
-.certificate dd {
+.trial dd {
   margin: 0;
   font-family: var(--mono);
   text-align: right;
@@ -598,24 +803,43 @@ code {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 1.25rem;
+  gap: 1rem 1.5rem;
+  padding: 1.5rem 1.75rem;
 }
 
 .board-notes > div:first-child {
-  flex: 1 1 18rem;
+  flex: 1 1 min(100%, 26rem);
+}
+
+.verdict {
+  margin-top: 0.375rem;
+  font-size: 1.0625rem;
+}
+
+.board-notes .button {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 0.875rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-decoration: none;
 }
 
 .seal {
   display: grid;
   place-content: center;
   gap: 0.125rem;
-  width: 9rem;
-  height: 9rem;
-  margin: 0 auto;
+  width: 7.5rem;
+  height: 7.5rem;
+  font-size: 0.875rem;
   text-align: center;
   border: 3px solid var(--ink);
   border-radius: 50%;
   transform: rotate(-10deg);
+}
+
+.seal .code {
+  font-size: 0.6875rem;
 }
 
 .seal strong {
@@ -626,77 +850,89 @@ code {
 /* --- The readout --- */
 
 .timeline {
+  display: grid;
+  gap: 0.5rem;
   margin: 0;
+  font-size: 0.8125rem;
 }
 
-.timeline svg {
+.lanes {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.lanes svg {
   display: block;
   width: 100%;
-  max-width: 28rem;
+  height: 48px;
+  background: var(--tint);
+  border-radius: 4px;
 }
 
-.timeline text {
-  fill: var(--ink-soft);
-  font-family: var(--mono);
-  font-size: 12px;
+.lanes .axis {
+  grid-column: 2;
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.6875rem;
+  text-transform: none;
 }
 
-.timeline .lane-name {
-  fill: var(--ink);
-  font-family: inherit;
-  font-size: 13px;
+.lane-note {
+  color: var(--ink-soft);
 }
 
-.timeline .axis {
-  stroke: var(--rule);
-}
-
-.timeline .threshold {
-  stroke: var(--signal);
-  stroke-dasharray: 4 3;
-}
-
-.timeline .crept-in {
-  stroke: var(--signal);
-}
-
-.timeline polyline {
+/* The lanes stretch to fit, but their lines shouldn't. */
+.lanes line,
+.lanes polyline {
   fill: none;
-  stroke-width: 2;
+  stroke-width: 2.5;
+  vector-effect: non-scaling-stroke;
 }
 
-.timeline .laugh polyline {
+.lanes .laughter polyline {
   stroke: var(--laugh);
 }
 
-.timeline .smile polyline {
+.lanes .smile polyline {
   stroke: var(--ink-soft);
 }
 
-.timeline g circle,
-.timeline g rect {
-  fill: var(--laugh);
-  stroke: var(--panel);
-  stroke-width: 2;
+.lanes line {
+  stroke: var(--signal);
+  stroke-width: 1.5;
 }
 
-.timeline .smile rect {
-  fill: var(--ink-soft);
+.lanes .threshold {
+  stroke-dasharray: 6 5;
 }
 
-.timeline g .target {
+.lanes rect {
   fill: transparent;
-  stroke: none;
 }
 
 /* --- The instrument log --- */
 
-.panel h2 {
+.panel {
+  padding: 1.5rem 1.75rem;
+}
+
+.panel + .privacy {
+  margin-top: 1.25rem;
+}
+
+.dismissal {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.panel:not(.dismissal) h2 {
   margin-bottom: 0.75rem;
   font-size: 1.25rem;
 }
 
-.panel > p {
+.panel:not(.dismissal) > p {
   margin-bottom: 0.75rem;
 }
 
@@ -808,11 +1044,12 @@ code {
   }
 
   .top-bar {
-    padding-inline: max(2rem, calc((100vw - 71rem) / 2));
+    padding-inline: max(2rem, calc((100vw - 75rem) / 2));
   }
 
-  .certificate {
-    padding: 2.25rem;
+  .viewport {
+    aspect-ratio: auto;
+    height: 420px;
   }
 
   .bench {
@@ -821,7 +1058,12 @@ code {
 
   .bench.at-rest,
   .protocol:has(.countdown) {
-    grid-template-columns: 1.3fr 1fr;
+    grid-template-columns: 1.32fr 1fr;
+    gap: 1.125rem 1.5rem;
+  }
+
+  .protocol:has(.countdown) {
+    grid-template-rows: auto auto 1fr;
   }
 
   .countdown {

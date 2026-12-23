@@ -33,7 +33,7 @@ export function Halftime({ wakeAt, tip, onReady }: Props) {
           Begin trial now
         </button>
         <p className="halftime-note">Cancels the countdown.</p>
-        <p className="halftime-note code">Scheduled {new Date(wakeAt).toLocaleTimeString()}. Resumes if you reload.</p>
+        <p className="halftime-schedule code">Scheduled {new Date(wakeAt).toLocaleTimeString()}. Resumes if you reload.</p>
       </div>
     </div>
   );

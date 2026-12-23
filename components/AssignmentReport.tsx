@@ -1,15 +1,29 @@
 import { type Assignment, type Attempt, changeSince, explain, inUnits, protocolFor } from "@/lib/assignment";
 
-/** Take 1 and take 2, side by side: a hit or a miss. */
-export function AssignmentReport({ assignment, attempt }: { assignment: Assignment; attempt: Attempt }) {
+type Props = { assignment: Assignment; attempt?: Attempt; message?: string };
+
+/** Take 2's card: a hit, a miss, or a message saying why there's neither. */
+export function AssignmentReport({ assignment, attempt, message }: Props) {
+  return (
+    <section className="trial" aria-labelledby="report-heading">
+      <div className="trial-head">
+        <h3 id="report-heading">Trial 2</h3>
+        <p className="code">Protocol: {protocolFor(assignment)}</p>
+      </div>
+      {attempt ? <Outcome assignment={assignment} attempt={attempt} /> : <p className="remark">{message}</p>}
+    </section>
+  );
+}
+
+function Outcome({ assignment, attempt }: { assignment: Assignment; attempt: Attempt }) {
   const { trait, before, target } = assignment;
   return (
-    <section className="certificate" aria-labelledby="report-heading">
-      <p className="eyebrow">Trial 2 of 2</p>
-      <h2 id="report-heading">Protocol: {protocolFor(assignment)}</h2>
-      <p className="outcome">{attempt.hit ? "TARGET MET" : "TARGET NOT MET"}</p>
-      <p>{explain(assignment, attempt)}</p>
-      <p className="verdict">{remark(attempt)}</p>
+    <>
+      <div>
+        <p className="eyebrow">Outcome</p>
+        <p className="outcome">{attempt.hit ? "TARGET MET" : "TARGET NOT MET"}</p>
+        <p className="outcome-detail">{explain(assignment, attempt)}</p>
+      </div>
       <dl>
         <div>
           <dt>Trial 1</dt>
@@ -17,7 +31,7 @@ export function AssignmentReport({ assignment, attempt }: { assignment: Assignme
         </div>
         <div>
           <dt>Target</dt>
-          <dd>{inUnits(trait, target)}</dd>
+          <dd className="target">{inUnits(trait, target)}</dd>
         </div>
         <div>
           <dt>Trial 2</dt>
@@ -30,7 +44,8 @@ export function AssignmentReport({ assignment, attempt }: { assignment: Assignme
           <dd>{attempt.smiledAtMs === null ? "Held" : "Smiled"}</dd>
         </div>
       </dl>
-    </section>
+      <p className="remark">{remark(attempt)}</p>
+    </>
   );
 }
 
