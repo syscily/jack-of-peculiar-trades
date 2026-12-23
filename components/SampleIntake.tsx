@@ -16,7 +16,7 @@ export function SampleIntake({ received, timeline }: Props) {
         { label: "SAMPLES RECEIVED", count: String(received) },
         { label: "STATUS", status: timeline ? "BATCH SEALED" : "COLLECTING" },
       ]}
-      note={timeline ? readout(timeline) : "Laugh samples are collected, then filed by the batch."}
+      note={timeline ? readout(timeline) : "Every second: how loud, how high and how long you laugh, and how much you smile."}
     />
   );
 }
