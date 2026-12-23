@@ -141,6 +141,16 @@ code {
 
 /* --- The trial --- */
 
+.intro,
+.top-notice {
+  margin-bottom: 1.25rem;
+}
+
+.intro {
+  max-width: 70ch;
+  line-height: 1.5;
+}
+
 .card,
 .panel,
 .trial,
@@ -641,11 +651,21 @@ code {
 .smile-gauge .lamp {
   width: 2.5rem;
   height: 2.5rem;
-  background: #3a2a28;
-  border-color: #4a3734;
+  background: #d5dadd;
+  border: 2px solid #aeb6bd;
+}
+
+.alarm {
+  display: grid;
+  gap: 0.25rem;
+  justify-items: center;
+  font-family: var(--mono);
+  font-size: 0.625rem;
+  color: var(--ink-soft);
 }
 
 .smile-gauge.alarmed .lamp {
+  border: 3px solid #4a3734;
   background: var(--signal);
   box-shadow: 0 0 18px var(--signal);
 }
@@ -1404,6 +1424,13 @@ code {
   gap: 0.5rem;
   justify-items: start;
   margin-top: 0.5rem;
+}
+
+.rush > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.875rem;
 }
 
 .rush .button {

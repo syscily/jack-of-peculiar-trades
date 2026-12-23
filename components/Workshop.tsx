@@ -41,6 +41,7 @@ import { SmileGauge } from "./SmileGauge";
 import { UnderTheHood } from "./UnderTheHood";
 import { useArrived } from "./use-arrived";
 import { useAssessmentProgress } from "./use-assessment-progress";
+import { useDeviceAccess } from "./use-device-access";
 import { useLabRecords } from "./use-lab-records";
 
 const PANEL_PATIENCE_MS = 45_000;
@@ -61,6 +62,8 @@ export function Workshop() {
   const [error, setError] = useState<string | null>(null);
   /** Why a rush couldn't be sent. Shown beside its button. */
   const [refusal, setRefusal] = useState<string | null>(null);
+  /** The rush button is far below the notices, so the page has to go up to this one. */
+  const [isFarFromNotice, setIsFarFromNotice] = useState(false);
   /** The line in a rush, or null if this isn't one. */
   const [line, setLine] = useState<{ admitted: number | null; isIn: boolean } | null>(null);
   /** The session this page found when it loaded, if any. */
@@ -75,6 +78,7 @@ export function Workshop() {
   const [samples, setSamples] = useState(0);
   /** How many of Trial 2's rejections were in the log before this try at it. */
   const [oldRejections, setOldRejections] = useState(0);
+  const access = useDeviceAccess();
   const video = useRef<HTMLVideoElement>(null);
   const senses = useRef<Senses | null>(null);
   const take2StartedFor = useRef<string | null>(null);
@@ -181,6 +185,7 @@ export function Workshop() {
     setError(null);
     setEvidence(null);
     setRefusal(null);
+    setIsFarFromNotice(false);
     setLine(null);
     setInstruments(["power"]);
     setIsAlarmed(false);
@@ -188,7 +193,7 @@ export function Workshop() {
     setOldRejections(nextTake === 2 ? rejections.length : 0);
     // A rush can be refused, so the last results stay until it's accepted.
     if (nextTake === 1 && !rush) forgetLastSession();
-    let isRefused = rush;
+    let isRefused = false;
     let newId: string | null = null;
     let stopReporting = async () => {};
     let stopWatching = () => {};
@@ -198,6 +203,7 @@ export function Workshop() {
       senses.current = opened;
       isReady("ready");
       if (nextTake === 1) {
+        isRefused = rush; // until the Lab accepts it. A camera that won't open is not a refusal.
         const started = await startAssessment(readPractice(), rush);
         if (rush) {
           isRefused = false;
@@ -266,6 +272,7 @@ export function Workshop() {
     } catch (problem) {
       const show = isRefused ? setRefusal : setError;
       show(problem instanceof Error ? problem.message : "Something went wrong. Please begin again.");
+      setIsFarFromNotice(rush && !isRefused);
       setPhase("idle");
     } finally {
       stopWatching();
@@ -324,10 +331,15 @@ export function Workshop() {
   }, [rejection]);
   const records = useLabRecords(progress);
 
+  // The browser may not say, or may ask every time. A camera that opened on the last try settles it.
+  const mayUseDevices = access === null || access === "granted" || (access !== "denied" && instruments.includes("camera"));
+  const devices = mayUseDevices ? undefined : access === "denied" ? "denied" : "needed";
+  const isNewcomer = phase === "idle" && take === 1 && !assessmentId;
+
   const notice = error && (
     <>
       {trial2Rejection && <Rejection reason={trial2Rejection.replace(" You may repeat Trial 2.", "")} isNew />}
-      <p className="error" role="alert">
+      <p className="error" role="alert" ref={isFarFromNotice ? bringIntoView : undefined}>
         <strong>Notice.</strong> {error}
       </p>
     </>
@@ -335,6 +347,14 @@ export function Workshop() {
 
   return (
     <>
+      {isNewcomer && (
+        <p className="intro">
+          This lab trains exactly one trade: laughing without smiling. Two trials, about a minute, using your camera and
+          microphone; only measurements leave your device. Every step is an Inngest workflow, and the Instrument log below
+          records each one as it happens.
+        </p>
+      )}
+      {isComplete && notice && <div className="top-notice">{notice}</div>}
       <section className={isComplete ? "stage complete" : "stage"} aria-labelledby="stage-heading">
         {!awaitsTake2 && (
           <div className="stage-head">
@@ -452,7 +472,7 @@ export function Workshop() {
             <p className="status" role="status">
               {isWatching && moment?.smile === null ? "The Lab can’t see your face." : statusLine()}
             </p>
-            {!awaitsTake2 && notice}
+            {!awaitsTake2 && !isComplete && notice}
           </div>
         </div>
       </section>
@@ -488,6 +508,7 @@ export function Workshop() {
         isRestored={assessmentId !== null && assessmentId === restoredId}
         onRush={canStart && !awaitsTake2 ? () => record(1, true) : undefined}
         refusal={refusal}
+        devices={devices}
       />
       {isComplete && progress?.listeners["tally-certificates"]?.status !== "failed" && (
         <LabRecords {...records} keptStraightFace={(assessment?.maxSmile ?? 0) < SMILE_THRESHOLD} />
@@ -502,6 +523,8 @@ function onPanel(face: Face | null, { videoWidth, videoHeight, clientWidth, clie
   const panel = { width: clientWidth, height: clientHeight };
   return { face: face && placeFace(face, video, panel), panelWidth: clientWidth };
 }
+
+const bringIntoView = (element: HTMLElement | null) => element?.scrollIntoView({ block: "center" });
 
 const ABSENT = "The Lab notes your absence.";
 

@@ -35,7 +35,10 @@ export function SmileGauge({ smile, isAlarmed }: Props) {
           </g>
           <circle cx="110" cy="110" r="8" />
         </svg>
-        <i className="lamp" />
+        <div className="alarm">
+          <i className="lamp" />
+          <span>ALARM</span>
+        </div>
       </div>
       <p className="meter-note">Red zone: smile threshold ({SMILE_THRESHOLD.toFixed(2)})</p>
     </div>

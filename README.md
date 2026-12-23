@@ -6,14 +6,32 @@ Jack of Peculiar Trades: master of none, currently studying one. This facility t
 without smiling**. Begin a trial, laugh for five seconds with a level face, and the Review Board issues your results. More
 trades coming never.
 
-**Try it:** https://jack-of-peculiar-trades.vercel.app
-
 It does one simple thing (grade one laugh) in the most complicated way that works, for Inngest's
 **12 Days of Workflows** build-a-thon. All twelve primitives are in it: see [the table](#the-twelve-primitives).
 
 **Privacy:** audio and video stay on your device. Only measurements are transmitted: numbers, and the name of the loudest
 sound that wasn't a laugh. (The browser does download two of Google's models, one for faces and one for sounds, plus the
 code to run them.)
+
+**Try it:** https://jack-of-peculiar-trades.vercel.app
+
+## Judge's guide: all 12 primitives in about 3 minutes
+
+You need a camera and microphone, and some music to play. Keep an eye on the Instrument log below the trial: it counts the
+primitives in the current session, and starts again with each new one.
+
+1. **Begin Trial 1 and laugh for five seconds with a level mouth.** Durable steps, wait for event, batching, debounce,
+   concurrency keys, invoke, agent evals and fan-out all appear in the log.
+2. **During the countdown, wait it out or pull "Begin trial now".** Sleep and cancel: 9 of 12.
+3. **In Trial 2, play music instead of laughing.** The sample is rejected and not retried. Fail fast: 10 of 12. Then begin
+   Trial 2 again and laugh, to finish the session.
+4. **Within 2 minutes, tap "Send a rush" in the Instrument log.** It opens a new session with 29 decoy trainees in line ahead
+   of you, and you watch them count down: throttling. Priority appears too, because active trainees are seen first. (If you
+   smiled in Trial 2, you get a 10-second calibration period instead.)
+5. **For 12 of 12 in one session, repeat steps 1 to 3 in this one.**
+
+A browser can send one rush an hour. No camera? Each step above is what you'd see. The sections below explain
+[every primitive](#the-twelve-primitives) and where it lives in the code.
 
 ## Run it locally
 

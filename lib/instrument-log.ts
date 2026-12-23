@@ -11,7 +11,7 @@ import { DECOYS } from "./rush";
 export const PRIMITIVES = {
   "Durable steps": "Finish Trial 1 with a laugh. Each measurement is a step of its own.",
   "Wait for event": "Laugh. The Lab waits until it hears from you.",
-  "Fail fast": "Play music instead of laughing. In Trial 2, you may try again afterwards.",
+  "Fail fast": "Play music instead of laughing. The Lab rejects the sample and does not retry. Try it in Trial 2 to keep your session going.",
   Invoke: "Finish Trial 1 with a laugh. The Review Board is a second function.",
   "Agent evals": "Give the Lab a sample. Each one is scored.",
   Throttling: `Arrive in a rush. Intake admits about ${INTAKE_PER_MINUTE} trainees a minute.`,

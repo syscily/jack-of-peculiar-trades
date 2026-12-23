@@ -5,6 +5,7 @@ import { GET } from "@/app/api/assessments/[id]/line/route";
 import { POST } from "@/app/api/assessments/route";
 import { IntakeDisplay } from "@/components/IntakeDisplay";
 import { UnderTheHood } from "@/components/UnderTheHood";
+import { combineAccess } from "@/components/use-device-access";
 import { inngest } from "@/inngest/client";
 import { LANE_RULE, seatApprentice } from "@/inngest/functions/seat-apprentice";
 import { watchLine } from "@/lib/guild-api";
@@ -232,6 +233,17 @@ describe("what the log says", () => {
     expect(show({ onRush: () => {} })).toContain("Send a rush");
     expect(show({})).not.toContain("Send a rush");
     expect(show({ onRush: () => {}, refusal: "One rush per hour." })).toContain("One rush per hour.");
+
+    // Without a camera there's no session to send a rush ahead of.
+    const helper = "Needs your camera and microphone first.";
+    expect(show({ onRush: () => {} })).not.toContain(helper);
+    expect(show({ onRush: () => {}, devices: "needed" })).toContain(helper);
+    expect(show({ onRush: () => {}, devices: "needed" })).not.toContain("disabled");
+    expect(show({ onRush: () => {}, devices: "denied" })).toContain(helper);
+    expect(show({ onRush: () => {}, devices: "denied" })).toContain("disabled");
+    expect(combineAccess(["granted", "granted"])).toBe("granted");
+    expect(combineAccess(["granted", "prompt"])).toBe("prompt");
+    expect(combineAccess(["prompt", "denied"])).toBe("denied");
 
     // Between the trials there's no button, so the page says when there will be.
     const later = "You can send a rush once Trial 2 is over.";
