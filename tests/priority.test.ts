@@ -14,9 +14,9 @@ const NEW = { smiledLastTime: false, midPractice: false };
 describe("who goes when", () => {
   const cases = [
     { smiledLastTime: false, midPractice: false, seconds: 0, label: "standard" },
-    { smiledLastTime: false, midPractice: true, seconds: 60, label: "mid-practice" },
-    { smiledLastTime: true, midPractice: false, seconds: -10, label: "absurd advice" },
-    { smiledLastTime: true, midPractice: true, seconds: -10, label: "absurd advice" },
+    { smiledLastTime: false, midPractice: true, seconds: 60, label: "trainees in an active session are seen first" },
+    { smiledLastTime: true, midPractice: false, seconds: -10, label: "calibration period" },
+    { smiledLastTime: true, midPractice: true, seconds: -10, label: "calibration period" },
   ];
 
   it.each(cases)("smiled: $smiledLastTime, mid-practice: $midPractice → $seconds", ({ seconds, label, ...practice }) => {
@@ -63,13 +63,13 @@ describe("priorityStatus", () => {
   const open = { assessmentId: "a", status: "waiting" as const };
 
   it("says held while there's advice and no run yet, then opened", () => {
-    expect(priorityStatus(undefined, ["a"])).toEqual({ status: "held", about: "Priority −10: absurd advice." });
+    expect(priorityStatus(undefined, ["a"])).toEqual({ status: "held", about: "Priority −10: calibration period." });
     expect(priorityStatus({ ...open, advice: ["a"] }, null)?.status).toBe("opened");
   });
 
   it("covers everyone else", () => {
     expect(priorityStatus(undefined, null)).toBeNull();
-    expect(priorityStatus({ ...open, midPractice: true }, null)?.about).toBe("Priority +60: mid-practice.");
+    expect(priorityStatus({ ...open, midPractice: true }, null)?.about).toBe("Priority +60: trainees in an active session are seen first.");
     expect(priorityStatus(open, null)?.about).toBe("Priority 0: standard.");
   });
 });

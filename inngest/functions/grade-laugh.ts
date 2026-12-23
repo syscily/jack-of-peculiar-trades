@@ -62,7 +62,7 @@ export const gradeLaugh = inngest.createFunction(
         await saveStepStatus(assessmentId, "wait-for-evidence", "timed out");
         await saveAssessment(assessmentId, {
           status: "dismissed",
-          dismissal: "You never laughed. The panel has gone home.",
+          dismissal: "No sample received. The Review Board has gone home.",
         });
       });
       return { assessmentId, outcome: "never laughed" };

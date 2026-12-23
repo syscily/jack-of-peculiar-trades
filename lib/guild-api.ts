@@ -7,7 +7,7 @@ import type { AssessmentResponse, Evidence, HistoryResponse, LaughReport } from 
 /** How often the page asks for news. */
 export const POLL_MS = 1000;
 
-const STUCK = "The guild's door is stuck. Please try again in a moment.";
+const STUCK = "The Lab's door is stuck. Please try again in a moment.";
 
 type Started = { assessmentId: string; advice: string[] | null };
 
@@ -22,8 +22,8 @@ export async function waitForPanel({ assessmentId, advice }: Started, onLine: ()
   for (;;) {
     const place = placeInLine(await fetchAssessment(assessmentId), Date.now() - startedAt - holdMs);
     if (place === "opened") return;
-    if (place === "expired") throw new Error("The panel is at capacity. Try again shortly.");
-    if (place === "replaced") throw new Error("You started a newer assessment, so the panel put this one away.");
+    if (place === "expired") throw new Error("The lab is at capacity. Please try again shortly.");
+    if (place === "replaced") throw new Error("You started a newer session, so the Lab put this one away.");
     if (place === "in line") onLine();
     await new Promise((resolve) => setTimeout(resolve, POLL_MS));
   }

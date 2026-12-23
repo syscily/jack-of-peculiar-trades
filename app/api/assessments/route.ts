@@ -9,7 +9,7 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
   const apprenticeId = body?.apprenticeId;
   if (!isUuid(apprenticeId)) {
-    return Response.json({ error: "The guild could not make out who you are." }, { status: 400 });
+    return Response.json({ error: "The Lab could not make out who you are." }, { status: 400 });
   }
 
   const assessmentId = crypto.randomUUID();

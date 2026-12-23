@@ -5,6 +5,6 @@ import type { HistoryResponse } from "@/lib/types";
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { assessment } = await getFile(id);
-  if (!assessment?.apprenticeId) return Response.json({ error: "The guild has no such assessment." }, { status: 404 });
+  if (!assessment?.apprenticeId) return Response.json({ error: "The Lab has no such session." }, { status: 404 });
   return Response.json({ earlier: await getHistory(assessment.apprenticeId, id) } satisfies HistoryResponse);
 }

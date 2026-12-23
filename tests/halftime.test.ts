@@ -48,7 +48,7 @@ describe("retakeStatus", () => {
 
   it("sleeps, then says whether it woke up or what cancelled it", () => {
     expect(status({})).toEqual({ status: "sleeping", about: "Sleeping until 12:00:10." });
-    expect(status({ take2: "opened" })?.about).toBe("Woke up, take 2 open.");
+    expect(status({ take2: "opened" })?.about).toBe("Woke up, Trial 2 open.");
     expect(status({ take2: "started early" })?.about).toBe("Cancelled by retake.started-early.");
     expect(status({ replaced: true })?.about).toBe("Cancelled by assessment.started.");
   });
@@ -66,7 +66,7 @@ describe("the certificate's two listeners", () => {
     const done = { status: "done", laughs: 41, straightFaces: 12 } as const;
     expect(both({ "tally-certificates": done })).toEqual(["sleeping", "done"]);
     expect(tallyStatus(progress({}, { "tally-certificates": done }))?.about).toBe(
-      "Counted. Laughs graded so far: 41. Straight faces kept: 12.",
+      "Trials conducted: 41. Straight faces recorded: 12.",
     );
   });
 

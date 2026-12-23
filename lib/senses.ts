@@ -17,7 +17,7 @@ export type Senses = {
 /** Must be called from a click, or browsers may refuse to start the audio. */
 export async function openSenses(video: HTMLVideoElement): Promise<Senses> {
   if (!navigator.mediaDevices?.getUserMedia) {
-    throw new Error("This browser can't use a camera here. The guild suggests a recent Chrome, Firefox or Safari.");
+    throw new Error("Sample rejected: this browser can't use a camera here. The Lab suggests a recent Chrome, Firefox or Safari.");
   }
 
   const context = new AudioContext();
@@ -31,7 +31,7 @@ export async function openSenses(video: HTMLVideoElement): Promise<Senses> {
   try {
     stream = await askForDevices();
     const model = await loadFaceModel().catch(() => {
-      throw new Error("The guild's smile inspector couldn't be reached. Check your connection and press Start again.");
+      throw new Error("The Lab's smile detector couldn't be reached. Check your connection and begin again.");
     });
     await context.resume();
     video.srcObject = stream;
@@ -107,13 +107,13 @@ async function askForDevices(): Promise<MediaStream> {
 function explain(error: unknown): string {
   const name = error instanceof DOMException ? error.name : "";
   if (name === "NotAllowedError") {
-    return "The guild needs to see and hear you not smiling. You declined, which is entirely your right. To be assessed, allow the camera and microphone in your browser's site settings and press Start again.";
+    return "Sample rejected: camera or microphone access was declined, which is entirely your right. To run a trial, allow both in your browser's site settings and begin again.";
   }
   if (name === "NotFoundError") {
-    return "The guild needs both a camera and a microphone, and couldn't find one of them.";
+    return "Sample rejected: the Lab needs both a camera and a microphone, and couldn't find one of them.";
   }
   if (name === "NotReadableError") {
-    return "Your camera or microphone is busy in another app. Close it there and press Start again.";
+    return "Sample rejected: your camera or microphone is busy in another app. Close it there and begin again.";
   }
-  return "The camera and microphone wouldn't start. Please press Start again.";
+  return "Sample rejected: the camera and microphone wouldn't start. Please begin again.";
 }

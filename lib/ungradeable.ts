@@ -21,15 +21,15 @@ export function whyUngradeable(sent: SentEvidence): string | null {
 }
 
 const GUILD_WORDING = new Map([
-  ["missing or broken data", "Part of that take went missing. The guild can't grade what never arrived."],
-  ["silence", "Silence is not a laugh."],
-  ["nothing louder than the room", "The room was as loud as you were. Try somewhere quieter, or laugh over it."],
-  ["not laughter", "That didn't sound like a laugh. The guild only grades laughter."],
-  ["no face in view", "We need to see you not smiling. Please keep your face in view."],
+  ["missing or broken data", "Sample rejected: some of its measurements never arrived."],
+  ["silence", "Sample rejected: too quiet or too brief to measure."],
+  ["nothing louder than the room", "Sample rejected: the room was as loud as the laugh. Try somewhere quieter, or laugh over it."],
+  ["not laughter", "Sample rejected: not recognized as laughter."],
+  ["no face in view", "Sample rejected: no face in view. The Lab needs to see you not smiling."],
 ]);
 
 /** Puts a reason in the guild's words. Anything unexpected is our fault, and its details stay in Inngest. */
 export function explainDismissal(reason: string): string {
-  if (reason.startsWith("sounded like ")) return `That ${reason}. The guild only grades laughter.`;
-  return GUILD_WORDING.get(reason) ?? "The guild has mislaid your file. That was our doing, not yours.";
+  if (reason.startsWith("sounded like ")) return `Sample rejected: ${reason.replace("sounded like", "contaminated with")}.`;
+  return GUILD_WORDING.get(reason) ?? "The Lab has mislaid your sample. That was our doing, not yours.";
 }

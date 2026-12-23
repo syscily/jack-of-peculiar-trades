@@ -16,15 +16,15 @@ const music = { ...laugh, laughConfidence: 0.01, heardInstead: "Music" };
 const facingUntil = (ms: number) => ({ ...smile, smileTimeline: readings.filter(({ atMs }) => atMs <= ms) });
 const { laughConfidence: _, ...unclassified } = laugh;
 
-const BROKEN = ["missing or broken data", "Part of that take went missing. The guild can't grade what never arrived."];
-const SILENCE = ["silence", "Silence is not a laugh."];
-const TOO_LOUD = ["nothing louder than the room", "The room was as loud as you were. Try somewhere quieter, or laugh over it."];
-const NO_FACE = ["no face in view", "We need to see you not smiling. Please keep your face in view."];
+const BROKEN = ["missing or broken data", "Sample rejected: some of its measurements never arrived."];
+const SILENCE = ["silence", "Sample rejected: too quiet or too brief to measure."];
+const TOO_LOUD = ["nothing louder than the room", "Sample rejected: the room was as loud as the laugh. Try somewhere quieter, or laugh over it."];
+const NO_FACE = ["no face in view", "Sample rejected: no face in view. The Lab needs to see you not smiling."];
 const ungradeable = [
-  ["music", { laugh: music, smile }, "sounded like music", "That sounded like music. The guild only grades laughter."],
-  ["music that never stops", { laugh: { ...music, durationMs: 0 }, smile }, "sounded like music", "That sounded like music. The guild only grades laughter."],
-  ["speech", { laugh: { ...laugh, laughConfidence: 0 }, smile }, "sounded like speech", "That sounded like speech. The guild only grades laughter."],
-  ["an unnamed sound", { laugh: { ...music, heardInstead: null }, smile }, "not laughter", "That didn't sound like a laugh. The guild only grades laughter."],
+  ["music", { laugh: music, smile }, "sounded like music", "Sample rejected: contaminated with music."],
+  ["music that never stops", { laugh: { ...music, durationMs: 0 }, smile }, "sounded like music", "Sample rejected: contaminated with music."],
+  ["speech", { laugh: { ...laugh, laughConfidence: 0 }, smile }, "sounded like speech", "Sample rejected: contaminated with speech."],
+  ["an unnamed sound", { laugh: { ...music, heardInstead: null }, smile }, "not laughter", "Sample rejected: not recognized as laughter."],
   ["silence", { laugh: { ...laugh, durationMs: 0, loudDb: -100, peakDb: -100 }, smile }, ...SILENCE],
   ["a laugh no louder than the room", { laugh: { ...laugh, durationMs: 0, loudDb: -100 }, smile }, ...TOO_LOUD],
   ["a take too short to be a laugh", { laugh: { ...laugh, durationMs: 150 }, smile }, ...SILENCE],
@@ -115,7 +115,7 @@ it("onFailure only announces the dismissal, and leaves the file alone", async ()
   expect(await announce("silence", assessmentId)).toMatchObject({
     name: "assessment.dismissed",
     id: `dismissed-${assessmentId}`,
-    data: { assessmentId, apprenticeId: "jack", reason: "Silence is not a laugh." },
+    data: { assessmentId, apprenticeId: "jack", reason: "Sample rejected: too quiet or too brief to measure." },
   });
   expect((await getFile(assessmentId)).assessment).toBeNull();
   expect(recordDismissal.opts.triggers).toEqual([assessmentDismissed]);
@@ -123,7 +123,7 @@ it("onFailure only announces the dismissal, and leaves the file alone", async ()
 
 it("never shows an unexpected error to the apprentice", async () => {
   const raw = 'ERR max requests limit exceeded, command was: ["set","file:123"]';
-  expect((await dismiss(raw))?.dismissal).toBe("The guild has mislaid your file. That was our doing, not yours.");
+  expect((await dismiss(raw))?.dismissal).toBe("The Lab has mislaid your sample. That was our doing, not yours.");
   expect(explainDismissal("")).not.toBe("");
 });
 
@@ -154,6 +154,6 @@ it("says how many attempts a step took, unless it simply worked", () => {
   expect(attemptsNote("failed", 5)).toBe("Gave up after 5 attempts.");
   expect(attemptsNote("completed", 1)).toBeNull();
   expect(attemptsNote("completed", 1, true)).toBe("Took 1 attempt.");
-  expect(attemptsNote("unavailable")).toBe("Chair unavailable: the marks stand.");
+  expect(attemptsNote("unavailable")).toBe("Review Board unavailable: the marks stand.");
   expect(attemptsNote(undefined, 1, true)).toBeNull();
 });

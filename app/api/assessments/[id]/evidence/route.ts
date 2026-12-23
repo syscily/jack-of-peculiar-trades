@@ -11,12 +11,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const body = await request.json().catch(() => null);
   const { laugh = null, smile = null, reading = null } = body ?? {};
   if (JSON.stringify({ laugh, smile, reading }).length > MAX_CHARACTERS) {
-    return Response.json({ error: "That is too much laugh for one envelope." }, { status: 413 });
+    return Response.json({ error: "Sample rejected: too much laugh for one container." }, { status: 413 });
   }
 
   const { assessment } = await getFile(id);
   if (!assessment || assessment.apprenticeId !== body?.apprenticeId) {
-    return Response.json({ error: "The guild has no such assessment on file." }, { status: 404 });
+    return Response.json({ error: "The Lab has no such session on file." }, { status: 404 });
   }
   // Too late to count, but not an error: the panel already has this laugh, or has gone home.
   if (assessment.status !== "waiting") return Response.json({ ok: true });

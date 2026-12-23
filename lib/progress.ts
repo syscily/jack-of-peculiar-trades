@@ -12,7 +12,7 @@ export function attemptsNote(status: StepStatus | undefined, attempts = 1, evenI
   if (status === "failed fast") return `Failed fast: ${count}, no ${attempts === 1 ? "" : "more "}retries.`;
   if (status === "failed") return `Gave up after ${count}.`;
   if (status === "retrying") return `Stumbled on attempt ${attempts}, so it's trying again.`;
-  if (status === "unavailable") return "Chair unavailable: the marks stand.";
+  if (status === "unavailable") return "Review Board unavailable: the marks stand.";
   if (attempts === 1 && !evenIfOne) return null;
   return status === "running" ? `On attempt ${attempts}.` : `Took ${count}.`;
 }
@@ -26,7 +26,7 @@ function trouble(report: ListenerReport | undefined): ListenerStatus | null {
 
 /** Where schedule-retake is. A cancelled run can't report on itself, so this goes by what cancelled it. */
 export function retakeStatus({ assessment, listeners }: Progress, showTime: (iso: string) => string): ListenerStatus | null {
-  if (assessment?.take2 === "opened") return { status: "woke up", about: "Woke up, take 2 open." };
+  if (assessment?.take2 === "opened") return { status: "woke up", about: "Woke up, Trial 2 open." };
   if (assessment?.take2 === "started early") return { status: "cancelled", about: "Cancelled by retake.started-early." };
   const stumble = trouble(listeners["schedule-retake"]);
   if (stumble) return stumble;
@@ -40,10 +40,10 @@ export function tallyStatus({ assessment, listeners }: Progress): ListenerStatus
   const report = listeners["tally-certificates"];
   if (report?.status === "done") {
     const { laughs, straightFaces } = report;
-    return { status: "done", about: `Counted. Laughs graded so far: ${laughs}. Straight faces kept: ${straightFaces}.` };
+    return { status: "done", about: `Trials conducted: ${laughs}. Straight faces recorded: ${straightFaces}.` };
   }
   if (assessment?.status !== "issued") return null;
-  return trouble(report) ?? { status: "running", about: "Counting your certificate." };
+  return trouble(report) ?? { status: "running", about: "Counting your results." };
 }
 
 /** Where record-progress is. */

@@ -8,7 +8,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const body = await request.json().catch(() => null);
   const { assessment } = await getFile(id);
   if (!assessment?.wakeAt || assessment.apprenticeId !== body?.apprenticeId) {
-    return Response.json({ error: "The guild has no such halftime on file." }, { status: 404 });
+    return Response.json({ error: "The Lab has no such countdown on file." }, { status: 404 });
   }
 
   if (!assessment.take2) {

@@ -11,18 +11,18 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const body = await request.json().catch(() => null);
   const { assessment, steps } = await getFile(id);
   if (!assessment?.assignment || assessment.apprenticeId !== body?.apprenticeId) {
-    return Response.json({ error: "The guild has no such assignment on file." }, { status: 404 });
+    return Response.json({ error: "The Lab has no such protocol on file." }, { status: 404 });
   }
   if (steps["wait-for-attempt"] !== "waiting") {
-    return Response.json({ error: "The guild is no longer waiting for this assignment." }, { status: 409 });
+    return Response.json({ error: "The Lab is no longer waiting for Trial 2." }, { status: 409 });
   }
 
   // Nothing to grade isn't a poor grade. Say so, and leave the scorer waiting for another go.
   const reason = whyUngradeable(body);
-  if (reason) return Response.json({ error: `${explainDismissal(reason)} You may try take 2 again.` }, { status: 422 });
+  if (reason) return Response.json({ error: `${explainDismissal(reason)} You may repeat Trial 2.` }, { status: 422 });
   const evidence = parseEvidence(body);
   if (valueOf(assessment.assignment.trait, evidence.laugh) === null) {
-    return Response.json({ error: "The panel couldn't make out a note in that. You may try take 2 again." }, { status: 422 });
+    return Response.json({ error: "Sample rejected: no clear pitch detected. You may repeat Trial 2." }, { status: 422 });
   }
 
   await inngest.send(

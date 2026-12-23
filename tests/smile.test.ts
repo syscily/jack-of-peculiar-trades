@@ -30,7 +30,7 @@ describe("writeVerdict", () => {
   it("depends on what happened", () => {
     const deadpan = { laughCertainty: 0.9, maxSmile: 0.1 };
     expect(writeVerdict(deadpan)).toMatch("unmoved face");
-    expect(writeVerdict({ ...deadpan, maxSmile: 0.7 })).toMatch("A smile was observed.");
+    expect(writeVerdict({ ...deadpan, maxSmile: 0.7 })).toMatch("Smile also detected.");
     expect(writeVerdict({ ...deadpan, laughCertainty: 0.2 })).toMatch("rumor");
   });
 });
