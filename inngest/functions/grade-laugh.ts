@@ -53,7 +53,7 @@ export const gradeLaugh = inngest.createFunction(
     // Wait for event: the run pauses here, using no compute, until this apprentice has laughed.
     const submitted = await step.waitForEvent("wait-for-evidence", {
       event: evidenceSubmitted,
-      if: "async.data.assessmentId == event.data.assessmentId",
+      match: "data.assessmentId", // only this assessment's laugh
       timeout: process.env.EVIDENCE_TIMEOUT ?? "60s",
     });
 
