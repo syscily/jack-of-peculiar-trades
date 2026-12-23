@@ -22,9 +22,9 @@ export function reopenedBy(attempt: Attempt | undefined, trial1: Situation): { s
   return { situation: "smiled", remark: `Then came Trial 2. A smile was detected at ${at}\u00a0s. The Board has reopened the file.` };
 }
 
-/** The two lines of the stamp. */
+/** The rank on the stamp, and the caption under it. */
 export const STAMPS: Record<Situation, [string, string]> = {
-  "held, strong laugh": ["Certified", "deadpan"],
-  "held, weak laugh": ["Provisionally", "deadpan"],
-  smiled: ["Under", "observation"],
+  "held, strong laugh": ["Specialist", "Qualified to laugh at your own jokes without smiling."],
+  "held, weak laugh": ["Technician", "Qualified to laugh at a coworker’s joke without smiling."],
+  smiled: ["Trainee", "Not yet qualified. Laughs. Smiles. Working on it."],
 };

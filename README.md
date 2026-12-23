@@ -122,8 +122,9 @@ line to the Review Board's note. The rest is about Trial 1:
   assessment, none of this appears.
 - **The Readout** has a lane each for the laughter, the smile and how open your mouth was. Only the smile has a line it
   shouldn't cross.
-- **Every session gets a stamp:** CERTIFIED DEADPAN for a straight face and an A-range laugh, PROVISIONALLY DEADPAN for a
-  straight face and a fainter laugh, or UNDER OBSERVATION for a smile in either trial.
+- **Every session ends with a rank:** Specialist, Technician or Trainee. Fellow of the Lab: no trainee has qualified.
+  It's stamped on your results: SPECIALIST for a straight face and an A-range laugh, TECHNICIAN for a straight face and a
+  fainter laugh, or TRAINEE for a smile in either trial.
 - **You're graded on your own curve:** your own history, never anyone else's. It's kept under this browser's
   anonymous id, and forgotten 30 days after your last assessment.
 

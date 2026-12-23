@@ -93,11 +93,11 @@ describe("a smile in Trial 2", () => {
   const stampOf = (situation: Situation) => `LWS Lab ${STAMPS[situation].join(" ")}`;
   const straightFaced = situations.filter((name) => name !== "smiled");
 
-  it.each(straightFaced)("puts them under observation, and the note says why, after: %s", (situation) => {
+  it.each(straightFaced)("makes them a trainee, and the note says why, after: %s", (situation) => {
     for (const smiledAtMs of [800, 0]) {
       const card = cardFor(situation, { ...smiled, smiledAtMs });
       expect(card).toContain(stampOf("smiled"));
-      expect(card).not.toContain("deadpan");
+      expect(card).not.toContain(stampOf(situation));
       expect(card).toContain(`Well done. Then came Trial 2. A smile was detected at ${smiledAtMs ? "0.8" : "0.0"} s. The Board has reopened the file.`);
     }
   });
