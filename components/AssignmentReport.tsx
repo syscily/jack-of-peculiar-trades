@@ -5,7 +5,7 @@ export function AssignmentReport({ assignment, attempt }: { assignment: Assignme
   const { trait, before, target } = assignment;
   return (
     <section className="certificate" aria-labelledby="report-heading">
-      <p className="eyebrow">Assignment report</p>
+      <p className="eyebrow">Assignment report for take 2</p>
       <h2 id="report-heading">Laugh {directionOf(assignment)}</h2>
       <p className="score">{attempt.hit ? "HIT" : "MISS"}</p>
       <p>{explain(assignment, attempt)}</p>

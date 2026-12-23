@@ -24,7 +24,7 @@ export function ReportCard({ assessment, earlier }: { assessment: Issued; earlie
 
   return (
     <section className="certificate" aria-labelledby="certificate-heading">
-      <p className="eyebrow">Report card</p>
+      <p className="eyebrow">Report card for take 1</p>
       <h2 id="certificate-heading">Laughing Without Smiling</h2>
       <p className="score">
         {letterGrade(marks.overall)} <span className="score-number">({marks.overall})</span>

@@ -77,7 +77,8 @@ numbers only ────────────▶  /api/assessments/[id]/atte
 
 ### The report card
 
-The certificate is a report card, with a letter for each subject and one overall. It only says what your take produced:
+The certificate is a report card for take 1, with a letter for each subject and one overall. Take 2 has its own card, a
+hit or a miss, and never changes these grades or your progress. The report card only says what take 1 produced:
 
 - **Straight face (70%)** and **Laughter (30%)**. The trade is laughing without smiling, so the face counts most. Each
   letter goes by that subject's own percentage, to the nearest whole one: 65 of 70 points is 93%, an A.

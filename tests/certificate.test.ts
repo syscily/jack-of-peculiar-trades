@@ -24,6 +24,10 @@ const cardFor = (changes: Partial<typeof take> = {}, earlier: Marks[] = []) =>
   text(renderToStaticMarkup(createElement(ReportCard, { assessment: { ...take, ...changes }, earlier })));
 
 describe("the report card", () => {
+  it("says which take it grades", () => {
+    expect(cardFor()).toContain("Report card for take 1");
+  });
+
   it("shows each subject's letter and points", () => {
     expect(cardFor()).toContain("A+ (97)");
     expect(cardFor()).toContain("Straight face (70%) A+ · 70/70");
