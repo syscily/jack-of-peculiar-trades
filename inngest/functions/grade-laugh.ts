@@ -9,7 +9,8 @@ import { explainDismissal, whyUngradeable } from "@/lib/ungradeable";
 import { faultIn, parseEvidence, readEvidence } from "@/lib/validate";
 import { CHAIR_UNAVAILABLE } from "@/lib/verdict";
 import { inngest } from "../client";
-import { assessmentOpened, assessmentStarted, certificateIssued, evidenceSubmitted } from "../events";
+import { ONE_CLERK } from "../concurrency";
+import { assessmentDismissed, assessmentOpened, assessmentStarted, certificateIssued, evidenceSubmitted } from "../events";
 import { panelChair } from "./panel-chair";
 import { scoreTake2 } from "./score-take-2";
 
@@ -18,7 +19,7 @@ export const gradeLaugh = inngest.createFunction(
     id: "grade-laugh",
     triggers: [assessmentOpened],
     retries: 4, // Each step retries on its own; finished steps are skipped.
-    concurrency: { scope: "env", key: "event.data.assessmentId", limit: 1 }, // one clerk per assessment file
+    concurrency: ONE_CLERK,
     // Cancel: starting again abandons the last attempt. The second condition keeps a run from cancelling itself.
     cancelOn: [
       {
@@ -26,11 +27,13 @@ export const gradeLaugh = inngest.createFunction(
         if: "event.data.apprenticeId == async.data.apprenticeId && event.data.assessmentId != async.data.assessmentId",
       },
     ],
-    // Runs once if grading fails for good, so the apprentice is told why.
+    // Runs once if grading fails for good. It's a function of its own, without the clerk, so it only announces why.
     onFailure: async ({ event, error, step }) => {
-      const { assessmentId } = event.data.event.data;
-      await step.run("dismiss-assessment", () =>
-        saveAssessment(assessmentId, { status: "dismissed", dismissal: explainDismissal(error.message) }),
+      const { assessmentId, apprenticeId } = event.data.event.data;
+      const reason = explainDismissal(error.message);
+      await step.sendEvent(
+        "announce-dismissal",
+        assessmentDismissed.create({ assessmentId, apprenticeId, reason }, { id: `dismissed-${assessmentId}` }),
       );
     },
   },

@@ -97,14 +97,14 @@ Each one does a job for the one laugh being graded. The functions are in `innges
 | --- | --- | --- |
 | Durable steps | A finished step's result is saved, so a retry skips it and resumes at the first unfinished one. A step can run more than once, so every side effect is safe to repeat | `step.run` and `retries` in `grade-laugh.ts`; see [Durable steps, in full](#durable-steps-in-full) |
 | Wait for event | The run pauses until your laugh arrives, or 60 seconds pass and the panel goes home | `wait-for-evidence` in `grade-laugh.ts` |
-| Fail fast | `NonRetriableError` stops a take that can never be graded: a sound that isn't laughter, silence, no face for most of it, or missing or broken data. `onFailure` then tells you why | `check-evidence` in `grade-laugh.ts`; the rules are in `lib/ungradeable.ts`; see [Fail fast, in full](#fail-fast-in-full) |
+| Fail fast | `NonRetriableError` stops a take that can never be graded: a sound that isn't laughter, silence, no face for most of it, or missing or broken data. `onFailure` then announces why, and `record-dismissal` writes it down | `check-evidence` in `grade-laugh.ts`; `record-dismissal.ts`; the rules are in `lib/ungradeable.ts`; see [Fail fast, in full](#fail-fast-in-full) |
 | Invoke | `grade-laugh` hands the verdict to `panel-chair`, a function of its own, and waits up to 30 seconds for the answer. If the chair fails or takes too long, the marks stand without it | `ask-panel-chair` in `grade-laugh.ts`; `panel-chair.ts`; see [Invoke, in full](#invoke-in-full) |
 | Agent evals | Scores each take, and tests which of two coaching strategies gets more hits in take 2 | `step.score` and `choose-coaching` in `grade-laugh.ts`; the deferred scorer in `score-take-2.ts`; see [Agent evals, in full](#agent-evals-in-full) |
 | Throttling | About 20 new assessments a minute may start, which caps how fast the app writes to storage. In a rush, people wait in line for up to a minute | `throttle` and `timeouts` in `seat-apprentice.ts`; see [Throttling, in full](#throttling-in-full) |
 | Priority | Smiled last time? Your next run is held for 10 seconds while the page shows some advice (`-10`). Practicing? You go ahead of the line when the panel is busy (`+60`). It's worked out from the event that starts the run | `priority` in `seat-apprentice.ts`; see [Priority, in full](#priority-in-full) |
 | Debounce | The panel waits until you've finished laughing. The page reports every second, and each report restarts a clock. After 2 quiet seconds (`period`), or once 15 seconds are up (`timeout`), the function runs with the last report only. That's why every report covers the whole laugh so far. Each assessment has its own clock (`key`). If you close the tab mid-laugh, your last report is still judged | `debounce` in `finish-laugh.ts`; the reports are in `lib/reports.ts` |
 | Batching | Records how the laugh went, second by second, for the timeline on your certificate. The page's reports are saved 5 at a time (`maxSize`), or after 5 seconds (`timeout`), in one write per batch. Each assessment has its own batch (`key`). It's a separate function from debounce because the two can't be combined, and they want opposite things: debounce keeps only the last report, and batching keeps them all | `batchEvents` in `record-laugh-timeline.ts`; merging is in `lib/timeline.ts` |
-| Concurrency keys | One clerk per assessment file: only one step at a time, from any function, touches a given assessment. Different assessments run in parallel | `concurrency` in `grade-laugh.ts`, `panel-chair.ts`, `record-laugh-timeline.ts`, `schedule-retake.ts` and `score-take-2.ts`; see [Concurrency keys, in full](#concurrency-keys-in-full) |
+| Concurrency keys | One clerk per assessment file: only one step at a time, from any function, touches a given assessment. Different assessments run in parallel | `ONE_CLERK` in `inngest/concurrency.ts`, shared by six functions; see [Concurrency keys, in full](#concurrency-keys-in-full) |
 | Fan-out | One `certificate.issued` event starts two functions, halftime and the tally. Each runs and retries on its own | `announce-certificate` in `grade-laugh.ts` starts `schedule-retake.ts` and `tally-certificates.ts`; see [Fan-out, in full](#fan-out-in-full) |
 | Sleep and cancel | Halftime. After your certificate, `schedule-retake` stores a wake time 10 seconds away and uses `sleepUntil` to pause until then, so a refresh rejoins the same countdown. "I'm ready now" cancels it (`match` on the assessment), and so does starting over (`if` on the apprentice). Starting over also cancels a grading run you abandoned, and gives up your old place in line | `sleepUntil` and `cancelOn` in `schedule-retake.ts`; `cancelOn` in `grade-laugh.ts` and `seat-apprentice.ts` |
 
@@ -125,7 +125,7 @@ the size of the set.
 | Saving to the assessment file (every step that shows its progress) | Sets fields to a value, and never adds to one |
 | `save-timeline` | The timeline remembers which runs it has saved, and skips a repeat |
 | `note-wake-time`, `pick-halftime-speech` | The time and the speech may change, but the last one saved is the one that's used |
-| `open-the-door`, `announce-certificate` | The events have an `id`, and Inngest ignores one it has already seen in the last 24 hours |
+| `open-the-door`, `announce-certificate`, `announce-dismissal` | The events have an `id`, and Inngest ignores one it has already seen in the last 24 hours |
 | `submit-final-take` | The panel waits for one such event, and nothing is listening for a second |
 | `step.score`, and the scorer's `hit-target` | A score is set by name, so a repeat replaces it with the same value |
 | `defer` | Inngest keeps one per name in each run |
@@ -244,17 +244,21 @@ assessments run in parallel.**
 
 Everything about an assessment is in one file. To change it, a function reads the whole file and writes it all back, so
 two at once could erase each other's work. That's a real risk after the certificate: `schedule-retake` (the countdown and
-the speech) and `score-take-2` (opening take 2) start at the same moment. So all five functions that write to the file
-share one limit:
+the speech) and `score-take-2` (opening take 2) start at the same moment. So every function that writes to the file
+shares one constant, from `inngest/concurrency.ts`:
 
 ```ts
-concurrency: { scope: "env", key: "event.data.assessmentId", limit: 1 }
+export const ONE_CLERK = { scope: "env", key: "event.data.assessmentId", limit: 1 } as const;
 ```
+
+They are `grade-laugh`, `panel-chair`, `record-laugh-timeline`, `record-dismissal`, `schedule-retake` and `score-take-2`.
 
 - **`key`** gives each assessment its own clerk. **`scope: "env"`** makes the functions share that clerk; without it, each
   function would have its own.
 - **It counts steps running, not runs.** Waiting, sleeping and invoking don't hold the clerk, so `grade-laugh` can wait
   for the verdict while `panel-chair` writes it.
+- **`onFailure` only announces.** Inngest runs it as a separate function that doesn't share `grade-laugh`'s limit, so it
+  sends `assessment.dismissed`, and `record-dismissal` waits its turn to write.
 - **It only covers Inngest functions.** API routes don't take turns, so their two notes ("ready early" and "started
   over") are kept beside the file, not in it.
 
@@ -264,12 +268,17 @@ The clerk takes milliseconds, so slow it down. With the Dev Server running:
 
 ```sh
 SLOW_CLERK_MS=300 pnpm dev   # instead of pnpm dev
-pnpm clerk                   # runs two assessments, and skips halftime in the first
+pnpm clerk                   # runs two assessments, then dismisses a third while its timeline is being saved
 ```
 
 In the Runs tab, compare the step times for one assessment: `schedule-retake` and `score-take-2` start together, but
-their steps never overlap. The two assessments do overlap each other. Delete the `concurrency` lines and try again, and
-changes go missing: we lost a countdown in one assessment and take 2 in the other.
+their steps never overlap. The two assessments do overlap each other.
+
+In the third, `save-timeline` and `dismiss-assessment` want the file at about the same moment, and take turns. (If one
+finished before the other was ready, run it again.)
+
+Delete the `concurrency` lines and try again, and changes go missing: we lost a countdown in one assessment, take 2 in
+another, and all 5 readings in the third.
 
 ## Fan-out, in full
 
@@ -292,7 +301,7 @@ It's split this way because:
 
 | Path | What it does |
 | --- | --- |
-| `inngest/` | The client, the events and the eight functions |
+| `inngest/` | The client, the events, the shared clerk and the nine functions |
 | `app/api/` | Serves Inngest; starts an assessment, accepts evidence, reports progress |
 | `components/Workshop.tsx` | The assessment, from Start to certificate |
 | `lib/senses.ts` | Opens the camera and microphone, and takes readings from both |

@@ -1,6 +1,8 @@
 import { NonRetriableError } from "inngest";
 import { describe, expect, it, vi } from "vitest";
+import { assessmentDismissed } from "@/inngest/events";
 import { gradeLaugh } from "@/inngest/functions/grade-laugh";
+import { recordDismissal } from "@/inngest/functions/record-dismissal";
 import { attemptsNote } from "@/lib/progress";
 import { showStep } from "@/lib/show-step";
 import { getFile } from "@/lib/store";
@@ -38,6 +40,8 @@ const gradeable: [string, { laugh: unknown; smile: unknown }][] = [
   ["a face for just over half of it", { laugh, smile: facingUntil(3000) }],
 ];
 
+type Handler = { fn: (context: object) => Promise<unknown> };
+
 /** Runs the real grade-laugh as far as check-evidence, with the evidence already in. */
 async function gradeUntilChecked(evidence: { laugh: unknown; smile: unknown }) {
   const assessmentId = crypto.randomUUID();
@@ -50,21 +54,31 @@ async function gradeUntilChecked(evidence: { laugh: unknown; smile: unknown }) {
     waitForEvent: async () => ({ data: evidence }),
     score: async () => {},
   };
-  const { fn } = gradeLaugh as unknown as { fn: (context: object) => Promise<unknown> };
+  const { fn } = gradeLaugh as unknown as Handler;
   const event = { data: { assessmentId, apprenticeId: "jack" } };
   const error = await fn({ event, step, attempt: 0, maxAttempts: 5 }).catch((thrown: Error) => thrown);
   return { assessmentId, error: error as Error, passed: error === reachedMeasuring };
 }
 
-async function dismiss(message: string) {
-  const assessmentId = crypto.randomUUID();
+/** Fails a run with this error, and returns the event that onFailure announces. */
+async function announce(message: string, assessmentId: string = crypto.randomUUID()) {
+  const sendEvent = vi.fn();
   const onFailure = gradeLaugh.opts.onFailure as unknown as (context: object) => Promise<void>;
   await onFailure({
-    event: { data: { event: { data: { assessmentId } } } },
+    event: { data: { event: { data: { assessmentId, apprenticeId: "jack" } } } },
     error: new Error(message),
-    step: { run: (_: string, work: () => unknown) => work() },
+    step: { sendEvent },
   });
-  return (await getFile(assessmentId)).assessment;
+  expect(sendEvent).toHaveBeenCalledOnce();
+  return sendEvent.mock.calls[0][1];
+}
+
+/** Then hands that event to record-dismissal, and returns what the file says. */
+async function dismiss(message: string) {
+  const event = await announce(message);
+  const step = { run: (_: string, work: () => unknown) => work() };
+  await (recordDismissal as unknown as Handler).fn({ event, step });
+  return (await getFile(event.data.assessmentId)).assessment;
 }
 
 describe.each(ungradeable)("%s", (_name, evidence, reason, wording) => {
@@ -92,6 +106,17 @@ it("keeps the original error for broken data, and only for that", async () => {
   const broken = await gradeUntilChecked({ laugh: { ...laugh, loudDb: 12 }, smile });
   expect(broken.error.cause).toEqual(new Error("laugh.loudDb is missing or impossible"));
   expect((await gradeUntilChecked({ laugh: music, smile })).error.cause).toBeUndefined();
+});
+
+it("onFailure only announces the dismissal, and leaves the file alone", async () => {
+  const assessmentId = crypto.randomUUID();
+  expect(await announce("silence", assessmentId)).toMatchObject({
+    name: "assessment.dismissed",
+    id: `dismissed-${assessmentId}`,
+    data: { assessmentId, apprenticeId: "jack", reason: "Silence is not a laugh." },
+  });
+  expect((await getFile(assessmentId)).assessment).toBeNull();
+  expect(recordDismissal.opts.triggers).toEqual([assessmentDismissed]);
 });
 
 it("never shows an unexpected error to the apprentice", async () => {

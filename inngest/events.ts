@@ -51,6 +51,18 @@ export const evidenceSubmitted = eventType("evidence.submitted", {
   schema: staticSchema<EvidenceSubmitted>(),
 });
 
+type AssessmentDismissed = {
+  assessmentId: string;
+  apprenticeId: string;
+  /** In the guild's words, ready to show. */
+  reason: string;
+};
+
+/** Sent when grading has failed for good. */
+export const assessmentDismissed = eventType("assessment.dismissed", {
+  schema: staticSchema<AssessmentDismissed>(),
+});
+
 type AssignmentAttempted = {
   assessmentId: string;
   apprenticeId: string;

@@ -3,6 +3,7 @@ import { reportListener } from "@/lib/listeners";
 import { saveAssessment } from "@/lib/store";
 import type { Assessment } from "@/lib/types";
 import { inngest } from "../client";
+import { ONE_CLERK } from "../concurrency";
 import { assessmentStarted, certificateIssued, retakeStartedEarly } from "../events";
 
 /** Halftime: gives the apprentice ten seconds and a speech, then opens take 2. */
@@ -10,7 +11,7 @@ export const scheduleRetake = inngest.createFunction(
   {
     id: "schedule-retake",
     triggers: [certificateIssued],
-    concurrency: { scope: "env", key: "event.data.assessmentId", limit: 1 },
+    concurrency: ONE_CLERK,
     // Cancel: either event ends the run, even while it sleeps.
     cancelOn: [
       { event: retakeStartedEarly, match: "data.assessmentId" },

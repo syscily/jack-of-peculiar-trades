@@ -3,6 +3,7 @@ import { inngest } from "@/inngest/client";
 import { finishLaugh } from "@/inngest/functions/finish-laugh";
 import { gradeLaugh } from "@/inngest/functions/grade-laugh";
 import { panelChair } from "@/inngest/functions/panel-chair";
+import { recordDismissal } from "@/inngest/functions/record-dismissal";
 import { recordLaughTimeline } from "@/inngest/functions/record-laugh-timeline";
 import { scheduleRetake } from "@/inngest/functions/schedule-retake";
 import { scoreTake2 } from "@/inngest/functions/score-take-2";
@@ -18,6 +19,7 @@ export const { GET, POST, PUT } = serve({
     gradeLaugh,
     finishLaugh,
     recordLaughTimeline,
+    recordDismissal,
     panelChair,
     scheduleRetake,
     tallyCertificates,

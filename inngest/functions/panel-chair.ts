@@ -2,6 +2,7 @@ import { invoke, staticSchema } from "inngest";
 import { showStep } from "@/lib/show-step";
 import { writeVerdict } from "@/lib/verdict";
 import { inngest } from "../client";
+import { ONE_CLERK } from "../concurrency";
 
 type Performance = { assessmentId: string; laughCertainty: number; maxSmile: number };
 
@@ -16,7 +17,7 @@ export const panelChair = inngest.createFunction(
   {
     id: "panel-chair",
     triggers: [invoke(staticSchema<Performance>())],
-    concurrency: { scope: "env", key: "event.data.assessmentId", limit: 1 },
+    concurrency: ONE_CLERK,
     retries: 2,
   },
   async ({ event, step, attempt, maxAttempts }) => {
