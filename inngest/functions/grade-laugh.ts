@@ -151,7 +151,7 @@ export const gradeLaugh = inngest.createFunction(
       showStep(assessmentId, "issue-certificate", tries, () => saveAssessment(assessmentId, { verdict, status: "issued" })),
     );
 
-    // Fan-out: this one event starts both schedule-retake and tally-certificates.
+    // Fan-out: anything that should happen after a certificate listens for this event. Grading doesn't wait for any of it.
     await step.sendEvent(
       "announce-certificate",
       certificateIssued.create(
@@ -163,7 +163,8 @@ export const gradeLaugh = inngest.createFunction(
           keptStraightFace: maxSmile < SMILE_THRESHOLD,
           direction: directionOf(assignment),
         },
-        { id: `certificate-${assessmentId}` }, // sent twice, it still starts them once
+        // Same certificate, same id: duplicates are ignored for 24 hours.
+        { id: `certificate-${assessmentId}` },
       ),
     );
 

@@ -1,18 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 import { certificateIssued } from "@/inngest/events";
-import { finishLaugh } from "@/inngest/functions/finish-laugh";
-import { gradeLaugh } from "@/inngest/functions/grade-laugh";
-import { panelChair } from "@/inngest/functions/panel-chair";
-import { recordLaughTimeline } from "@/inngest/functions/record-laugh-timeline";
-import { scheduleRetake } from "@/inngest/functions/schedule-retake";
-import { tallyCertificates } from "@/inngest/functions/tally-certificates";
+import { functions } from "@/inngest/functions";
 import { reportListener } from "@/lib/listeners";
 import { countCertificate, getFile } from "@/lib/store";
 
-it("one certificate starts exactly two functions", () => {
-  const all = [gradeLaugh, finishLaugh, recordLaughTimeline, panelChair, scheduleRetake, tallyCertificates];
-  const startedBy = (event: unknown) => all.filter((fn) => (fn.opts.triggers as unknown[]).includes(event));
-  expect(startedBy(certificateIssued)).toEqual([scheduleRetake, tallyCertificates]);
+it("one certificate starts exactly two of the functions the app serves", () => {
+  const listensFor = (event: string) => (fn: (typeof functions)[number]) =>
+    (fn.opts.triggers as { event: string }[]).some((trigger) => trigger.event === event);
+  const listeners = functions.filter(listensFor(certificateIssued.name));
+  expect(listeners.map((fn) => fn.id())).toEqual(["schedule-retake", "tally-certificates"]);
 });
 
 describe("the tally", () => {

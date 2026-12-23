@@ -29,16 +29,22 @@ async function grade(invoke: Invoke) {
   const outcome = await (gradeLaugh as unknown as Handler).fn({ event, step, group, defer: () => {}, attempt: 0, maxAttempts: 5 });
   const { assessment, steps } = await getFile(assessmentId);
   const { assessmentId: _, ...certificate } = assessment!;
-  return { certificate, steps, outcome, announced: sendEvent.mock.calls[0][1].data };
+  const [, announcement] = sendEvent.mock.calls[0];
+  return { assessmentId, certificate, steps, outcome, announcement };
 }
 
 const answers: Invoke = (_, { data }) => askChair(panelChair, data);
 
 it("puts the chair's verdict on the certificate", async () => {
-  const { certificate, steps, announced } = await grade(answers);
+  const { certificate, steps, announcement } = await grade(answers);
   expect(certificate.verdict).toBe(writeVerdict({ laughCertainty: 1, maxSmile: 0.1 }));
-  expect(announced.verdict).toBe(certificate.verdict);
+  expect(announcement.data.verdict).toBe(certificate.verdict);
   expect(steps["ask-panel-chair"]).toBe("completed");
+});
+
+it("gives the certificate's event an id of its own, so a duplicate is ignored", async () => {
+  const { announcement, assessmentId } = await grade(answers);
+  expect(announcement).toMatchObject({ name: "certificate.issued", id: `certificate-${assessmentId}` });
 });
 
 describe.each([
@@ -55,7 +61,7 @@ describe.each([
     expect(without.certificate).toEqual({ ...normal.certificate, verdict: CHAIR_UNAVAILABLE });
     expect(without.certificate).toMatchObject({ status: "issued", deadpanScore: normal.certificate.deadpanScore });
     expect(without.outcome).toMatchObject({ outcome: "certificate issued" });
-    expect(without.announced.verdict).toBe(CHAIR_UNAVAILABLE);
+    expect(without.announcement.data.verdict).toBe(CHAIR_UNAVAILABLE);
     expect(without.steps["ask-panel-chair"]).toBe("unavailable");
   });
 });

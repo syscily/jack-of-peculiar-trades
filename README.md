@@ -297,13 +297,17 @@ another, and all 5 readings in the third.
 ## Fan-out, in full
 
 One `certificate.issued` event starts two functions: `schedule-retake` runs halftime, and `tally-certificates` keeps the
-guild's running count. `grade-laugh` sends it in its `announce-certificate` step. The event has an `id`,
-so if that step repeats, the two still start only once.
+guild's running count. `grade-laugh` sends it in its `announce-certificate` step.
+
+The event has an `id`, `certificate-` plus the assessment's own id. If it's ever sent twice, Inngest ignores the second
+one for 24 hours, so neither function starts again.
 
 It's split this way because:
 
 - **Each retries on its own.** If the tally stumbles, halftime carries on, and the other way around. "Under the hood"
   shows each one's own status.
+- **Each is safe to retry.** The tally is a set of ids, so counting one again changes nothing. Halftime saves its wake
+  time first, so a later retry keeps the same countdown.
 - **Grading finishes sooner.** `grade-laugh` doesn't wait for a countdown or a count.
 - **A new reaction doesn't touch grading.** Another function would only need to listen for the same event, which carries
   all that its listeners need.
