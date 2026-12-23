@@ -1,15 +1,18 @@
-import { type Assignment, type Attempt, changeSince, explain, inUnits, protocolFor } from "@/lib/assignment";
+import { type Assignment, type Attempt, changeSince, explain, inUnits } from "@/lib/assignment";
+import { describeProtocol } from "@/lib/protocol-copy";
 
-type Props = { assignment: Assignment; attempt?: Attempt; message?: string; tip?: string };
+type Props = { assignment?: Assignment; attempt?: Attempt; message?: string; tip?: string };
 
 /** Take 2's card: a hit, a miss, or a message saying why there's neither. */
 export function AssignmentReport({ assignment, attempt, message, tip }: Props) {
+  const { name, asked } = describeProtocol(assignment);
   return (
     <section className="trial" aria-labelledby="report-heading">
       <div className="trial-head">
         <h3 id="report-heading">Trial 2</h3>
-        <p className="code">Protocol: {protocolFor(assignment)}</p>
+        <p className="code">Protocol: {name}</p>
       </div>
+      <p>{asked}</p>
       {attempt ? <Outcome assignment={assignment} attempt={attempt} /> : <p className="remark">{message}</p>}
       {tip && (
         <div className="technician">
@@ -21,30 +24,33 @@ export function AssignmentReport({ assignment, attempt, message, tip }: Props) {
   );
 }
 
-function Outcome({ assignment, attempt }: { assignment: Assignment; attempt: Attempt }) {
-  const { trait, before, target } = assignment;
+function Outcome({ assignment, attempt }: { assignment?: Assignment; attempt: Attempt }) {
   return (
     <>
       <div>
         <p className="eyebrow">Outcome</p>
         <p className="outcome">{attempt.hit ? "TARGET MET" : "TARGET NOT MET"}</p>
-        <p className="outcome-detail">{explain(assignment, attempt)}</p>
+        {assignment && <p className="outcome-detail">{explain(assignment, attempt)}</p>}
       </div>
       <dl>
-        <div>
-          <dt>Trial 1</dt>
-          <dd>{inUnits(trait, before)}</dd>
-        </div>
-        <div>
-          <dt>Target</dt>
-          <dd className="target">{inUnits(trait, target)}</dd>
-        </div>
-        <div>
-          <dt>Trial 2</dt>
-          <dd>
-            {inUnits(trait, attempt.after)} ({changeSince(assignment, attempt.after)})
-          </dd>
-        </div>
+        {assignment && (
+          <>
+            <div>
+              <dt>Trial 1</dt>
+              <dd>{inUnits(assignment.trait, assignment.before)}</dd>
+            </div>
+            <div>
+              <dt>Target</dt>
+              <dd className="target">{inUnits(assignment.trait, assignment.target)}</dd>
+            </div>
+            <div>
+              <dt>Trial 2</dt>
+              <dd>
+                {inUnits(assignment.trait, attempt.after)} ({changeSince(assignment, attempt.after)})
+              </dd>
+            </div>
+          </>
+        )}
         <div>
           <dt>Face</dt>
           <dd>{attempt.smiledAtMs === null ? "Held" : "Smiled"}</dd>
@@ -56,7 +62,7 @@ function Outcome({ assignment, attempt }: { assignment: Assignment; attempt: Att
 }
 
 function remark({ hit, smiledAtMs }: Attempt): string {
-  if (hit) return "You were asked for a different laugh and produced one, without visible enjoyment. The Lab is satisfied.";
+  if (hit) return "Done as asked, without visible enjoyment. The Lab is satisfied.";
   if (smiledAtMs !== null) return "It was a nice smile, for the record. The record is where it will stay.";
   return "The face held. The target was equally unmoved.";
 }

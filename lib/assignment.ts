@@ -84,34 +84,6 @@ const COMPARATIVES = {
 
 export type Direction = "louder" | "quieter" | "longer" | "shorter" | "higher" | "lower";
 
-const PROTOCOLS: Record<Direction, string> = {
-  louder: "increase volume",
-  quieter: "reduce volume",
-  longer: "extend duration",
-  shorter: "shorten duration",
-  higher: "increase pitch",
-  lower: "lower pitch",
-};
-
-/** The assignment in the Lab's words, such as "increase pitch". */
-export function protocolFor(assignment: Assignment): string {
-  return PROTOCOLS[directionOf(assignment)];
-}
-
-const INSTRUCTIONS: Record<Direction, string> = {
-  louder: "Make your laugh louder.",
-  quieter: "Make your laugh quieter.",
-  longer: "Make your laugh longer.",
-  shorter: "Make your laugh shorter.",
-  higher: "Raise your pitch.",
-  lower: "Lower your pitch.",
-};
-
-/** The same, in plain words for the trainee. */
-export function instructionFor(assignment: Assignment): string {
-  return INSTRUCTIONS[directionOf(assignment)];
-}
-
 /** "quieter", "longer" and so on. */
 export function directionOf({ trait, before, target }: Assignment): Direction {
   return COMPARATIVES[trait][target > before ? "up" : "down"];

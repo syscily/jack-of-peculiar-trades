@@ -8,6 +8,7 @@ import {
   timelineStatus,
   wasReplaced,
 } from "@/lib/progress";
+import { describeProtocol } from "@/lib/protocol-copy";
 import type { AssessmentResponse } from "@/lib/types";
 
 type Step = { id: string; primitive: string; about: string; invokes?: { name: string; steps: Step[] } };
@@ -29,7 +30,12 @@ const GRADE_LAUGH: Step[] = [
     about: "Calls a second function, and waits up to 30 seconds for its notes.",
     invokes: { name: "panel-chair", steps: PANEL_CHAIR },
   },
-  { id: "choose-assignment", primitive: "Durable step", about: "Finds your most extreme trait, and adjusts the protocol to reverse it." },
+  {
+    id: "choose-assignment",
+    primitive: "Durable step",
+    about:
+      "Finds your most extreme trait, and adjusts the protocol to reverse it. Chosen once and recorded. Reloads and retries show the same protocol.",
+  },
   { id: "halftime-tip", primitive: "Agent evals", about: "An experiment with two kinds of technician’s note. The note you’re issued is what’s being scored." },
   { id: "issue-certificate", primitive: "Durable step", about: "Signs and stamps the results." },
   { id: "announce-certificate", primitive: "Fan-out", about: "certificate.issued → schedule-retake, tally-certificates (the Lab’s tally) and record-progress." },
@@ -154,6 +160,9 @@ function StepList({ steps, progress, isInvoked = false }: StepListProps) {
               <p>
                 {primitive}. {about}
               </p>
+              {id === "choose-assignment" && progress?.assessment?.status === "issued" && (
+                <p>{describeProtocol(progress.assessment.assignment).asked}</p>
+              )}
               {note && (
                 <p className={isFailure ? "failure" : undefined}>
                   {note} {isFailure && progress?.assessment?.dismissal}

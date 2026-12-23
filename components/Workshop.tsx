@@ -4,11 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import type { Frame } from "@/lib/audio";
 import { listenForLaughter, loadSoundModel } from "@/lib/ears";
 import { loadFaceModel } from "@/lib/face";
-import { type Assignment, instructionFor, inUnits } from "@/lib/assignment";
 import { reportLaugh, startAssessment, startRetakeEarly, submitAttempt, waitForPanel } from "@/lib/guild-api";
 import { readPractice, rememberTake } from "@/lib/practice";
 import { wasReplaced } from "@/lib/progress";
 import { letterGrade } from "@/lib/report-card";
+import { describeProtocol } from "@/lib/protocol-copy";
 import { finalReport, reportEverySecond, reportSoFar } from "@/lib/reports";
 import { TAKE_MS } from "@/lib/scoring";
 import { type Moment, openSenses, type Senses, type Take } from "@/lib/senses";
@@ -20,6 +20,7 @@ import { Certificate } from "./Certificate";
 import { Dismissal } from "./Dismissal";
 import { Halftime } from "./Halftime";
 import { Meter } from "./Meter";
+import { ProtocolCard, Targets } from "./ProtocolCard";
 import { UnderTheHood } from "./UnderTheHood";
 import { useAssessmentProgress } from "./use-assessment-progress";
 
@@ -232,40 +233,25 @@ export function Workshop() {
           </div>
         )}
 
-        {assignment && !awaitsTake2 && take === 2 && (
+        {!awaitsTake2 && take === 2 && (
           <div className="reminder">
-            <p className="assignment">{instructionFor(assignment)} Keep the corners of your mouth level.</p>
-            <div className="card">
-              <Targets assignment={assignment} />
-            </div>
+            <p className="assignment">{describeProtocol(assignment).headline} Keep the corners of your mouth level.</p>
+            {assignment && (
+              <div className="card">
+                <Targets assignment={assignment} />
+              </div>
+            )}
             {assessment?.take2 === "started early" && !attempt && (
               <p className="halftime-note">Countdown cancelled: you were ready.</p>
             )}
           </div>
         )}
 
-        {assignment && awaitsTake2 && (
+        {awaitsTake2 && (
           <div className="between-trials">
             <p className="code">Trial 1 recorded · {smiled ? "Smile detected" : "Face held"} · Next: Trial 2</p>
             <div className="protocol">
-              <div className="adjustment">
-                <div className="instruction">
-                  <p className="eyebrow">Protocol adjustment · your instruction for Trial 2</p>
-                  <h2 id="stage-heading">{instructionFor(assignment)}</h2>
-                  <p>Keep the corners of your mouth level.</p>
-                </div>
-                <Targets assignment={assignment} />
-                <div className={assignment.target > assignment.before ? "gauge" : "gauge lowers"} aria-hidden="true">
-                  <span className="from">Trial 1</span>
-                  <span className="to">Target</span>
-                </div>
-                {isHalftime && assessment?.tip && (
-                  <div className="technician">
-                    <h3>Technician’s note</h3>
-                    <p>{assessment.tip}</p>
-                  </div>
-                )}
-              </div>
+              <ProtocolCard assignment={assignment} tip={isHalftime ? assessment?.tip : undefined} />
               {isHalftime && assessment?.wakeAt ? (
                 <Halftime wakeAt={assessment.wakeAt} onReady={startTake2Early} />
               ) : (
@@ -367,7 +353,7 @@ export function Workshop() {
             )
           }
         >
-          {assignment && (attempt || missedTake2) && (
+          {(attempt || missedTake2) && (
             <AssignmentReport
               assignment={assignment}
               attempt={attempt}
@@ -387,21 +373,6 @@ export function Workshop() {
         </p>
       )}
     </>
-  );
-}
-
-function Targets({ assignment: { trait, before, target } }: { assignment: Assignment }) {
-  return (
-    <div className="targets">
-      <div>
-        <p className="eyebrow">Target</p>
-        <p className="target">{inUnits(trait, target)}</p>
-      </div>
-      <div>
-        <p className="eyebrow">Trial 1</p>
-        <p>{inUnits(trait, before)}</p>
-      </div>
-    </div>
   );
 }
 
