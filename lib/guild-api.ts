@@ -6,12 +6,14 @@ import type { AssessmentResponse, Evidence, HistoryResponse, LaughReport } from 
 
 /** How often the page asks for news. */
 export const POLL_MS = 1000;
+/** And how often it counts the line in a rush. */
+const LINE_POLL_MS = 500;
 
 const STUCK = "The Lab's door is stuck. Please try again in a moment.";
 
 type Started = { assessmentId: string; advice: string[] | null };
 
-/** With a rush, 29 empty test sessions are sent first, so there's a real line to wait in. */
+/** With a rush, 29 decoy trainees are sent first, so there's a real line to wait in. */
 export async function startAssessment(practice: Practice, rush = false): Promise<Started> {
   return post<Started>("/api/assessments", { ...practice, ...(rush && { rush }) });
 }
@@ -28,6 +30,23 @@ export async function waitForPanel({ assessmentId, advice }: Started, onLine: ()
     if (place === "in line") onLine();
     await new Promise((resolve) => setTimeout(resolve, POLL_MS));
   }
+}
+
+/** Follows a rush's line until it's told to stop. A count that gets lost doesn't matter: another is half a second away. */
+export function watchLine(assessmentId: string, show: (admitted: number) => void): () => void {
+  let stopped = false;
+  const watch = async () => {
+    while (!stopped) {
+      const response = await fetch(`/api/assessments/${assessmentId}/line`, { cache: "no-store" }).catch(() => null);
+      const count = response?.ok ? await response.json().catch(() => null) : null;
+      if (!stopped && count) show(count.admitted);
+      await new Promise((resolve) => setTimeout(resolve, LINE_POLL_MS));
+    }
+  };
+  void watch();
+  return () => {
+    stopped = true;
+  };
 }
 
 /** Reports on take 1 so far. The last report is the one that gets graded. */

@@ -1,4 +1,5 @@
 import { LONGEST_WAIT_S } from "@/lib/queue";
+import { countAdmitted, countDecoy } from "@/lib/store";
 import { inngest } from "../client";
 import { assessmentOpened, assessmentStarted } from "../events";
 
@@ -12,7 +13,7 @@ export const PRIORITY_RULE = "event.data.smiledLastTime ? -10 : (event.data.midP
 /** Everyone shares the public line. A rush gets its own, so it never holds up anyone else. */
 export const LANE_RULE = "has(event.data.lane) ? event.data.lane : 'public'";
 
-/** The front door: decides who is assessed next, then hands them to grade-laugh. */
+/** Intake: decides who is assessed next, then hands them to grade-laugh. */
 export const seatApprentice = inngest.createFunction(
   {
     id: "seat-apprentice",
@@ -31,11 +32,18 @@ export const seatApprentice = inngest.createFunction(
     ],
   },
   async ({ event, step }) => {
-    // A test session has done its job by waiting in line. It opens no case, and stores nothing.
-    if (event.data.isTest) return;
+    const { assessmentId, lane, isDecoy } = event.data;
+    if (lane && isDecoy) {
+      // A decoy has done its job by waiting in line. It's counted, and opens no case.
+      await step.run("count-decoy", () => countDecoy(lane, assessmentId));
+      return;
+    }
+
+    // The count is for show, so the trainee gets in without it.
+    const decoysAdmitted = lane ? await step.run("count-decoys-ahead", () => countAdmitted(lane).catch(() => null)) : null;
+    const opened = { ...event.data, startedAt: event.ts, ...(decoysAdmitted !== null && { decoysAdmitted }) };
 
     // The id makes a repeat harmless: Inngest ignores an event it has already seen, so grading never starts twice.
-    const id = `opened-${event.data.assessmentId}`;
-    await step.sendEvent("open-the-door", assessmentOpened.create({ ...event.data, startedAt: event.ts }, { id }));
+    await step.sendEvent("open-the-door", assessmentOpened.create(opened, { id: `opened-${assessmentId}` }));
   },
 );

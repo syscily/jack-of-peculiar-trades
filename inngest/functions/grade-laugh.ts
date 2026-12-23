@@ -8,8 +8,8 @@ import {
   drewNote,
   failedFast,
   type Finding,
-  frontDoor,
   heardLaughter,
+  intake,
   laughArrived,
   measuredLaugh,
   measuredSmile,
@@ -64,8 +64,8 @@ export const gradeLaugh = inngest.createFunction(
     // Durable step: once this succeeds its result is saved, and retries skip past it.
     await step.run("open-assessment", () =>
       showStep(assessmentId, "open-assessment", tries, async () => {
-        // What the front door did is written here, because seat-apprentice has no step of its own to do it in.
-        await note("open-assessment", ...frontDoor(event.data, between(event.data.startedAt, event.ts), event.data.testSessionsAhead), oneClerk());
+        // What intake did is written here, because seat-apprentice only knows how long someone waited once they're through.
+        await note("open-assessment", ...intake(event.data, between(event.data.startedAt, event.ts)), oneClerk());
         await saveAssessment(assessmentId, { assessmentId, apprenticeId, status: "waiting" });
         await saveStepStatus(assessmentId, "wait-for-evidence", "waiting");
       }),

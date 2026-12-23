@@ -13,10 +13,8 @@ type AssessmentStarted = {
   // Only for "Send a rush". See lib/rush.ts.
   /** Which line to wait in. Everyone without one shares the public line. */
   lane?: string;
-  /** An empty session, only there to take up a place in line. */
-  isTest?: boolean;
-  /** How many of those were sent ahead of this one. */
-  testSessionsAhead?: number;
+  /** Not a real trainee: only there to take up a place in line. */
+  isDecoy?: boolean;
 };
 
 /** Sent when the apprentice presses Start. */
@@ -24,8 +22,13 @@ export const assessmentStarted = eventType("assessment.started", {
   schema: staticSchema<AssessmentStarted>(),
 });
 
-/** startedAt: when assessment.started was sent, so the Instrument log can say how long they waited. */
-type AssessmentOpened = AssessmentStarted & { startedAt?: number };
+type AssessmentOpened = AssessmentStarted & {
+  // Both are for the Instrument log.
+  /** When assessment.started was sent. */
+  startedAt?: number;
+  /** In a rush, how many decoys had been let in by the time this trainee was. */
+  decoysAdmitted?: number;
+};
 
 /** Sent by seat-apprentice when it is their turn. */
 export const assessmentOpened = eventType("assessment.opened", {

@@ -28,6 +28,7 @@ import type {
 
 type AssessmentFile = { assessment: Partial<Assessment>; steps: StepStatuses; attempts?: StepAttempts };
 
+const FIVE_MINUTES = 60 * 5;
 const ONE_DAY = 60 * 60 * 24;
 const THIRTY_DAYS = 30 * ONE_DAY;
 
@@ -251,4 +252,18 @@ async function count(key: string, seconds: number): Promise<number> {
   const total = ((memory().get(key) as number | undefined) ?? 0) + 1;
   memory().set(key, total);
   return total;
+}
+
+const admittedKey = (lane: string) => `${lane}:admitted`;
+
+/** Notes that a decoy was let in. It's kept by id, so a retry doesn't count it twice. */
+export async function countDecoy(lane: string, decoyId: string): Promise<void> {
+  const key = admittedKey(lane);
+  if (redis) await redis.pipeline().sadd(key, decoyId).expire(key, FIVE_MINUTES).exec();
+  else memory().set(key, new Set(memory().get(key) as Set<string> | undefined).add(decoyId));
+}
+
+/** How many of a rush's decoys have been let in. */
+export async function countAdmitted(lane: string): Promise<number> {
+  return sizeOfSet(admittedKey(lane));
 }

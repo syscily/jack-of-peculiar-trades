@@ -1,7 +1,7 @@
 import { inngest } from "@/inngest/client";
 import { assessmentStarted } from "@/inngest/events";
 import { pickAdvice } from "@/lib/advice";
-import { HEAD_START_MS, REFUSALS, TEST_SESSIONS, testSessions } from "@/lib/rush";
+import { decoys, HEAD_START_MS, laneOf, REFUSALS } from "@/lib/rush";
 import { isUuid } from "@/lib/validate";
 import { addNote, claimRush, recordVisit } from "@/lib/store";
 
@@ -28,10 +28,9 @@ export async function POST(request: Request) {
   if (advice) await addNote(assessmentId, { advice });
   else if (midPractice) await addNote(assessmentId, { midPractice });
 
-  const lane = `rush-${assessmentId}`;
+  const lane = laneOf(assessmentId);
   if (isRush) {
-    const tests = testSessions(lane, { smiledLastTime, midPractice });
-    await inngest.send(tests.map((session) => assessmentStarted.create(session)));
+    await inngest.send(decoys(lane, { smiledLastTime, midPractice }).map((decoy) => assessmentStarted.create(decoy)));
     await new Promise((resolve) => setTimeout(resolve, HEAD_START_MS));
   }
 
@@ -42,7 +41,7 @@ export async function POST(request: Request) {
       firstAttempt: previousId === null,
       smiledLastTime,
       midPractice,
-      ...(isRush && { lane, testSessionsAhead: TEST_SESSIONS }),
+      ...(isRush && { lane }),
     }),
   );
   // That event cancels whatever was left of their last assessment. Noted here, because a cancelled run can't say so.

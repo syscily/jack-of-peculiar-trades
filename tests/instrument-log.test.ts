@@ -63,14 +63,14 @@ describe("each primitive's line", () => {
   });
 
   it("claims a priority only if it isn't 0, and a throttle only for a wait the hold doesn't explain", () => {
-    const seen = (practice: typeof NEW, ms: number | null) => say.frontDoor(practice, ms).map(({ primitive }) => primitive);
+    const seen = (practice: typeof NEW, ms: number | null) => say.intake(practice, ms).map(({ primitive }) => primitive);
     expect(seen(NEW, 600)).toEqual([]);
     expect(seen(NEW, null)).toEqual([]);
     expect(seen(NEW, 8_400)).toEqual(["Throttling"]);
     expect(seen({ ...NEW, smiledLastTime: true }, 10_500)).toEqual(["Priority"]);
     expect(seen({ ...NEW, smiledLastTime: true }, 18_000)).toEqual(["Priority", "Throttling"]);
     expect(seen({ ...NEW, midPractice: true }, 600)).toEqual(["Priority"]);
-    expect(say.frontDoor(NEW, 8_400)[0].line).toContain("Admitted after 8.4 s at the front door (measured)");
+    expect(say.intake(NEW, 8_400)[0].line).toContain("Admitted after 8.4 s at intake (measured)");
   });
 
   it("leaves out a time it doesn't have", () => {

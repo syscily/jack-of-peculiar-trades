@@ -3,6 +3,7 @@ import { HALFTIME_MS } from "./halftime";
 import { priorityFor } from "./priority";
 import type { Practice } from "./practice";
 import { describeProtocol } from "./protocol-copy";
+import { DECOYS } from "./rush";
 
 /** The twelve, and an honest way to see each one. */
 export const PRIMITIVES = {
@@ -11,7 +12,7 @@ export const PRIMITIVES = {
   "Fail fast": "Play music instead of laughing. The session ends there, so no one session can show all 12.",
   Invoke: "Finish Trial 1 with a laugh. The Review Board is a second function.",
   "Agent evals": "Give the Lab a sample. Each one is scored.",
-  Throttling: "Arrive in a rush. The front door admits about 20 sessions a minute.",
+  Throttling: "Arrive in a rush. Intake admits about 20 trainees a minute.",
   Priority: "Begin another session within 2 minutes of finishing one, or after a trial in which you smiled.",
   Debounce: "Finish laughing. The Lab waits for 2 quiet seconds.",
   Batching: "Laugh for 5 seconds. Your readings are filed together.",
@@ -57,12 +58,15 @@ export const between = (from: number | undefined, to: number | undefined) =>
 /** An ordinary start takes about a second, so a longer wait than this is worth logging. */
 const ORDINARY_START_MS = 3_000;
 
+type Arrival = Practice & { lane?: string; decoysAdmitted?: number };
+
 /**
- * What the front door did, going by how long it took. Inngest decides this before a run exists, and doesn't say why
+ * What intake did, going by how long it took. Inngest decides this before a run exists, and doesn't say why
  * one waited, so neither does the log.
  */
-export function frontDoor(practice: Practice, waitedMs: number | null, testSessionsAhead = 0): Finding[] {
-  const { seconds: priority } = priorityFor(practice);
+export function intake(arrival: Arrival, waitedMs: number | null): Finding[] {
+  const { seconds: priority } = priorityFor(arrival);
+  const isRush = Boolean(arrival.lane);
   const holdMs = Math.max(0, -priority * 1000);
   const findings: Finding[] = [];
   const detail = "seat-apprentice · open-the-door";
@@ -73,17 +77,24 @@ export function frontDoor(practice: Practice, waitedMs: number | null, testSessi
         : `You’re in an active session, so you’d be seen up to ${priority} s ahead of newcomers in a line (configured).`;
     // A quick opening doesn't mean there was no line. They may have been moved past it.
     const opened = waitedMs === null ? "" : ` Your case opened after ${seconds(waitedMs)} (measured).`;
-    const rush = testSessionsAhead ? " Your test sessions had the same priority." : "";
+    const rush = isRush ? " Your decoys had the same priority." : "";
     findings.push({ primitive: "Priority", detail, line: effect + opened + rush });
   }
-  if (waitedMs !== null && waitedMs - holdMs > ORDINARY_START_MS) {
-    // Sent ahead, not "ahead of you in line": Inngest doesn't say who was really in front.
-    const line = testSessionsAhead
-      ? `Admitted after ${seconds(waitedMs)} in line (measured). ${testSessionsAhead} test sessions were sent ahead of you.`
-      : `Admitted after ${seconds(waitedMs)} at the front door (measured). It admits 20 a minute (configured).`;
+  if (waitedMs !== null && (isRush || waitedMs - holdMs > ORDINARY_START_MS)) {
+    const line = isRush
+      ? admittedAfter(waitedMs, arrival.decoysAdmitted)
+      : `Admitted after ${seconds(waitedMs)} at intake (measured). It admits 20 a minute (configured).`;
     findings.push({ primitive: "Throttling", detail, line });
   }
   return findings;
+}
+
+/** How a rush went. Everyone in it has the same priority, so a low count is only the line's own doing. */
+function admittedAfter(waitedMs: number, admitted: number | undefined): string {
+  const inLine = `${seconds(waitedMs)} in line (measured).`;
+  if (admitted === undefined) return `Admitted after ${inLine}`;
+  if (admitted >= DECOYS) return `Admitted after ${admitted} decoys, ${inLine}`;
+  return `Admitted after ${admitted} of ${DECOYS} decoys, ${inLine} The order isn’t guaranteed.`;
 }
 
 export const oneClerk = (): Finding => ({

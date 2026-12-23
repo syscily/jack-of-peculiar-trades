@@ -1,5 +1,5 @@
 import { newestFirst, notYetEnacted, PRIMITIVES, TOTAL } from "@/lib/instrument-log";
-import { TEST_SESSIONS } from "@/lib/rush";
+import { DECOYS } from "@/lib/rush";
 import type { AssessmentResponse } from "@/lib/types";
 
 type Props = {
@@ -72,8 +72,8 @@ function Rush({ onRush, refusal }: { onRush: () => void; refusal?: string | null
         Send a rush
       </button>
       <p>
-        Sends {TEST_SESSIONS} empty test sessions, then a new session of yours. Your camera opens, and you wait about 15
-        seconds in a real line, separate from everyone else’s.
+        Sends {DECOYS} decoy trainees ahead of you, then opens a new session for you. You wait about 15 seconds in a real
+        line, kept separate from everyone else’s.
       </p>
       {refusal && (
         <p className="error" role="alert" ref={bringIntoView}>

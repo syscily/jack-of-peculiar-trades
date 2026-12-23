@@ -1,15 +1,18 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { GET } from "@/app/api/assessments/[id]/line/route";
 import { POST } from "@/app/api/assessments/route";
+import { IntakeDisplay } from "@/components/IntakeDisplay";
 import { UnderTheHood } from "@/components/UnderTheHood";
 import { inngest } from "@/inngest/client";
 import { LANE_RULE, seatApprentice } from "@/inngest/functions/seat-apprentice";
-import { frontDoor } from "@/lib/instrument-log";
-import { LIMITS, TEST_SESSIONS } from "@/lib/rush";
+import { watchLine } from "@/lib/guild-api";
+import { intake } from "@/lib/instrument-log";
+import { DECOYS, decoysAhead, laneOf, LIMITS } from "@/lib/rush";
 import * as store from "@/lib/store";
 
-type Started = { data: { assessmentId: string; apprenticeId: string; lane?: string; isTest?: boolean; testSessionsAhead?: number } };
+type Started = { data: { assessmentId: string; apprenticeId: string; lane?: string; isDecoy?: boolean } };
 
 const memory = globalThis as { __guildMemory?: Map<string, unknown> };
 beforeEach(() => void (memory.__guildMemory = new Map()));
@@ -54,16 +57,15 @@ describe("lanes", () => {
 });
 
 describe("a rush", () => {
-  it("sends the test sessions first, then the real one", async () => {
+  it("sends the decoys first, then the real trainee", async () => {
     const { status, sent } = await start({ rush: true });
     expect(status).toBe(202);
-    const [tests, real] = sent as [Started[], Started];
-    expect(tests).toHaveLength(TEST_SESSIONS);
-    expect(tests.every(({ data }) => data.isTest)).toBe(true);
-    expect(real.data).toMatchObject({ testSessionsAhead: TEST_SESSIONS });
-    expect(real.data).not.toHaveProperty("isTest");
+    const [decoys, real] = sent as [Started[], Started];
+    expect(decoys).toHaveLength(DECOYS);
+    expect(decoys.every(({ data }) => data.isDecoy)).toBe(true);
+    expect(real.data).not.toHaveProperty("isDecoy");
     // The same trainee starting twice cancels the first, so each needs its own.
-    expect(new Set([...tests, real].map(({ data }) => data.apprenticeId)).size).toBe(TEST_SESSIONS + 1);
+    expect(new Set([...decoys, real].map(({ data }) => data.apprenticeId)).size).toBe(DECOYS + 1);
   });
 
   it.each([
@@ -80,23 +82,84 @@ describe("a rush", () => {
   });
 });
 
-describe("a test session", () => {
+describe("in the line", () => {
+  const lane = laneOf("a");
+  /** Runs the real seat-apprentice, and returns the steps it ran and the events it sent. */
   const seat = async (data: object) => {
-    const step = { run: vi.fn(), sendEvent: vi.fn() };
+    const steps: string[] = [];
+    const sent: { data: object }[] = [];
+    const step = {
+      run: (id: string, work: () => unknown) => (steps.push(id), work()),
+      sendEvent: async (_: string, event: { data: object }) => void sent.push(event),
+    };
     const event = { ts: 1000, data: { assessmentId: "a", apprenticeId: "b", ...data } };
     await (seatApprentice as unknown as { fn: (context: object) => Promise<unknown> }).fn({ event, step });
-    return step;
+    return { steps, sent };
   };
+  const decoy = (assessmentId: string) => seat({ assessmentId, lane, isDecoy: true });
 
-  it("leaves as soon as it's let in: no steps, no case, nothing stored", async () => {
-    const step = await seat({ isTest: true });
-    expect(step.run).not.toHaveBeenCalled();
-    expect(step.sendEvent).not.toHaveBeenCalled();
-    expect(memory.__guildMemory?.size).toBe(0);
+  it("a decoy is counted and leaves: no case, and nothing else stored", async () => {
+    expect(await decoy("d1")).toEqual({ steps: ["count-decoy"], sent: [] });
+    expect([...(memory.__guildMemory?.keys() ?? [])]).toEqual([`${lane}:admitted`]);
   });
 
-  it("isn't mistaken for a real one", async () => {
-    expect((await seat({ testSessionsAhead: TEST_SESSIONS })).sendEvent).toHaveBeenCalledOnce();
+  it("counts a decoy once, however often its step runs, and each rush on its own", async () => {
+    for (const id of ["d1", "d2", "d1", "d1"]) await decoy(id);
+    expect(await store.countAdmitted(lane)).toBe(2);
+    expect(await store.countAdmitted(laneOf("b"))).toBe(0);
+    const response = await GET(new Request("http://lab"), { params: Promise.resolve({ id: "a" }) });
+    expect(await response.json()).toEqual({ admitted: 2 });
+  });
+
+  it("the trainee takes the count along at the moment they're let in", async () => {
+    await decoy("d1");
+    const { sent } = await seat({ lane });
+    await decoy("d2");
+    expect(sent[0].data).toMatchObject({ startedAt: 1000, decoysAdmitted: 1 });
+  });
+
+  it("the trainee gets in even if the count can't be read", async () => {
+    vi.spyOn(store, "countAdmitted").mockRejectedValue(new Error("Redis is down"));
+    const { sent } = await seat({ lane });
+    expect(sent).toHaveLength(1);
+    expect(sent[0].data).not.toHaveProperty("decoysAdmitted");
+  });
+
+  it("an ordinary session has no extra steps", async () => {
+    expect((await seat({})).steps).toEqual([]);
+  });
+
+  it("works out who is still ahead", () => {
+    expect([0, 25, 28, 29, 30].map(decoysAhead)).toEqual([29, 4, 1, 0, 0]);
+  });
+});
+
+describe("watching the line", () => {
+  it("counts twice a second, survives a lost count, and stops when told", async () => {
+    vi.useFakeTimers();
+    let admitted = 25;
+    const fetch = vi.fn(async () => {
+      if (admitted === 26) return (admitted++, Promise.reject(new Error("offline")));
+      return Response.json({ admitted: admitted++ });
+    });
+    vi.stubGlobal("fetch", fetch);
+    const seen: number[] = [];
+    const stop = watchLine("a", (count) => seen.push(count));
+    await vi.advanceTimersByTimeAsync(1100);
+    expect(seen).toEqual([25, 27]);
+    stop();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(fetch).toHaveBeenCalledTimes(3);
+    expect(seen).toEqual([25, 27]);
+    vi.unstubAllGlobals();
+  });
+
+  it("shows the place in line, then how it went", () => {
+    const show = (props: Parameters<typeof IntakeDisplay>[0]) =>
+      renderToStaticMarkup(createElement(IntakeDisplay, props)).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+    expect(show({ admitted: null, isIn: false })).toBe("DECOYS AHEAD – YOUR STATUS WAITING Counting the line…");
+    expect(show({ admitted: 26, isIn: false })).toBe("DECOYS AHEAD 3 YOUR STATUS WAITING 26 of 29 admitted");
+    expect(show({ admitted: 29, isIn: true, outcome: "Done." })).toBe("DECOYS AHEAD 0 YOUR STATUS ADMITTED Done.");
   });
 });
 
@@ -135,11 +198,20 @@ describe("the limits", () => {
 });
 
 describe("what the log says", () => {
-  const lines = (practice: object, ms: number, ahead?: number) =>
-    frontDoor({ smiledLastTime: false, midPractice: false, ...practice }, ms, ahead).map(({ line }) => line);
+  const lines = (arrival: object, ms: number) =>
+    intake({ smiledLastTime: false, midPractice: false, ...arrival }, ms).map(({ line }) => line);
+  const lane = laneOf("a");
 
-  it("gives the wait, and how many were sent ahead", () => {
-    expect(lines({}, 14_300, 29)).toEqual(["Admitted after 14.3 s in line (measured). 29 test sessions were sent ahead of you."]);
+  it("gives the measured count and wait", () => {
+    expect(lines({ lane, decoysAdmitted: 29 }, 14_400)).toEqual(["Admitted after 29 decoys, 14.4 s in line (measured)."]);
+    expect(lines({ lane }, 14_400)).toEqual(["Admitted after 14.4 s in line (measured)."]);
+  });
+
+  it("never credits priority for a low count, since the decoys have the same", () => {
+    const [priority, throttle] = lines({ lane, decoysAdmitted: 27, midPractice: true }, 8_200);
+    expect(throttle).toBe("Admitted after 27 of 29 decoys, 8.2 s in line (measured). The order isn’t guaranteed.");
+    expect(priority).toContain("Your decoys had the same priority.");
+    expect(lines({ lane, decoysAdmitted: 25 }, 900).join()).not.toMatch(/cut|priority/);
   });
 
   it("puts priority in plain words", () => {
@@ -149,7 +221,6 @@ describe("what the log says", () => {
     expect(lines({ smiledLastTime: true }, 10_200)).toEqual([
       "You smiled last time, so the Lab added a 10 s calibration period before your case opened (configured). Your case opened after 10.2 s (measured).",
     ]);
-    expect(lines({ midPractice: true }, 14_300, 29)[0]).toContain("Your test sessions had the same priority.");
   });
 
   it("offers the button only when a new session can start", () => {

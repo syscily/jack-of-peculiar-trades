@@ -4,7 +4,14 @@ import { useEffect, useRef, useState } from "react";
 import type { Frame } from "@/lib/audio";
 import { listenForLaughter, loadSoundModel } from "@/lib/ears";
 import { loadFaceModel } from "@/lib/face";
-import { reportLaugh, startAssessment, startRetakeEarly, submitAttempt, waitForPanel } from "@/lib/guild-api";
+import {
+  reportLaugh,
+  startAssessment,
+  startRetakeEarly,
+  submitAttempt,
+  waitForPanel,
+  watchLine,
+} from "@/lib/guild-api";
 import { readPractice, rememberTake } from "@/lib/practice";
 import { wasReplaced } from "@/lib/progress";
 import { letterGrade } from "@/lib/report-card";
@@ -19,6 +26,7 @@ import { AssignmentReport } from "./AssignmentReport";
 import { Certificate } from "./Certificate";
 import { Dismissal } from "./Dismissal";
 import { Halftime } from "./Halftime";
+import { IntakeDisplay } from "./IntakeDisplay";
 import { Meter } from "./Meter";
 import { ProtocolCard, Targets } from "./ProtocolCard";
 import { UnderTheHood } from "./UnderTheHood";
@@ -42,6 +50,8 @@ export function Workshop() {
   const [error, setError] = useState<string | null>(null);
   /** Why a rush couldn't be sent. Shown beside its button. */
   const [refusal, setRefusal] = useState<string | null>(null);
+  /** The line in a rush, or null if this isn't one. */
+  const [line, setLine] = useState<{ admitted: number | null; isIn: boolean } | null>(null);
   const video = useRef<HTMLVideoElement>(null);
   const senses = useRef<Senses | null>(null);
   const take2StartedFor = useRef<string | null>(null);
@@ -132,11 +142,13 @@ export function Workshop() {
     setError(null);
     setEvidence(null);
     setRefusal(null);
+    setLine(null);
     // A rush can be refused, so the last results stay until it's accepted.
     if (nextTake === 1 && !rush) forgetLastSession();
     let isRefused = rush;
     let newId: string | null = null;
     let stopReporting = async () => {};
+    let stopWatching = () => {};
     try {
       const opened = await openSenses(video.current);
       senses.current = opened;
@@ -145,6 +157,8 @@ export function Workshop() {
         if (rush) {
           isRefused = false;
           forgetLastSession();
+          setLine({ admitted: null, isIn: false });
+          stopWatching = watchLine(started.assessmentId, (admitted) => setLine({ admitted, isIn: false }));
           video.current?.closest("section")?.scrollIntoView(); // the button is at the bottom of the page
         }
         if (started.advice) {
@@ -152,6 +166,8 @@ export function Workshop() {
           setPhase("advised");
         }
         await waitForPanel(started, () => setPhase("in line"));
+        stopWatching();
+        if (rush) setLine((last) => last && { ...last, isIn: true });
         newId = started.assessmentId;
         setAssessmentId(newId);
       }
@@ -195,12 +211,16 @@ export function Workshop() {
       show(problem instanceof Error ? problem.message : "Something went wrong. Please begin again.");
       setPhase("idle");
     } finally {
+      stopWatching();
       void stopReporting();
       senses.current?.close();
       setMoment(null);
     }
   }
 
+  // The display stays up through 3, 2, 1, so there's time to read how it went.
+  const isInLine = line !== null && !canStart && ["opening", "advised", "in line", "countdown"].includes(phase);
+  const outcome = progress?.log?.find(({ primitive }) => primitive === "Throttling")?.line;
   const isWatching = phase === "countdown" || phase === "laughing";
   const secondsRecorded = TAKE_MS / 1000 - secondsLeft;
   const isReviewing = !canStart && (phase === "reviewing" || phase === "submitting" || phase === "submitted");
@@ -325,7 +345,8 @@ export function Workshop() {
               <Meter label="Laughter" tone="laugh" percent={moment ? (moment.frame.rmsDb + 60) * 2 : 0} />
               <Meter label="Smile" tone="smile" percent={(moment?.smile ?? 0) * 100} threshold={SMILE_THRESHOLD} />
             </div>
-            {take === 1 && (
+            {isInLine && line && <IntakeDisplay {...line} outcome={outcome} />}
+            {take === 1 && !isInLine && (
               <div className="card instructions">
                 <h3>Instructions</h3>
                 <p>
