@@ -1,4 +1,5 @@
 import { DECOYS, decoysAhead } from "@/lib/rush";
+import { DarkDisplay } from "./DarkDisplay";
 
 type Props = {
   /** How many decoys have been let in, or null until the first count. */
@@ -11,23 +12,15 @@ type Props = {
 
 /** The line in a rush, as the throttle lets it through. */
 export function IntakeDisplay({ admitted, isIn, outcome }: Props) {
-  const ahead = isIn ? 0 : admitted === null ? "–" : decoysAhead(admitted);
+  const ahead = isIn ? "0" : admitted === null ? "–" : String(decoysAhead(admitted));
+  const soFar = admitted === null ? "Counting the line…" : `${admitted} of ${DECOYS} admitted`;
   return (
-    <div className="intake">
-      <div>
-        <p>DECOYS AHEAD</p>
-        {/* The key makes each new number a new element, so it ticks into place. */}
-        <strong key={ahead} className="tick">
-          {ahead}
-        </strong>
-      </div>
-      <div>
-        <p>YOUR STATUS</p>
-        <strong className="intake-status">{isIn ? "ADMITTED" : "WAITING"}</strong>
-      </div>
-      <p className="intake-note" aria-live="polite">
-        {isIn ? (outcome ?? "Your case is open.") : admitted === null ? "Counting the line…" : `${admitted} of ${DECOYS} admitted`}
-      </p>
-    </div>
+    <DarkDisplay
+      rows={[
+        { label: "DECOYS AHEAD", count: ahead },
+        { label: "YOUR STATUS", status: isIn ? "ADMITTED" : "WAITING" },
+      ]}
+      note={isIn ? (outcome ?? "Your case is open.") : soFar}
+    />
   );
 }

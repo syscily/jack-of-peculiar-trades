@@ -66,10 +66,14 @@ export function roomLoudness(frames: Frame[]): number {
   return median(frames.map((frame) => frame.rmsDb));
 }
 
+/** From here up, it's loud enough to be the laugh. The -30 cap forgives apprentices who start during the countdown. */
+export function laughLine(roomDb: number): number {
+  return Math.max(-50, Math.min(roomDb, -30) + 8);
+}
+
 /** Measures the laugh: only the parts clearly louder than the room count. */
 export function measureLaugh(frames: Frame[], takeMs: number, roomDb: number): Loudness {
-  // The -30 cap forgives apprentices who start laughing during the countdown.
-  const threshold = Math.max(-50, Math.min(roomDb, -30) + 8);
+  const threshold = laughLine(roomDb);
   const laughing = frames.filter((frame) => frame.rmsDb >= threshold);
   // Keeps the real peak, so a loud room isn't mistaken for silence.
   if (laughing.length === 0) return { durationMs: 0, loudDb: SILENCE_DB, peakDb: loudestPeak(frames), pitchHz: null };

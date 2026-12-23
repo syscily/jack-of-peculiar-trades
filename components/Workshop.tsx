@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { Frame } from "@/lib/audio";
+import { type Frame, roomLoudness } from "@/lib/audio";
+import type { Instrument } from "@/lib/boot";
+import { buzz } from "@/lib/buzz";
 import { listenForLaughter, loadSoundModel } from "@/lib/ears";
-import { loadFaceModel } from "@/lib/face";
+import { type Face, loadFaceModel } from "@/lib/face";
 import {
   reportLaugh,
   startAssessment,
@@ -12,6 +14,7 @@ import {
   waitForPanel,
   watchLine,
 } from "@/lib/guild-api";
+import { levelOf, type LiveSigns, liveSigns, placeFace } from "@/lib/live-signs";
 import { readPractice, rememberTake } from "@/lib/practice";
 import { wasReplaced } from "@/lib/progress";
 import { letterGrade } from "@/lib/report-card";
@@ -23,14 +26,22 @@ import { SMILE_THRESHOLD } from "@/lib/smile";
 import type { LaughReport } from "@/lib/types";
 import { Advice } from "./Advice";
 import { AssignmentReport } from "./AssignmentReport";
+import { BootPanel } from "./BootPanel";
+import { CameraReadouts } from "./CameraReadouts";
 import { Certificate } from "./Certificate";
 import { Dismissal } from "./Dismissal";
 import { Halftime } from "./Halftime";
 import { IntakeDisplay } from "./IntakeDisplay";
+import { LabRecords } from "./LabRecords";
 import { Meter } from "./Meter";
 import { ProtocolCard, Targets } from "./ProtocolCard";
+import { Rejection } from "./Rejection";
+import { SampleIntake } from "./SampleIntake";
+import { SmileGauge } from "./SmileGauge";
 import { UnderTheHood } from "./UnderTheHood";
+import { useArrived } from "./use-arrived";
 import { useAssessmentProgress } from "./use-assessment-progress";
+import { useLabRecords } from "./use-lab-records";
 
 const PANEL_PATIENCE_MS = 45_000;
 
@@ -52,9 +63,22 @@ export function Workshop() {
   const [refusal, setRefusal] = useState<string | null>(null);
   /** The line in a rush, or null if this isn't one. */
   const [line, setLine] = useState<{ admitted: number | null; isIn: boolean } | null>(null);
+  /** The session this page found when it loaded, if any. */
+  const [restoredId, setRestoredId] = useState<string | null>(null);
+  const [instruments, setInstruments] = useState<Instrument[]>([]);
+  const [canHear, setCanHear] = useState(false);
+  /** What's drawn over the camera while it records. */
+  const [live, setLive] = useState<{ signs: LiveSigns; face: Face | null; panelWidth: number } | null>(null);
+  /** The smile has crossed its threshold in this trial. */
+  const [isAlarmed, setIsAlarmed] = useState(false);
+  /** How many of Trial 1's reports have been sent and taken in. */
+  const [samples, setSamples] = useState(0);
+  /** How many of Trial 2's rejections were in the log before this try at it. */
+  const [oldRejections, setOldRejections] = useState(0);
   const video = useRef<HTMLVideoElement>(null);
   const senses = useRef<Senses | null>(null);
   const take2StartedFor = useRef<string | null>(null);
+  const buzzedFor = useRef<string | null>(null);
 
   const progress = useAssessmentProgress(assessmentId);
   const assessment = progress?.assessment;
@@ -72,13 +96,25 @@ export function Workshop() {
   const isHalftime = awaitsTake2 && !assessment?.take2;
   const isComplete = canStart && assessment?.status === "issued" && (Boolean(attempt) || missedTake2);
 
+  // Trial 2 can be repeated, so a rejection doesn't end the session. The log is where reject-attempt says it failed fast.
+  const rejections = (progress?.log ?? []).filter(({ detail }) => detail.startsWith("reject-attempt"));
+  const trial2Rejection = canStart && take === 2 && error && rejections.length > oldRejections ? error : null;
+
   // Fetch the models while the apprentice reads the page. The face goes first: it's needed sooner.
   useEffect(() => {
     const ignore = () => {}; // whichever fails is tried again when it's needed
-    void loadFaceModel().catch(ignore).then(loadSoundModel).catch(ignore);
+    void loadFaceModel()
+      .catch(ignore)
+      .then(loadSoundModel)
+      .then(() => setCanHear(true))
+      .catch(ignore);
   }, []);
 
-  useEffect(() => setAssessmentId(sessionStorage.getItem(CERTIFICATE_KEY)), []);
+  useEffect(() => {
+    const id = sessionStorage.getItem(CERTIFICATE_KEY);
+    setAssessmentId(id);
+    setRestoredId(id);
+  }, []);
   useEffect(() => {
     if (assessmentId && assessment?.status === "issued") sessionStorage.setItem(CERTIFICATE_KEY, assessmentId);
   }, [assessmentId, assessment?.status]);
@@ -112,7 +148,10 @@ export function Workshop() {
     if (phase !== "submitting" || !assessmentId || !evidence || !readyForEvidence) return;
     const submit = take === 1 ? reportLaugh : submitAttempt;
     submit(assessmentId, evidence)
-      .then(() => setPhase("submitted"))
+      .then(() => {
+        if (take === 1) setSamples((count) => count + 1);
+        setPhase("submitted");
+      })
       .catch((problem: Error) => {
         setError(problem.message);
         setPhase("idle");
@@ -143,6 +182,10 @@ export function Workshop() {
     setEvidence(null);
     setRefusal(null);
     setLine(null);
+    setInstruments(["power"]);
+    setIsAlarmed(false);
+    setSamples(0);
+    setOldRejections(nextTake === 2 ? rejections.length : 0);
     // A rush can be refused, so the last results stay until it's accepted.
     if (nextTake === 1 && !rush) forgetLastSession();
     let isRefused = rush;
@@ -150,8 +193,10 @@ export function Workshop() {
     let stopReporting = async () => {};
     let stopWatching = () => {};
     try {
-      const opened = await openSenses(video.current);
+      const isReady = (name: Instrument) => setInstruments((names) => [...names, name]);
+      const opened = await openSenses(video.current, isReady);
       senses.current = opened;
+      isReady("ready");
       if (nextTake === 1) {
         const started = await startAssessment(readPractice(), rush);
         if (rush) {
@@ -185,23 +230,35 @@ export function Workshop() {
       const stopRecording = opened.recordSound();
       let soFar: Take = { frames: [], smileTimeline: [] };
       const reportingOn = newId;
+      const roomDb = roomLoudness(room);
+      let hasSmiled = false;
       if (reportingOn) {
         // Carries on while the sound is classified, or that pause could pass for the end of the laugh.
-        stopReporting = reportEverySecond(() =>
-          reportLaugh(reportingOn, reportSoFar(soFar, room, Date.now() - startedAt)),
-        );
+        stopReporting = reportEverySecond(async () => {
+          await reportLaugh(reportingOn, reportSoFar(soFar, room, Date.now() - startedAt));
+          setSamples((count) => count + 1);
+        });
       }
       const wholeTake = await opened.observe(TAKE_MS, (now, takeSoFar) => {
         soFar = takeSoFar;
         setMoment(now);
+        const signs = liveSigns(takeSoFar, roomDb);
+        setLive(video.current && { signs, ...onPanel(now.face, video.current) });
+        if (signs.isSmiling && !hasSmiled) {
+          hasSmiled = true; // once in each trial
+          setIsAlarmed(true);
+        }
         setSecondsLeft(Math.max(1, Math.ceil((TAKE_MS - (Date.now() - startedAt)) / 1000)));
       });
 
       setPhase("reviewing");
+      setLive(null);
       const recording = await stopRecording();
       opened.close();
+      if (hasSmiled) buzz(); // not before now: the microphone would have heard it
       setMoment(null);
       const hearing = await listenForLaughter(recording);
+      if (hearing.laughConfidence !== null) setCanHear(true);
 
       await stopReporting();
       setEvidence(finalReport(wholeTake, room, hearing));
@@ -215,6 +272,7 @@ export function Workshop() {
       void stopReporting();
       senses.current?.close();
       setMoment(null);
+      setLive(null);
     }
   }
 
@@ -224,6 +282,11 @@ export function Workshop() {
   const isWatching = phase === "countdown" || phase === "laughing";
   const secondsRecorded = TAKE_MS / 1000 - secondsLeft;
   const isReviewing = !canStart && (phase === "reviewing" || phase === "submitting" || phase === "submitted");
+
+  const isSampling = take === 1 && !canStart && (phase === "laughing" || isReviewing);
+  const isDismissed = assessment?.status === "dismissed";
+  // The one check that fails fast. Never laughing, or a sample the Lab mislaid, isn't a rejection.
+  const isRejected = isDismissed && progress?.steps["check-evidence"] === "failed fast";
 
   const isSettling = take === 1 && isReviewing && progress?.steps["wait-for-evidence"] === "waiting" && !replaced;
 
@@ -236,23 +299,37 @@ export function Workshop() {
 
   function statusLine() {
     if (isSettling) return "The Lab waits until you’ve finished laughing…";
+    if (phase === "laughing" && isAlarmed) return "Anomaly detected: smile. Please continue laughing.";
     if (!canStart) return STATUS[phase];
     if (replaced) return "You started a newer session, so the Lab put this one away.";
     if (attempt) return "The Review Board has finished.";
+    if (isRejected) return "Sample rejected. Not retried.";
     if (isHalftime) return "Trial 1 recorded. Next: Trial 2.";
     if (offersTake2) return "One trial remains.";
     if (missedTake2) return ABSENT;
     return take1IsOver ? "The Review Board has finished." : STATUS.idle;
   }
 
-  const tally = progress?.listeners["tally-certificates"];
   const trial1Score = Math.round((assessment?.deadpanScore ?? 0) * 100);
   // Both trials' results come together, unless the countdown broke and there may be no Trial 2.
   const showsResults = isComplete || (canStart && progress?.listeners["schedule-retake"]?.status === "failed");
+  const resultsAreNew = useArrived(assessmentId, progress !== null, showsResults && assessment?.status === "issued");
+  const rejectionIsNew = useArrived(assessmentId, progress !== null, isRejected);
+  const rejection = rejectionIsNew ? assessmentId : trial2Rejection && `${assessmentId}:${rejections.length}`;
+  useEffect(() => {
+    if (!rejection || buzzedFor.current === rejection) return;
+    buzzedFor.current = rejection;
+    buzz();
+  }, [rejection]);
+  const records = useLabRecords(progress);
+
   const notice = error && (
-    <p className="error" role="alert">
-      <strong>Notice.</strong> {error}
-    </p>
+    <>
+      {trial2Rejection && <Rejection reason={trial2Rejection.replace(" You may repeat Trial 2.", "")} isNew />}
+      <p className="error" role="alert">
+        <strong>Notice.</strong> {error}
+      </p>
+    </>
   );
 
   return (
@@ -317,13 +394,17 @@ export function Workshop() {
             <div className="viewport">
               <video ref={video} className="mirror" muted playsInline hidden={!isWatching} aria-label="Your own face" />
               {canStart && <p className="code">Camera off</p>}
+              {phase === "opening" && take === 1 && (
+                <BootPanel done={canHear ? [...instruments, "ear model"] : instruments} />
+              )}
+              {phase === "laughing" && live && <CameraReadouts {...live} />}
               {phase === "countdown" && <p className="big-number">{secondsLeft}</p>}
               {phase === "laughing" && (
                 <>
                   <p className="recording" aria-hidden="true">
                     REC 00:0{secondsRecorded} / 00:0{TAKE_MS / 1000}
                   </p>
-                  <p className="big-number">Laugh. {secondsLeft}</p>
+                  <p className="big-number cue">Laugh. {secondsLeft}</p>
                   <div className="recorded" aria-hidden="true">
                     <div style={{ width: `${(secondsRecorded * 100_000) / TAKE_MS}%` }} />
                   </div>
@@ -342,12 +423,13 @@ export function Workshop() {
           <div className="controls">
             <div className="card readings">
               <h3>Live readings</h3>
-              <Meter label="Laughter" tone="laugh" percent={moment ? (moment.frame.rmsDb + 60) * 2 : 0} />
-              <Meter label="Smile" tone="smile" percent={(moment?.smile ?? 0) * 100} threshold={SMILE_THRESHOLD} />
+              <Meter label="Laughter" tone="laugh" percent={moment ? levelOf(moment.frame) * 100 : 0} />
+              <SmileGauge smile={moment?.smile ?? 0} isAlarmed={isAlarmed} />
             </div>
             {isInLine && line && <IntakeDisplay {...line} outcome={outcome} />}
+            {isSampling && <SampleIntake received={samples} timeline={assessment?.timeline} />}
             {take === 1 && !isInLine && (
-              <div className="card instructions">
+              <div className={isSampling ? "card instructions beside-display" : "card instructions"}>
                 <h3>Instructions</h3>
                 <p>
                   Laugh for five seconds. Keep the corners of your mouth level. The Lab measures laughter, not joy.
@@ -376,6 +458,8 @@ export function Workshop() {
 
       {assessment?.status === "issued" && showsResults && (
         <Certificate
+          key={assessment.assessmentId}
+          isNew={resultsAreNew}
           assessment={assessment}
           progressReport={progress?.listeners["record-progress"]}
           restart={
@@ -396,21 +480,26 @@ export function Workshop() {
           )}
         </Certificate>
       )}
-      {assessment?.status === "dismissed" && <Dismissal reason={assessment.dismissal} />}
+      {isDismissed && <Dismissal reason={assessment?.dismissal} isRejected={isRejected} isNew={rejectionIsNew} />}
 
       <UnderTheHood
         progress={progress}
+        isRestored={assessmentId !== null && assessmentId === restoredId}
         onRush={canStart && !awaitsTake2 ? () => record(1, true) : undefined}
         refusal={refusal}
       />
-      {isComplete && tally?.status === "done" && (
-        <p className="lab-records">
-          LAB RECORDS · Trials conducted: {tally.laughs} · Straight faces recorded: {tally.straightFaces} · Updated with
-          your session
-        </p>
+      {isComplete && progress?.listeners["tally-certificates"]?.status !== "failed" && (
+        <LabRecords {...records} keptStraightFace={(assessment?.maxSmile ?? 0) < SMILE_THRESHOLD} />
       )}
     </>
   );
+}
+
+/** A face's place on the camera panel. */
+function onPanel(face: Face | null, { videoWidth, videoHeight, clientWidth, clientHeight }: HTMLVideoElement) {
+  const video = { width: videoWidth, height: videoHeight };
+  const panel = { width: clientWidth, height: clientHeight };
+  return { face: face && placeFace(face, video, panel), panelWidth: clientWidth };
 }
 
 const ABSENT = "The Lab notes your absence.";

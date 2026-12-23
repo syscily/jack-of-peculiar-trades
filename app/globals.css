@@ -8,6 +8,11 @@
   --ink-soft: #59616a;
   --laugh: #2d5b8a;
   --signal: #e0442b; /* the smile and its threshold, and nothing else */
+  --scope: #0e1418; /* the Lab's dark display */
+  --scope-tile: #1a232b;
+  --scope-ink: #c9d6e2;
+  --scope-label: #8fa3b5;
+  --glow: #8fc1f0; /* its lamps and digits */
   --radius: 6px;
   --mono: var(--font-plex-mono), ui-monospace, Menlo, monospace;
 }
@@ -184,12 +189,12 @@ code {
   aspect-ratio: 4 / 3;
   overflow: hidden;
   color: #ffffff;
-  background: #1a1e22;
+  background: var(--scope);
   border-radius: var(--radius);
 }
 
 .viewport .code {
-  color: #9aa8b4;
+  color: var(--scope-label);
 }
 
 .mirror {
@@ -212,13 +217,18 @@ code {
 /* Over the video, out of the way of the face, on a ground dark enough to read. */
 .mirror:not([hidden]) ~ p {
   position: absolute;
-  background: rgb(26 30 34 / 0.85);
+  background: rgb(14 20 24 / 0.85);
   border-radius: var(--radius);
 }
 
 .mirror:not([hidden]) ~ .big-number {
   bottom: 1.875rem;
   font-size: 1.5rem;
+}
+
+/* The laughter trace has the other corner. */
+.mirror:not([hidden]) ~ .cue {
+  left: 1rem;
 }
 
 .recording,
@@ -302,8 +312,7 @@ code {
   color: var(--ink);
 }
 
-.meter-row .meter,
-.meter-note {
+.meter-row .meter {
   grid-column: 1 / -1;
 }
 
@@ -323,23 +332,10 @@ code {
   height: 100%;
   background: var(--ink);
   border-radius: 2px;
-  transition: width 60ms linear;
 }
 
 .meter-fill.laugh {
   background: var(--laugh);
-}
-
-.meter-fill.smile {
-  background: var(--ink-soft);
-}
-
-.meter-threshold {
-  position: absolute;
-  top: -4px;
-  width: 2px;
-  height: 18px;
-  background: var(--signal);
 }
 
 .instructions {
@@ -348,54 +344,6 @@ code {
 
 .instructions p {
   font-size: 0.9375rem;
-}
-
-.intake {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 0.75rem 2rem;
-  padding: 1.25rem 1.5rem;
-  font-family: var(--mono);
-  color: #c9d6e2;
-  background: #1a1e22;
-  border-radius: var(--radius);
-}
-
-.intake p {
-  font-size: 0.75rem;
-  color: #9aa8b4;
-}
-
-.intake strong {
-  display: block;
-  font-size: 2.75rem;
-  font-weight: 500;
-  line-height: 3.25rem;
-  color: #8fc1f0;
-}
-
-.intake .intake-status {
-  font-size: 1.375rem;
-  color: #c9d6e2;
-}
-
-.intake .intake-note {
-  grid-column: 1 / -1;
-  min-height: 2.5rem; /* room for the outcome, so nothing below it moves */
-  font-size: 0.8125rem;
-  line-height: 1.25rem;
-  color: #c9d6e2;
-}
-
-.tick {
-  animation: tick 0.25s;
-}
-
-@keyframes tick {
-  from {
-    opacity: 0;
-    transform: translateY(-40%);
-  }
 }
 
 .buttons {
@@ -441,25 +389,270 @@ code {
   border-radius: var(--radius);
 }
 
-.reviewing {
-  animation: ponder 1.2s ease-in-out infinite alternate;
+/* --- The Lab's machinery: how it looks at rest. What moves, and when, is at the end of this file. --- */
+
+.for-screen-readers {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
-@keyframes ponder {
-  to {
-    opacity: 0.35;
-  }
+.lamp {
+  display: block;
+  flex: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  background: #2a3036;
+  border: 3px solid #3a4249;
+  border-radius: 50%;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .reviewing,
-  .tick {
-    animation: none;
-  }
+.lamp.lit {
+  background: var(--glow);
+  box-shadow: 0 0 14px var(--glow);
+}
 
-  .meter-fill {
-    transition: none;
-  }
+/* One panel for every count: a rush's line, the samples and the Lab's records. */
+.display {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 2rem;
+  padding: 1.25rem 1.5rem;
+  font-family: var(--mono);
+  color: var(--scope-ink);
+  background: var(--scope);
+  border-radius: var(--radius);
+}
+
+.display p {
+  font-size: 0.75rem;
+  color: var(--scope-label);
+}
+
+.display strong {
+  display: block;
+  margin-top: 0.375rem;
+  font-size: 2.25rem;
+  font-weight: 500;
+  line-height: 3rem;
+  color: var(--glow);
+}
+
+.display .display-status {
+  font-size: 1.375rem;
+  color: var(--scope-ink);
+}
+
+.display .display-note {
+  flex: 1 0 100%;
+  min-height: 2.5rem; /* room for a second line, so nothing below it moves */
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  color: var(--scope-ink);
+}
+
+.digits {
+  display: inline-flex;
+  gap: 0.25rem;
+}
+
+.digits .tile {
+  min-width: 1.4ch;
+  text-align: center;
+  background: var(--scope-tile);
+  border-radius: 4px;
+}
+
+.ticked {
+  display: inline-block;
+}
+
+.boot {
+  z-index: 1;
+  display: grid;
+  gap: 1.125rem;
+  justify-items: center;
+  padding: 1rem;
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+  text-align: center;
+  color: var(--scope-ink);
+}
+
+.lamps {
+  display: flex;
+  gap: 0.875rem;
+}
+
+/* Over the video, and under what's written there. */
+.readouts,
+.landmarks {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.scan {
+  display: none;
+}
+
+.landmark {
+  fill: var(--glow);
+}
+
+.landmark.smiling {
+  fill: var(--signal);
+}
+
+.callout line {
+  stroke: var(--scope-ink);
+  stroke-width: 1;
+}
+
+.callout text {
+  font: 500 0.6875rem var(--mono);
+  fill: #e8ecef;
+  stroke: rgb(14 20 24 / 0.85); /* so it reads over a bright room */
+  stroke-width: 5px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+
+.callout.anomaly line {
+  stroke: var(--signal);
+}
+
+.scope {
+  position: absolute;
+  right: 0.75rem;
+  bottom: 1.875rem;
+  width: 44%;
+  height: 4.25rem;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 23px, #1b252d 23px 24px),
+    repeating-linear-gradient(0deg, transparent 0 21px, #1b252d 21px 22px),
+    rgb(14 20 24 / 0.85);
+  border: 1px solid #2e3a44;
+  border-radius: 4px;
+}
+
+.scope span {
+  position: absolute;
+  top: 0.25rem;
+  left: 0.5rem;
+  font-family: var(--mono);
+  font-size: 0.625rem;
+  color: var(--scope-label);
+}
+
+.scope svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.scope polyline {
+  fill: none;
+  stroke: var(--glow);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.smile-gauge {
+  display: grid;
+  gap: 0.375rem;
+  font-size: 0.875rem;
+}
+
+.smile-gauge > p:first-child {
+  display: flex;
+  justify-content: space-between;
+}
+
+.smile-gauge .code {
+  font-size: inherit;
+  color: var(--ink);
+}
+
+.smile-gauge > div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5rem;
+}
+
+.smile-gauge svg {
+  width: 9.5rem;
+}
+
+.smile-gauge path {
+  fill: none;
+  stroke: var(--track);
+  stroke-width: 14;
+}
+
+.smile-gauge .red-zone {
+  stroke: var(--signal);
+}
+
+.smile-gauge line {
+  stroke: var(--ink);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+.needle,
+.needle g {
+  transform-origin: 110px 110px;
+}
+
+.smile-gauge .lamp {
+  width: 2.5rem;
+  height: 2.5rem;
+  background: #3a2a28;
+  border-color: #4a3734;
+}
+
+.smile-gauge.alarmed .lamp {
+  background: var(--signal);
+  box-shadow: 0 0 18px var(--signal);
+}
+
+.rejection {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.rejection .lamp {
+  width: 2.5rem;
+  height: 2.5rem;
+}
+
+.ticker {
+  flex: 1;
+  min-width: 0;
+  padding: 0.625rem 0;
+  overflow: hidden;
+  container-type: inline-size;
+  font-family: var(--mono);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  white-space: nowrap;
+  text-transform: uppercase;
+  color: var(--scope-ink);
+  background: var(--scope);
+  border-radius: var(--radius);
+}
+
+/* At rest its end is showing. A short reason fits, and starts at the left. */
+.ticker span {
+  display: inline-block;
+  padding: 0 1rem;
+  transform: translateX(min(0px, 100cqw - 100%));
 }
 
 /* --- The protocol adjustment, and the countdown to Trial 2 --- */
@@ -640,7 +833,7 @@ code {
 .halftime-count .readout {
   display: block;
   margin-top: 0.875rem;
-  font-size: 3.5rem;
+  font-size: clamp(2.5rem, 12vw, 3.5rem); /* so the lever fits beside it on a phone */
   font-weight: 500;
   line-height: 1;
   color: var(--ink);
@@ -660,9 +853,56 @@ code {
   color: var(--ink-soft);
 }
 
-.halftime-schedule {
-  font-size: 0.75rem;
-  text-transform: none;
+.halftime-count .tile {
+  color: #e9ecee;
+  background: linear-gradient(transparent 49%, #000000 49% 51%, transparent 51%) var(--scope);
+  border-radius: 6px;
+}
+
+.controls-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.lever {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: center;
+  min-width: 7rem;
+  padding: 0.5rem;
+  font: 600 0.9375rem var(--font-plex-sans), system-ui, sans-serif;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.slot {
+  position: relative;
+  width: 22px;
+  height: 7rem;
+  background: var(--panel);
+  border: 2px solid var(--rule);
+  border-radius: 11px;
+}
+
+.knob {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin-left: -1.25rem;
+  background: var(--ink);
+  border-radius: 50%;
+}
+
+.lever.down .knob {
+  transform: translateY(4.25rem);
 }
 
 .trial-1-summary {
@@ -732,7 +972,11 @@ code {
   gap: 1.25rem;
 }
 
-.stage:not(.complete) + .results,
+.printer {
+  position: relative;
+}
+
+.stage:not(.complete) + .printer,
 .panel {
   margin-top: 1.25rem;
 }
@@ -1050,11 +1294,6 @@ code {
 
 .lab-records {
   margin-top: 1.25rem;
-  padding-top: 0.875rem;
-  font-family: var(--mono);
-  font-size: 0.8125rem;
-  color: var(--ink-soft);
-  border-top: 1px solid var(--rule);
 }
 
 .dismissal {
@@ -1099,6 +1338,7 @@ code {
 }
 
 .log p {
+  position: relative;
   font-size: 0.9375rem;
 }
 
@@ -1162,8 +1402,13 @@ code {
   }
 
   .instructions,
-  .intake {
+  .display {
     order: -1;
+  }
+
+  /* The samples go under the camera instead, so it doesn't jump when the recording starts. */
+  .display:has(+ .beside-display) {
+    order: 1;
   }
 
   .readings {
@@ -1176,6 +1421,10 @@ code {
 }
 
 @media (min-width: 56rem) {
+  .beside-display {
+    display: none;
+  }
+
   main {
     padding-inline: 2rem;
   }
@@ -1218,5 +1467,238 @@ code {
     padding: 2rem;
     border-top: 0;
     border-left: 1px solid var(--rule);
+  }
+}
+
+/* --- What moves. Each of these plays once, when the thing it shows has happened. Without them, the page is simply
+   in the state they end in, which is what anyone who prefers less motion gets. --- */
+
+@media (prefers-reduced-motion: no-preference) {
+  .meter-fill {
+    transition: width 60ms linear;
+  }
+
+  /* 1. The instruments are ready. */
+  .lamp {
+    transition: background 0.15s, box-shadow 0.15s;
+  }
+
+  /* 2. Recording. */
+  .scan {
+    position: absolute;
+    inset: 0;
+    display: block;
+    border-top: 2px solid var(--glow);
+    animation: scan 1.6s linear infinite;
+  }
+
+  .landmark {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: pop 0.3s backwards;
+  }
+
+  .callout {
+    animation: appear 0.3s backwards;
+  }
+
+  /* 3. A smile. */
+  .needle {
+    transition: transform 0.1s linear;
+  }
+
+  .alarmed .needle g {
+    animation: overshoot 0.7s ease-out;
+  }
+
+  .alarmed .lamp {
+    animation: alarm 0.4s 4;
+  }
+
+  /* 4, 9 and a rush: a digit or a status changed. */
+  .tick {
+    animation: tick 0.25s;
+  }
+
+  /* 5. The countdown. */
+  .flip {
+    animation: flip 0.3s;
+  }
+
+  .knob {
+    transition: transform 0.25s cubic-bezier(0.5, 0, 0.6, 1.4);
+  }
+
+  /* 6. The results. */
+  .printing .results {
+    animation: feed 2s steps(16) backwards;
+  }
+
+  .printing::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-top: 4px solid var(--ink);
+    pointer-events: none;
+    opacity: 0;
+    animation: print-head 2s steps(16);
+  }
+
+  .seal.not-yet {
+    opacity: 0;
+  }
+
+  .seal.slam {
+    animation: slam 0.22s ease-in backwards;
+  }
+
+  .printer.shake {
+    animation: shake 0.35s 0.2s;
+  }
+
+  /* 7. A rejection. */
+  .rejection.new .lamp {
+    animation: blink 0.3s 3;
+  }
+
+  .rejection.new .ticker span {
+    animation: ticker 4s linear;
+  }
+
+  /* 8. An entry in the log. */
+  .typed span {
+    animation: type 66ms calc(var(--i) * 22ms) backwards;
+  }
+}
+
+@keyframes scan {
+  to {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes pop {
+  0% {
+    opacity: 0;
+    transform: scale(0);
+  }
+
+  70% {
+    transform: scale(1.8);
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes overshoot {
+  35% {
+    transform: rotate(16deg);
+  }
+
+  65% {
+    transform: rotate(-6deg);
+  }
+}
+
+@keyframes alarm {
+  0%,
+  49% {
+    background: var(--signal);
+    box-shadow: 0 0 22px var(--signal);
+  }
+
+  50%,
+  99% {
+    background: #3a2a28;
+    box-shadow: none;
+  }
+}
+
+@keyframes tick {
+  from {
+    opacity: 0;
+    transform: translateY(-40%);
+  }
+}
+
+@keyframes flip {
+  from {
+    transform: perspective(8rem) rotateX(90deg);
+  }
+}
+
+@keyframes feed {
+  from {
+    clip-path: inset(0 0 100%);
+  }
+
+  to {
+    clip-path: inset(0);
+  }
+}
+
+@keyframes print-head {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(100%);
+  }
+}
+
+@keyframes slam {
+  from {
+    opacity: 0;
+    transform: scale(2.4) rotate(-14deg);
+  }
+}
+
+@keyframes shake {
+  20% {
+    transform: translate(-4px, 2px);
+  }
+
+  40% {
+    transform: translate(4px, -2px);
+  }
+
+  60% {
+    transform: translate(-3px, 1px);
+  }
+
+  80% {
+    transform: translate(2px, 0);
+  }
+}
+
+@keyframes blink {
+  0%,
+  49% {
+    background: #2a3036;
+    box-shadow: none;
+  }
+}
+
+@keyframes ticker {
+  from {
+    transform: translateX(100cqw);
+  }
+}
+
+@keyframes type {
+  0% {
+    opacity: 0;
+  }
+
+  1%,
+  99% {
+    opacity: 1;
+    background: currentcolor;
   }
 }

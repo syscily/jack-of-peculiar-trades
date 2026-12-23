@@ -158,6 +158,27 @@ way to see it. Failing fast in Trial 1 ends the session. In Trial 2 it doesn't, 
 - **It's for show.** If an entry can't be saved, the session carries on without it. The log is kept for a day, like the rest
   of the session.
 
+## The machinery
+
+At nine moments the page behaves like lab equipment: lamps, a gauge, a printer, a stamp. The rest of it holds still.
+
+| Moment | What sets it off |
+| --- | --- |
+| Six lamps light | The camera, both models and the first reading are each ready |
+| The camera panel is annotated | The trial is recording. The dots are MediaPipe's own landmarks, and the trace is the live loudness |
+| The smile alarm | The live smile crosses 0.40, steadied as the panel does it. Once a trial |
+| Samples are received, then sealed | Each report is accepted; `record-laugh-timeline` has stored a batch |
+| The countdown flips, and a lever cancels it | The time left until the stored wake time |
+| The results are printed and stamped | They arrive while you watch. The stamp needs a straight face |
+| The buzzer | `check-evidence` or `check-attempt` failed fast |
+| The log types | An entry arrives while the page is open |
+| The records turn over | The tally has counted you, and this page knew the old count |
+
+- **Nothing is staged.** If the page can't see that something happened, nothing moves. The first session on a page shows the
+  records without turning them over, since the page never saw the old count.
+- **Once each.** Reloading shows how things ended up, without playing them again.
+- **CSS and SVG only.** If you prefer reduced motion, the page goes straight to how each moment ends.
+
 ## Durable steps, in full
 
 - **Finished steps are saved.** If `issue-certificate` fails, the laugh isn't measured again: the retry skips every
@@ -463,6 +484,8 @@ It's split this way because:
 | `inngest/` | The client, the events, the shared clerk and the ten functions |
 | `app/api/` | Serves Inngest; starts an assessment, accepts evidence, reports progress |
 | `components/Workshop.tsx` | The assessment, from Start to certificate |
+| `components/DarkDisplay.tsx`, `components/Digits.tsx` | The one dark display, shared by a rush's line, the samples and the Lab's records |
+| `lib/boot.ts`, `lib/live-signs.ts` | Which lamps are lit; what the camera panel says while recording |
 | `lib/senses.ts` | Opens the camera and microphone, and takes readings from both |
 | `lib/audio.ts`, `lib/face.ts`, `lib/smile.ts` | Measuring the laugh and the smile |
 | `lib/reports.ts` | The report sent each second, and what the panel gets from the last one |

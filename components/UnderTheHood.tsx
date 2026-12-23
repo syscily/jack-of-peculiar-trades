@@ -1,20 +1,31 @@
-import { newestFirst, notYetEnacted, PRIMITIVES, TOTAL } from "@/lib/instrument-log";
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
+import { type LogEntry, newestFirst, notYetEnacted, PRIMITIVES, TOTAL } from "@/lib/instrument-log";
 import { DECOYS } from "@/lib/rush";
 import type { AssessmentResponse } from "@/lib/types";
+import { Tick } from "./Digits";
 
 type Props = {
   progress: AssessmentResponse | null;
+  /** This session was already under way when the page loaded, and so were its first entries. */
+  isRestored?: boolean;
   /** Left out while a trial is under way, since a rush starts a new session. */
   onRush?: () => void;
   refusal?: string | null;
 };
 
 /** The Instrument log: what each Inngest primitive did in this session, as it happens. */
-export function UnderTheHood({ progress, onRush, refusal }: Props) {
+export function UnderTheHood({ progress, isRestored = false, onRush, refusal }: Props) {
   const entries = newestFirst(progress?.log ?? []);
   const waiting = notYetEnacted(entries);
   const status = progress?.assessment?.status;
   const hasNoLog = entries.length === 0 && (status === "issued" || status === "dismissed");
+
+  const hasLoaded = useRef(false);
+  useEffect(() => {
+    if (progress) hasLoaded.current = true;
+  }, [progress]);
+  const isNew = !isRestored || hasLoaded.current; // for entries that turn up in this render
+
   return (
     <section id="instrument-log" className="panel" aria-labelledby="hood-heading">
       <h2 id="hood-heading">Instrument log</h2>
@@ -25,19 +36,13 @@ export function UnderTheHood({ progress, onRush, refusal }: Props) {
           <p>
             Primitives enacted this session:{" "}
             <strong>
-              {TOTAL - waiting.length} of {TOTAL}
+              {/* The key changes when a restored log loads, so that isn't taken for news. */}
+              <Tick key={isRestored && !progress ? "loading" : "live"}>{`${TOTAL - waiting.length} of ${TOTAL}`}</Tick>
             </strong>
           </p>
           <ol className="log">
-            {entries.map(({ at, primitive, line, detail }) => (
-              <li key={`${at}:${primitive}:${detail}`}>
-                <time dateTime={at}>{new Date(at).toLocaleTimeString()}</time>
-                <span className="pill">{primitive}</span>
-                <div>
-                  <p>{line}</p>
-                  <code>{detail}</code>
-                </div>
-              </li>
+            {entries.map((entry) => (
+              <Entry key={`${entry.at}:${entry.primitive}:${entry.detail}`} entry={entry} isNew={isNew} />
             ))}
           </ol>
           {waiting.length > 0 && (
@@ -62,6 +67,38 @@ export function UnderTheHood({ progress, onRush, refusal }: Props) {
         </>
       )}
     </section>
+  );
+}
+
+function Entry({ entry: { at, primitive, line, detail }, isNew }: { entry: LogEntry; isNew: boolean }) {
+  // Only what it was when it turned up matters. It doesn't type twice.
+  const [isTyping, setIsTyping] = useState(isNew);
+  return (
+    <li>
+      <time dateTime={at}>{new Date(at).toLocaleTimeString()}</time>
+      <span className="pill">{primitive}</span>
+      <div>
+        <p>{isTyping ? <Typed onDone={() => setIsTyping(false)}>{line}</Typed> : line}</p>
+        <code>{detail}</code>
+      </div>
+    </li>
+  );
+}
+
+/** Types a line out. The stylesheet does the timing, so the camera isn't kept waiting. Its space is there from the start. */
+function Typed({ children, onDone }: { children: string; onDone: () => void }): ReactNode {
+  const characters = [...children];
+  return (
+    <>
+      <span className="for-screen-readers">{children}</span>
+      <span className="typed" aria-hidden="true">
+        {characters.map((character, i) => (
+          <span key={i} style={{ "--i": i } as CSSProperties} onAnimationEnd={i === characters.length - 1 ? onDone : undefined}>
+            {character}
+          </span>
+        ))}
+      </span>
+    </>
   );
 }
 

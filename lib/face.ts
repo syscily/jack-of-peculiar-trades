@@ -29,10 +29,32 @@ async function load(): Promise<FaceLandmarker> {
   );
 }
 
-/** How much the face in the video is smiling, from 0 to 1, or null if there's no face. */
-export function readSmile(model: FaceLandmarker, video: HTMLVideoElement): number | null {
-  const face = model.detectForVideo(video, performance.now()).faceBlendshapes[0];
-  if (!face) return null;
-  const amount = (name: string) => face.categories.find((c) => c.categoryName === name)?.score ?? 0;
-  return Math.round(((amount("mouthSmileLeft") + amount("mouthSmileRight")) / 2) * 100) / 100;
+/** Which of the model's 478 points the camera panel marks. */
+const LANDMARKS = {
+  eyeA: 33,
+  eyeB: 263,
+  nose: 1,
+  lips: 13,
+  cornerA: 61,
+  cornerB: 291,
+  sideA: 234,
+  sideB: 454,
+};
+
+/** From 0 to 1 across the picture, and down it. */
+export type Point = { x: number; y: number };
+export type Face = Record<keyof typeof LANDMARKS, Point>;
+
+/** How much the face in the video is smiling, from 0 to 1, and where it is. Null if there's no face. */
+export function readFace(model: FaceLandmarker, video: HTMLVideoElement): { smile: number; face: Face } | null {
+  const { faceBlendshapes, faceLandmarks } = model.detectForVideo(video, performance.now());
+  const [shapes] = faceBlendshapes;
+  const [points] = faceLandmarks;
+  if (!shapes || !points) return null;
+  const amount = (name: string) => shapes.categories.find((c) => c.categoryName === name)?.score ?? 0;
+  const places = Object.entries(LANDMARKS).map(([name, i]) => [name, { x: points[i].x, y: points[i].y }]);
+  return {
+    smile: Math.round(((amount("mouthSmileLeft") + amount("mouthSmileRight")) / 2) * 100) / 100,
+    face: Object.fromEntries(places) as Face,
+  };
 }

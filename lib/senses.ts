@@ -1,8 +1,9 @@
 import { FRAME_MS, type Frame, measureFrame } from "./audio";
-import { loadFaceModel, readSmile } from "./face";
+import type { Instrument } from "./boot";
+import { type Face, loadFaceModel, readFace } from "./face";
 import type { SmileReading } from "./smile";
 
-export type Moment = { frame: Frame; smile: number | null };
+export type Moment = { frame: Frame; smile: number | null; face: Face | null };
 export type Take = { frames: Frame[]; smileTimeline: SmileReading[] };
 
 /** An open camera and microphone. Nothing they pick up is ever sent. */
@@ -14,8 +15,8 @@ export type Senses = {
   close: () => void;
 };
 
-/** Must be called from a click, or browsers may refuse to start the audio. */
-export async function openSenses(video: HTMLVideoElement): Promise<Senses> {
+/** Must be called from a click, or browsers may refuse to start the audio. Says so as each instrument is ready. */
+export async function openSenses(video: HTMLVideoElement, onReady: (name: Instrument) => void = () => {}): Promise<Senses> {
   if (!navigator.mediaDevices?.getUserMedia) {
     throw new Error("Sample rejected: this browser can't use a camera here. The Lab suggests a recent Chrome, Firefox or Safari.");
   }
@@ -30,13 +31,16 @@ export async function openSenses(video: HTMLVideoElement): Promise<Senses> {
 
   try {
     stream = await askForDevices();
+    onReady("camera");
     const model = await loadFaceModel().catch(() => {
       throw new Error("The Lab's smile detector couldn't be reached. Check your connection and begin again.");
     });
+    onReady("face model");
     await context.resume();
     video.srcObject = stream;
     await video.play();
-    readSmile(model, video); // the first look is slow, so take it before the clock starts
+    readFace(model, video); // the first look is slow, so take it before the clock starts
+    onReady("first look");
 
     const analyser = context.createAnalyser();
     analyser.fftSize = 2048; // about 43 ms of sound, close to one frame
@@ -47,7 +51,7 @@ export async function openSenses(video: HTMLVideoElement): Promise<Senses> {
       new Promise((resolve) => {
         const take: Take = { frames: [], smileTimeline: [] };
         const startedAt = performance.now();
-        let smile: number | null = null;
+        let seen: ReturnType<typeof readFace> = null;
 
         const timer = setInterval(() => {
           const atMs = Math.round(performance.now() - startedAt);
@@ -60,11 +64,11 @@ export async function openSenses(video: HTMLVideoElement): Promise<Senses> {
           const frame = measureFrame(samples, context.sampleRate);
           // Looking is slower than listening, so look every other time.
           if (take.frames.length % 2 === 0) {
-            smile = readSmile(model, video);
-            if (smile !== null) take.smileTimeline.push({ atMs, smile });
+            seen = readFace(model, video);
+            if (seen) take.smileTimeline.push({ atMs, smile: seen.smile });
           }
           take.frames.push(frame);
-          onMoment({ frame, smile }, take);
+          onMoment({ frame, smile: seen?.smile ?? null, face: seen?.face ?? null }, take);
         }, FRAME_MS);
       });
 

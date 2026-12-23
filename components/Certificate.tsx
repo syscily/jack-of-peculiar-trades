@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { compare, letterGrade, marksFor, percentOf } from "@/lib/report-card";
 import { FACE_POINTS, LAUGH_POINTS } from "@/lib/scoring";
 import { SMILE_THRESHOLD } from "@/lib/smile";
@@ -6,6 +6,7 @@ import type { AssessmentResponse, ListenerReport, Marks } from "@/lib/types";
 import { LaughTimeline } from "./LaughTimeline";
 import { Seal } from "./Seal";
 import { useHistory } from "./use-history";
+import { useSeen } from "./use-seen";
 
 type Issued = NonNullable<AssessmentResponse["assessment"]>;
 
@@ -14,6 +15,8 @@ type Extras = {
   children?: ReactNode;
   /** The button for a new session, once this one is complete. */
   restart?: ReactNode;
+  /** The results came in just now, so they're printed. Otherwise they're simply there. */
+  isNew?: boolean;
 };
 
 type CertificateProps = Extras & { assessment: Issued; progressReport?: ListenerReport };
@@ -24,7 +27,7 @@ export function Certificate({ progressReport, ...rest }: CertificateProps) {
 }
 
 /** Take 1's marks: with no earlier ones, nothing is said about progress. */
-export function ReportCard({ assessment, earlier, children, restart }: Extras & { assessment: Issued; earlier: Marks[] }) {
+export function ReportCard({ assessment, earlier, children, restart, isNew = false }: Extras & { assessment: Issued; earlier: Marks[] }) {
   const { laugh, laughCertainty = 0, maxSmile = 0, maxSmileAtMs = 0, deadpanScore = 0, timeline, verdict } = assessment;
   const marks = marksFor({ maxSmile, laughCertainty, deadpanScore });
   const progress = compare(marks, earlier);
@@ -33,78 +36,90 @@ export function ReportCard({ assessment, earlier, children, restart }: Extras & 
     { name: "Laughter", points: marks.laughter, outOf: LAUGH_POINTS, change: progress?.sinceLast.laughter },
   ];
 
+  // The stamp lands once the paper is out, and once there's someone looking at it.
+  const [isPrinted, setIsPrinted] = useState(false);
+  const seal = useRef<HTMLDivElement>(null);
+  const isSealSeen = useSeen(seal);
+  const stamp = !isNew ? "" : isPrinted && isSealSeen ? "slam" : "not-yet";
+
   return (
-    <section className="results" aria-labelledby="certificate-heading">
-      <div className="results-head">
-        <div>
-          <p className="code">
-            {restart && "Session complete · "}Case LWS-{assessment.assessmentId.slice(0, 8)} · Specimen: one (1) laugh
-          </p>
-          <h2 id="certificate-heading">Results</h2>
-          {progress && (
-            <div className="progress">
-              <p className="progress-summary">{progress.summary}</p>
-              {progress.isBest && <p className="best">Personal best</p>}
-            </div>
-          )}
-        </div>
-        <div className="results-actions">
-          <Barcode id={assessment.assessmentId} />
-          {restart}
-        </div>
-      </div>
-
-      <div className="trials">
-        <section className="trial" aria-labelledby="trial-1-heading">
-          <div className="trial-head">
-            <h3 id="trial-1-heading">Trial 1</h3>
-            <p className="code">Baseline · Graded</p>
-          </div>
+    <div className={`printer ${isNew ? "printing" : ""} ${stamp === "slam" ? "shake" : ""}`}>
+      <section
+        className="results"
+        aria-labelledby="certificate-heading"
+        onAnimationEnd={({ target, currentTarget }) => target === currentTarget && setIsPrinted(true)}
+      >
+        <div className="results-head">
           <div>
-            <p className="eyebrow">Classification</p>
-            <p className="score">
-              {letterGrade(marks.overall)} <span className="score-number">{marks.overall} / 100</span>
+            <p className="code">
+              {restart && "Session complete · "}Case LWS-{assessment.assessmentId.slice(0, 8)} · Specimen: one (1) laugh
             </p>
-            {laugh?.laughConfidence === null && <p className="unverified">Laughter unverified.</p>}
+            <h2 id="certificate-heading">Results</h2>
+            {progress && (
+              <div className="progress">
+                <p className="progress-summary">{progress.summary}</p>
+                {progress.isBest && <p className="best">Personal best</p>}
+              </div>
+            )}
           </div>
-          <table className="report-card">
-            <thead>
-              <tr>
-                <th scope="col">Measure (weight)</th>
-                <th scope="col">Grade</th>
-                <th scope="col">Points</th>
-                {progress && <th scope="col">Since last session</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {subjects.map(({ name, points, outOf, change }) => (
-                <tr key={name}>
-                  <th scope="row">{`${name} (${outOf}%)`}</th>
-                  <td className="grade">{letterGrade(percentOf(points, outOf))}</td>
-                  <td className="readout">{`${points}/${outOf}`}</td>
-                  {progress && <td className="readout">{change}</td>}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {timeline && timeline.readings.length > 1 && (
-            <LaughTimeline readings={timeline.readings} maxSmile={maxSmile} maxSmileAtMs={maxSmileAtMs} />
-          )}
-        </section>
-        {children}
-      </div>
-
-      <div className="board-notes">
-        <div>
-          <p className="eyebrow">Review Board notes</p>
-          <p className="verdict">{verdict}</p>
+          <div className="results-actions">
+            <Barcode id={assessment.assessmentId} />
+            {restart}
+          </div>
         </div>
-        {maxSmile < SMILE_THRESHOLD && <Seal className="seal" />}
-        <a className="button quiet" href="#instrument-log">
-          Instrument log ▸
-        </a>
-      </div>
-    </section>
+
+        <div className="trials">
+          <section className="trial" aria-labelledby="trial-1-heading">
+            <div className="trial-head">
+              <h3 id="trial-1-heading">Trial 1</h3>
+              <p className="code">Baseline · Graded</p>
+            </div>
+            <div>
+              <p className="eyebrow">Classification</p>
+              <p className="score">
+                {letterGrade(marks.overall)} <span className="score-number">{marks.overall} / 100</span>
+              </p>
+              {laugh?.laughConfidence === null && <p className="unverified">Laughter unverified.</p>}
+            </div>
+            <table className="report-card">
+              <thead>
+                <tr>
+                  <th scope="col">Measure (weight)</th>
+                  <th scope="col">Grade</th>
+                  <th scope="col">Points</th>
+                  {progress && <th scope="col">Since last session</th>}
+                </tr>
+              </thead>
+              <tbody>
+                {subjects.map(({ name, points, outOf, change }) => (
+                  <tr key={name}>
+                    <th scope="row">{`${name} (${outOf}%)`}</th>
+                    <td className="grade">{letterGrade(percentOf(points, outOf))}</td>
+                    <td className="readout">{`${points}/${outOf}`}</td>
+                    {progress && <td className="readout">{change}</td>}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {timeline && timeline.readings.length > 1 && (
+              <LaughTimeline readings={timeline.readings} maxSmile={maxSmile} maxSmileAtMs={maxSmileAtMs} />
+            )}
+          </section>
+          {children}
+        </div>
+
+        <div className="board-notes">
+          <div>
+            <p className="eyebrow">Review Board notes</p>
+            <p className="verdict">{verdict}</p>
+          </div>
+          {maxSmile < SMILE_THRESHOLD && <Seal className={`seal ${stamp}`} ref={seal} />}
+          <a className="button quiet" href="#instrument-log">
+            Instrument log ▸
+          </a>
+        </div>
+      </section>
+    </div>
   );
 }
 
