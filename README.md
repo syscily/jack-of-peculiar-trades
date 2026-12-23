@@ -328,6 +328,9 @@ Compare experiment runs from December 23, 2026 onward.
 | `moved-toward-target` | Trial 2 went at least half a step the right way: 3 dB, about 1.4 times the length, or 10 points of mouth. It's partial credit for moving the right way, even on a miss, smiling or not |
 | `took-take-2` | There was a Trial 2. If not, this is false and the other four aren't written |
 
+Trial 1's scores are recorded before the Technician's note is given, so the experiment can't influence them; the Trial 2
+scores are the ones that measure it.
+
 Someone who presses "Begin trial now" may barely see their note. They're counted anyway, because they were given it: leaving
 them out could tilt the comparison. And `face-held-after-advice` has nothing to compare with, so it can't show that the
 advice works, only how often the face held.
@@ -580,3 +583,19 @@ Vercel runs the app, Inngest Cloud runs the workflow, and Upstash Redis remember
 | `ATTEMPT_TIMEOUT` | Optional. How long the scorer waits for Trial 2; the default is `2m`. The page stops watching after three minutes |
 
 Don't set `INNGEST_DEV` on Vercel: it would point the live app at a local Dev Server.
+
+## Credits
+
+- **[MediaPipe Face Landmarker](https://developers.google.com/edge/mediapipe/solutions/vision/face_landmarker)**, by Google,
+  measures the smile and the mouth. The [code](https://github.com/google-ai-edge/mediapipe/blob/master/LICENSE) is Apache 2.0,
+  and so are its three models, by their model cards:
+  [face detection](https://storage.googleapis.com/mediapipe-assets/MediaPipe%20BlazeFace%20Model%20Card%20%28Short%20Range%29.pdf),
+  [landmarks](https://storage.googleapis.com/mediapipe-assets/Model%20Card%20MediaPipe%20Face%20Mesh%20V2.pdf) and
+  [expressions](https://storage.googleapis.com/mediapipe-assets/Model%20Card%20Blendshape%20V2.pdf).
+- **[YAMNet](https://github.com/tensorflow/models/tree/master/research/audioset/yamnet)**, by Google, recognizes laughter. The
+  model is [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0), as stated inside `public/models/yamnet.tflite`.
+- **[IBM Plex](https://github.com/IBM/plex)** Sans and Mono, by IBM, are the fonts, under the
+  [SIL Open Font License 1.1](https://github.com/IBM/plex/blob/master/LICENSE.txt).
+- Reference recordings by the author.
+
+The Lab's own code is under the [MIT License](LICENSE).

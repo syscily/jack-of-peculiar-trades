@@ -8,6 +8,7 @@
   --ink-soft: #59616a;
   --laugh: #2d5b8a;
   --signal: #e0442b; /* the smile and its threshold, and nothing else */
+  --signal-text: #b93620; /* the same red, dark enough to read in small letters */
   --scope: #17212a; /* the Lab's dark display, and its top bar */
   --scope-veil: rgb(23 33 42 / 0.92); /* the same, over the video: labels must read over a bright room */
   --scope-tile: #141c22;
@@ -585,6 +586,11 @@ code {
 
 .status {
   color: var(--ink-soft);
+}
+
+/* It gets the focus when a trial starts, so nothing is lost. It isn't a control, so it needs no ring. */
+.status:focus {
+  outline: none;
 }
 
 /* Takes no space, but it's still there, so screen readers announce the next message. */
@@ -1582,7 +1588,7 @@ code {
 
 /* Here, and only here, red also means "don't do this". */
 :is(.r1, .r3) :is(.specimen-tag, .specimen-finding) {
-  color: var(--signal);
+  color: var(--signal-text);
 }
 
 /* The only green in the Lab: "do this". */
@@ -1616,8 +1622,8 @@ code {
 }
 
 .r1 .specimen-callout {
-  fill: var(--signal);
-  stroke: var(--signal);
+  fill: var(--signal-text);
+  stroke: var(--signal-text);
 }
 
 .r3 .specimen-callout {
@@ -1707,7 +1713,7 @@ code {
 }
 
 .specimen-stamp.rejected {
-  color: var(--signal);
+  color: var(--signal-text);
 }
 
 .specimens-foot {

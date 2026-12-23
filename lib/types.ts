@@ -10,7 +10,7 @@ export type Laugh = {
   loudDb: number;
   /** The loudest moment, in dBFS. */
   peakDb: number;
-  /** The middle note, or null if there was no clear one. */
+  /** The middle note, or null if there was no clear one. Still measured, but no longer graded. */
   pitchHz: number | null;
   /** How sure the sound classifier is that this was laughter, from 0 to 1. Null if it couldn't run. */
   laughConfidence: number | null;

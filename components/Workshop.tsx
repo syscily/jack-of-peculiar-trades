@@ -86,6 +86,7 @@ export function Workshop() {
   const [isShowingSpecimens, setIsShowingSpecimens] = useState(false);
   const specimensAreOpen = useRef(false); // for a trial that starts by itself, which can't see the latest state
   const specimensButton = useRef<HTMLButtonElement>(null);
+  const status = useRef<HTMLParagraphElement>(null);
 
   const progress = useAssessmentProgress(assessmentId);
   const assessment = progress?.assessment;
@@ -153,6 +154,12 @@ export function Workshop() {
 
   // Let go of the camera and microphone if the apprentice leaves mid-laugh.
   useEffect(() => () => senses.current?.close(), []);
+
+  // The button that starts a trial goes away with it, and would take a keyboard user's place on the page along.
+  useEffect(() => {
+    const isFocusLost = !document.activeElement || document.activeElement === document.body;
+    if (!canStart && isFocusLost) status.current?.focus({ preventScroll: true });
+  }, [canStart]);
 
   // Hand over the evidence once the panel is listening: an event sent earlier would be missed.
   useEffect(() => {
@@ -501,7 +508,7 @@ export function Workshop() {
               </div>
             )}
 
-            <p className="status" role="status">
+            <p className="status" role="status" tabIndex={-1} ref={status}>
               {isWatching && moment?.smile === null ? "The Lab can’t see your face." : statusLine()}
             </p>
             {!awaitsTake2 && !isComplete && notice}
