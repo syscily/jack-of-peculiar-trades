@@ -1,14 +1,14 @@
 :root {
-  --parchment: #f5edd9;
-  --parchment-deep: #ebdfc2;
-  --paper: #fbf6e8;
-  --ink: #2a1f16;
-  --ink-soft: #54443a;
-  --oxblood: #7d1f1f;
-  --brass: #76541a;
-  --rule: #c9b48a;
-  --ok: #2f5d2f;
-  --display: var(--font-fell), Georgia, serif;
+  --ground: #f4f5f4;
+  --panel: #ffffff;
+  --rule: #d8dcdf;
+  --track: #e9ecee;
+  --ink: #111417;
+  --ink-soft: #59616a;
+  --laugh: #2d5b8a;
+  --signal: #e0442b; /* the smile and its threshold, and nothing else */
+  --radius: 6px;
+  --mono: var(--font-plex-mono), ui-monospace, Menlo, monospace;
 }
 
 * {
@@ -17,209 +17,285 @@
 
 body {
   margin: 0;
-  background: var(--parchment);
+  background: var(--ground);
   color: var(--ink);
-  font: 1.125rem/1.5 var(--font-garamond), Georgia, serif;
+  font: 1rem/1.5 var(--font-plex-sans), system-ui, sans-serif;
+  overflow-anchor: none; /* or the page follows the results down when a trial begins, away from the camera */
 }
 
-main {
-  max-width: 42rem;
+main,
+footer {
+  max-width: 75rem;
   margin: 0 auto;
-  padding: 2rem 1rem 3rem;
+  padding: 1.75rem 1rem;
 }
 
-header,
 footer {
   text-align: center;
-}
-
-footer {
-  margin-top: 2.5rem;
-  font-style: italic;
   color: var(--ink-soft);
 }
 
 h1,
-h2 {
-  font-family: var(--display);
-  font-weight: 400;
-  line-height: 1.15;
-  margin: 0 0 0.5rem;
-}
-
-h1 {
-  font-size: clamp(2.1rem, 9vw, 3.25rem);
-}
-
-h2 {
-  font-size: 1.6rem;
-}
-
+h2,
+h3,
 p {
-  margin: 0 0 0.75rem;
+  margin: 0;
 }
 
-code {
-  font-family: ui-monospace, Menlo, monospace;
-  font-size: 0.9rem;
+h2 {
+  font-size: clamp(1.6rem, 6vw, 2.1rem);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
 }
 
-:focus-visible {
-  outline: 3px solid #1f4f8a;
-  outline-offset: 3px;
-}
-
-.seal {
-  display: block;
-  width: 5rem;
-  height: 5rem;
-  margin: 0 auto 0.75rem;
-}
-
-.tagline {
-  font-style: italic;
+h3,
+.eyebrow {
+  font-size: 0.8125rem;
+  font-weight: 600;
   color: var(--ink-soft);
 }
 
-.eyebrow {
-  font-variant: small-caps;
-  letter-spacing: 0.08em;
-  color: var(--brass);
-  margin: 0 0 0.25rem;
+code,
+.code,
+.readout {
+  font-family: var(--mono);
 }
 
-.trade {
-  font-family: var(--display);
-  font-size: 1.5rem;
-  color: var(--oxblood);
+code {
+  font-size: 0.9rem;
 }
 
-/* --- The assessment --- */
+.code {
+  font-size: 0.8125rem;
+  color: var(--ink-soft);
+  text-transform: uppercase;
+}
 
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+
+/* --- The top bar --- */
+
+.top-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1.5rem;
+  padding: 0.875rem 1rem;
+  background: var(--panel);
+  border-bottom: 1px solid var(--rule);
+}
+
+.top-bar > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.875rem;
+}
+
+.top-bar h1 {
+  font-size: 1.125rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.top-bar div p {
+  font-size: 0.875rem;
+  color: var(--ink-soft);
+}
+
+/* --- The trial --- */
+
+.card,
 .panel,
-.certificate {
-  margin-top: 1.5rem;
-  padding: 1.5rem 1.25rem;
-}
-
-.panel {
-  background: var(--parchment-deep);
+.certificate,
+.countdown,
+.calibration {
+  background: var(--panel);
   border: 1px solid var(--rule);
+  border-radius: var(--radius);
 }
 
 .stage {
-  text-align: center;
+  display: grid;
+  gap: 1.25rem;
+}
+
+.stage-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1.25rem;
+}
+
+.bench,
+.protocol {
+  display: grid;
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.bench > *,
+.protocol > * {
+  min-width: 0;
+}
+
+.camera,
+.controls {
+  display: grid;
+  gap: 0.875rem;
+}
+
+.card {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1.125rem;
+}
+
+.viewport {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  color: #ffffff;
+  background: #1a1e22;
+  border-radius: var(--radius);
+}
+
+.viewport .code {
+  color: #9aa8b4;
+}
+
+.mirror {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
 }
 
 .big-number {
-  font-family: var(--display);
-  font-size: 3.5rem;
-  line-height: 1;
-  color: var(--oxblood);
-  font-variant-numeric: tabular-nums;
+  z-index: 1;
+  padding: 0.25rem 1rem;
+  font-family: var(--mono);
+  font-size: 2.25rem;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+/* Over the video, out of the way of the face, on a ground dark enough to read. */
+.mirror:not([hidden]) ~ .big-number {
+  position: absolute;
+  bottom: 0.75rem;
+  background: rgb(26 30 34 / 0.85);
+  border-radius: var(--radius);
+}
+
+/* Between trials the camera is off and there is nothing to read. Calibration takes the camera's place. */
+.calibration + .viewport,
+.at-rest .viewport,
+.at-rest .readings {
+  display: none;
+}
+
+.privacy {
+  font-size: 0.875rem;
+  color: var(--ink-soft);
 }
 
 .meter-row {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  max-width: 24rem;
-  margin: 0.75rem auto;
-  font-variant: small-caps;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.375rem;
 }
 
-.meter-row span {
-  width: 3rem;
-  text-align: left;
+.meter-row .code {
+  color: var(--ink);
+}
+
+.meter-row .meter,
+.meter-note {
+  grid-column: 1 / -1;
+}
+
+.meter-note {
+  font-size: 0.8125rem;
+  color: var(--ink-soft);
 }
 
 .meter {
-  flex: 1;
-  height: 1rem;
-  border: 1px solid var(--ink-soft);
-  background: var(--paper);
+  position: relative;
+  height: 10px;
+  background: var(--track);
+  border-radius: 2px;
 }
 
 .meter-fill {
   height: 100%;
+  background: var(--ink);
+  border-radius: 2px;
   transition: width 60ms linear;
 }
 
 .meter-fill.laugh {
-  background: var(--brass);
+  background: var(--laugh);
 }
 
 .meter-fill.smile {
-  background: var(--oxblood);
+  background: var(--ink-soft);
 }
 
-.mirror {
-  width: 100%;
-  max-width: 16rem;
-  border: 4px double var(--brass);
-  transform: scaleX(-1);
+.meter-threshold {
+  position: absolute;
+  top: -4px;
+  width: 2px;
+  height: 18px;
+  background: var(--signal);
+}
+
+.buttons {
+  display: grid;
+  gap: 0.75rem;
 }
 
 .button {
-  min-height: 3rem;
-  padding: 0.5rem 2rem;
-  font: 1.3rem var(--display);
-  color: #fff8ea;
-  background: var(--oxblood);
-  border: 2px solid var(--oxblood);
+  width: 100%;
+  min-height: 3.25rem;
+  padding: 0.5rem 1rem;
+  font: 600 1rem var(--font-plex-sans), system-ui, sans-serif;
+  color: #ffffff;
+  background: var(--ink);
+  border: 1px solid var(--ink);
+  border-radius: var(--radius);
   cursor: pointer;
 }
 
 .button.quiet {
-  color: var(--oxblood);
-  background: transparent;
-}
-
-.buttons {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.75rem;
-}
-
-.assignment {
-  font-family: var(--display);
-  font-size: 1.5rem;
-  color: var(--oxblood);
-}
-
-.halftime {
-  margin: 1rem 0;
-  padding: 1rem;
-  background: var(--paper);
-  border: 1px solid var(--rule);
-}
-
-.halftime-count {
-  font-family: var(--display);
-  font-size: 1.75rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.halftime h3 {
-  margin: 0 0 0.25rem;
-  font-family: var(--display);
-  font-size: 1.35rem;
-  font-weight: 400;
-}
-
-.advice {
-  font-style: italic;
-}
-
-.halftime-note {
-  margin: 0.25rem 0 0;
-  font-style: italic;
+  color: var(--ink);
+  background: var(--panel);
+  border-color: var(--rule);
 }
 
 .button:disabled {
-  opacity: 0.5;
+  opacity: 0.6;
   cursor: default;
+}
+
+.status {
+  color: var(--ink-soft);
+}
+
+.error {
+  padding: 0.75rem 1rem;
+  background: var(--panel);
+  border: 1px solid var(--ink);
+  border-radius: var(--radius);
 }
 
 .reviewing {
@@ -236,163 +312,339 @@ code {
   .reviewing {
     animation: none;
   }
+
+  .meter-fill {
+    transition: none;
+  }
 }
 
-.status {
-  margin-top: 0.75rem;
-  color: var(--ink-soft);
+/* --- The protocol adjustment, and the countdown to Trial 2 --- */
+
+.adjustment {
+  display: grid;
+  gap: 1.125rem;
 }
 
-.error {
-  color: var(--oxblood);
-  font-weight: 600;
+.assignment {
+  font-size: 1.0625rem;
 }
 
-.privacy {
-  margin: 0;
-  font-size: 1rem;
-  font-style: italic;
+.targets {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  font-family: var(--mono);
 }
 
-/* --- The certificate --- */
+.targets .target {
+  color: var(--laugh);
+}
 
-.certificate {
-  background: var(--paper);
-  border: 4px double var(--brass);
+/* From Trial 1 (hollow) to the target (solid). It shows which way, not how far. */
+.gauge {
+  --from: 30%;
+  --to: 70%;
+  position: relative;
+  height: 18px;
+  background: linear-gradient(var(--track), var(--track)) center / 100% 4px no-repeat;
+}
+
+.lowers .gauge {
+  --from: 70%;
+  --to: 30%;
+}
+
+.lowers .targets {
+  flex-direction: row-reverse;
+}
+
+.gauge::before,
+.gauge::after {
+  content: "";
+  box-sizing: border-box;
+  position: absolute;
+  top: 0;
+  width: 18px;
+  height: 18px;
+  margin-left: -9px;
+  border-radius: 50%;
+}
+
+.gauge::before {
+  left: var(--from);
+  background: var(--panel);
+  border: 2px solid var(--ink-soft);
+}
+
+.gauge::after {
+  left: var(--to);
+  background: var(--laugh);
+}
+
+.halftime {
+  display: contents;
+}
+
+.technician {
+  padding: 1.125rem 1.25rem;
+  background: #eef3f8;
+  border: 1px solid #c9d7e5;
+  border-radius: var(--radius);
+}
+
+.technician h3 {
+  color: var(--laugh);
+}
+
+.technician p {
+  margin-top: 0.375rem;
+  font-size: 1.125rem;
+}
+
+.countdown {
+  display: grid;
+  gap: 0.875rem;
+  padding: 1.75rem 1.5rem;
   text-align: center;
 }
 
-.dismissal {
-  border-color: var(--ink-soft);
+.halftime-count {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--ink-soft);
 }
 
-.score {
-  margin: 1rem 0;
-  font-family: var(--display);
+.halftime-count .readout {
+  display: block;
+  margin-top: 0.5rem;
   font-size: 5rem;
+  font-weight: 500;
   line-height: 1;
-  color: var(--oxblood);
+  letter-spacing: -0.03em;
+  color: var(--ink);
 }
 
-.score-number {
-  font-size: 2.5rem;
+.countdown .meter {
+  height: 4px;
 }
 
-.verdict {
-  max-width: 30rem;
-  margin: 1rem auto;
-  font-size: 1.3rem;
-  font-style: italic;
+.halftime-note {
+  font-size: 0.8125rem;
+  color: var(--ink-soft);
 }
 
-.certificate dl {
-  max-width: 28rem;
-  margin: 1.5rem auto;
-  text-align: left;
+.halftime-note.code {
+  text-transform: none;
 }
 
-.certificate dl div {
+.calibration {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1.25rem;
+}
+
+.calibration .readout {
+  font-size: 3rem;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.advice + .advice {
+  margin-top: 0.5rem;
+}
+
+/* --- Results --- */
+
+.certificate,
+.panel {
+  max-width: 54rem;
+  margin: 1.5rem auto 0;
+  padding: 1.5rem 1.25rem;
+}
+
+.certificate {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.case-header {
   display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 1.5rem;
-  padding: 0.4rem 0;
+  gap: 1rem;
+  padding-bottom: 1.25rem;
   border-bottom: 1px solid var(--rule);
 }
 
-.certificate dt {
-  font-variant: small-caps;
+.case-header .code {
+  margin-top: 0.375rem;
 }
 
-.certificate dd {
-  margin: 0;
-  text-align: right;
+.barcode {
+  display: flex;
+  gap: 2px;
+  height: 34px;
+}
+
+.barcode span {
+  background: var(--ink);
+}
+
+.classification {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 1.5rem;
+}
+
+.score {
+  font-size: 5.5rem;
+  font-weight: 600;
+  line-height: 0.95;
+  letter-spacing: -0.04em;
+}
+
+.score-number {
+  font-family: var(--mono);
+  font-size: 1.375rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--ink-soft);
+}
+
+.best {
+  width: fit-content;
+  margin: 0.375rem 0;
+  padding: 0.25rem 0.625rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #ffffff;
+  background: var(--ink);
+  border-radius: 4px;
+}
+
+.progress-summary,
+.unverified {
+  font-size: 0.875rem;
+  color: var(--ink-soft);
 }
 
 .report-card {
   width: 100%;
-  max-width: 28rem;
-  margin: 1.5rem auto 1rem;
   border-collapse: collapse;
   text-align: left;
 }
 
 .report-card th,
 .report-card td {
-  padding: 0.4rem 0.5rem 0.4rem 0;
+  padding: 0.75rem 0.5rem 0.75rem 0;
   font-weight: 400;
   border-bottom: 1px solid var(--rule);
+}
+
+.report-card thead th {
+  padding-block: 0.5rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+  vertical-align: bottom;
 }
 
 .report-card td {
   white-space: nowrap;
 }
 
-.report-card thead th {
-  color: var(--brass);
-}
-
-.report-card th {
-  font-variant: small-caps;
-}
-
 .report-card .grade {
-  font-family: var(--display);
-  font-size: 1.6rem;
-  line-height: 1.2;
-  color: var(--oxblood);
+  font-size: 1.125rem;
+  font-weight: 600;
 }
 
-.best {
-  font-family: var(--display);
-  font-size: 1.5rem;
-  color: var(--ok);
+.outcome {
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
 }
 
-.progress-summary {
-  font-style: italic;
+.verdict {
+  font-size: 1.125rem;
 }
 
-.comment-label {
-  margin: 1.5rem 0 0;
-  font-variant: small-caps;
-  color: var(--brass);
+.certificate dl {
+  margin: 0;
 }
 
-.comment-label + .verdict {
-  margin-top: 0.25rem;
+.certificate dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--rule);
 }
 
-.certificate .seal {
-  margin-bottom: 0;
+.certificate dt {
+  white-space: nowrap;
 }
 
-.unverified {
-  color: var(--ink-soft);
+.certificate dd {
+  margin: 0;
+  font-family: var(--mono);
+  text-align: right;
 }
 
-/* --- The timeline. The meters' brass and oxblood are too alike for thin lines, so these are lighter. --- */
+.board-notes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+}
+
+.board-notes > div:first-child {
+  flex: 1 1 18rem;
+}
+
+.seal {
+  display: grid;
+  place-content: center;
+  gap: 0.125rem;
+  width: 9rem;
+  height: 9rem;
+  margin: 0 auto;
+  text-align: center;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  transform: rotate(-10deg);
+}
+
+.seal strong {
+  line-height: 1.1;
+  text-transform: uppercase;
+}
+
+/* --- The readout --- */
 
 .timeline {
-  --laugh: #a8761c;
-  --smile: #9a2a2a;
-  max-width: 28rem;
-  margin: 1.5rem auto;
+  margin: 0;
 }
 
 .timeline svg {
   display: block;
   width: 100%;
+  max-width: 28rem;
 }
 
 .timeline text {
   fill: var(--ink-soft);
+  font-family: var(--mono);
   font-size: 12px;
 }
 
 .timeline .lane-name {
   fill: var(--ink);
-  font-size: 14px;
-  font-variant: small-caps;
+  font-family: inherit;
+  font-size: 13px;
 }
 
 .timeline .axis {
@@ -400,12 +652,12 @@ code {
 }
 
 .timeline .threshold {
-  stroke: var(--ink-soft);
-  stroke-dasharray: 3 3;
+  stroke: var(--signal);
+  stroke-dasharray: 4 3;
 }
 
 .timeline .crept-in {
-  stroke: var(--smile);
+  stroke: var(--signal);
 }
 
 .timeline polyline {
@@ -418,18 +670,18 @@ code {
 }
 
 .timeline .smile polyline {
-  stroke: var(--smile);
+  stroke: var(--ink-soft);
 }
 
 .timeline g circle,
 .timeline g rect {
   fill: var(--laugh);
-  stroke: var(--paper);
+  stroke: var(--panel);
   stroke-width: 2;
 }
 
 .timeline .smile rect {
-  fill: var(--smile);
+  fill: var(--ink-soft);
 }
 
 .timeline g .target {
@@ -437,18 +689,23 @@ code {
   stroke: none;
 }
 
-.timeline figcaption {
-  font-style: italic;
+/* --- The instrument log --- */
+
+.panel h2 {
+  margin-bottom: 0.75rem;
+  font-size: 1.25rem;
 }
 
-/* --- Under the hood --- */
+.panel > p {
+  margin-bottom: 0.75rem;
+}
 
 .steps .failure {
-  color: var(--oxblood);
+  color: var(--ink);
   font-weight: 600;
 }
 
-.next-function {
+.panel > .next-function {
   margin-top: 1.25rem;
 }
 
@@ -482,14 +739,15 @@ code {
 }
 
 .steps p {
-  margin: 0;
-  font-size: 1rem;
+  font-size: 0.9375rem;
   color: var(--ink-soft);
 }
 
 .step-status {
   flex-shrink: 0;
-  font-variant: small-caps;
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+  color: var(--ink-soft);
 }
 
 [data-status="running"] > .step-status,
@@ -498,8 +756,8 @@ code {
 [data-status="held"] > .step-status,
 [data-status="retrying"] > .step-status,
 [data-status="unavailable"] > .step-status {
-  color: var(--brass);
-  font-weight: 700;
+  color: var(--laugh);
+  font-weight: 500;
 }
 
 [data-status="completed"] > .step-status,
@@ -509,12 +767,64 @@ code {
 [data-status="opened"] > .step-status,
 [data-status="batched"] > .step-status,
 [data-status="woke up"] > .step-status {
-  color: var(--ok);
+  color: var(--ink);
 }
 
 [data-status="failed"] > .step-status,
 [data-status="failed fast"] > .step-status,
 [data-status="timed out"] > .step-status {
-  color: var(--oxblood);
-  font-weight: 700;
+  color: var(--ink);
+  font-weight: 500;
+  text-decoration: underline;
+}
+
+/* On a phone, the button goes right under the camera, so whoever presses it can see their face and the cue. */
+@media (max-width: 55.99rem) {
+  .bench > .camera,
+  .bench > .controls {
+    display: contents;
+  }
+
+  .bench {
+    gap: 0.875rem;
+  }
+
+  .instructions {
+    order: -1;
+  }
+
+  .readings {
+    order: 1;
+  }
+
+  .privacy {
+    order: 2;
+  }
+}
+
+@media (min-width: 56rem) {
+  main {
+    padding-inline: 2rem;
+  }
+
+  .top-bar {
+    padding-inline: max(2rem, calc((100vw - 71rem) / 2));
+  }
+
+  .certificate {
+    padding: 2.25rem;
+  }
+
+  .bench {
+    grid-template-columns: 1.6fr 1fr;
+  }
+
+  .bench.at-rest,
+  .protocol:has(.countdown) {
+    grid-template-columns: 1.3fr 1fr;
+  }
+
+  .countdown {
+    grid-area: 1 / 2 / span 3;
+  }
 }

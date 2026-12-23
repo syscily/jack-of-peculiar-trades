@@ -25,16 +25,17 @@ export function LaughTimeline({ readings, maxSmile, maxSmileAtMs }: Props) {
   const smiles = readings.flatMap(({ elapsedMs, smile }) => (smile === undefined ? [] : { ms: elapsedMs, level: smile }));
   const threshold = SMILE_LANE - SMILE_THRESHOLD * LANE_HEIGHT;
   const inWords = readings
-    .map((r) => `${seconds(r.elapsedMs)}: laugh ${percent(r.laugh)}, smile ${r.smile === undefined ? "unseen" : percent(r.smile)}`)
+    .map((r) => `${seconds(r.elapsedMs)}: laughter ${percent(r.laugh)}, smile ${r.smile === undefined ? "unseen" : percent(r.smile)}`)
     .join("; ");
 
   return (
     <figure className="timeline">
-      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-label={`Your take, second by second. ${inWords}.`}>
+      <p className="eyebrow">Readout</p>
+      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-label={`Your trial, second by second. ${inWords}.`}>
         <Lane name="laugh" bottom={LAUGH_LANE} points={laughs} />
         <line className="threshold" x1={LEFT} x2={RIGHT} y1={threshold} y2={threshold} />
         <text x={RIGHT} y={threshold - 5} textAnchor="end">
-          counts as a smile
+          smile threshold
         </text>
         {smiledAt !== null && (
           <line className="crept-in" x1={x(smiledAt)} x2={x(smiledAt)} y1={SMILE_LANE - LANE_HEIGHT} y2={SMILE_LANE} />
@@ -56,7 +57,7 @@ export function LaughTimeline({ readings, maxSmile, maxSmileAtMs }: Props) {
 type LaneProps = { name: "laugh" | "smile"; bottom: number; points: { ms: number; level: number }[] };
 
 function Lane({ name, bottom, points }: LaneProps) {
-  const label = name === "laugh" ? "Laugh" : "Smile";
+  const label = name === "laugh" ? "Laughter" : "Smile";
   const y = (level: number) => bottom - level * LANE_HEIGHT;
   return (
     <g className={name}>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { secondsLeft } from "@/lib/halftime";
+import { HALFTIME_MS, secondsLeft } from "@/lib/halftime";
 
 type Props = { wakeAt: string; tip?: string; onReady: () => void };
 
@@ -15,14 +15,26 @@ export function Halftime({ wakeAt, tip, onReady }: Props) {
   const seconds = secondsLeft(wakeAt, now);
   return (
     <div className="halftime">
-      <p className="halftime-count" role="timer">
-        {seconds > 0 ? `Take 2 begins in ${seconds}…` : "Take 2 begins now…"}
-      </p>
-      {tip && <p className="verdict">“{tip}”</p>}
-      <button className="button" type="button" onClick={onReady}>
-        I’m ready now
-      </button>
-      <p className="halftime-note">(cancels the countdown)</p>
+      {tip && (
+        <div className="technician">
+          <h3>Technician’s note</h3>
+          <p>{tip}</p>
+        </div>
+      )}
+      <div className="countdown">
+        <p className="halftime-count" role="timer">
+          {seconds > 0 ? "Trial 2 begins in" : "Trial 2 begins now"}
+          <span className="readout">0:{String(seconds).padStart(2, "0")}</span>
+        </p>
+        <div className="meter" aria-hidden="true">
+          <div className="meter-fill" style={{ width: `${100 - (seconds * 100_000) / HALFTIME_MS}%` }} />
+        </div>
+        <button className="button" type="button" onClick={onReady}>
+          Begin trial now
+        </button>
+        <p className="halftime-note">Cancels the countdown.</p>
+        <p className="halftime-note code">Scheduled {new Date(wakeAt).toLocaleTimeString()}. Resumes if you reload.</p>
+      </div>
     </div>
   );
 }

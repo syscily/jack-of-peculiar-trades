@@ -24,41 +24,70 @@ export function ReportCard({ assessment, earlier }: { assessment: Issued; earlie
 
   return (
     <section className="certificate" aria-labelledby="certificate-heading">
-      <p className="eyebrow">Report card for take 1</p>
-      <h2 id="certificate-heading">Laughing Without Smiling</h2>
-      <p className="score">
-        {letterGrade(marks.overall)} <span className="score-number">({marks.overall})</span>
-      </p>
-      {progress?.isBest && <p className="best">Personal best!</p>}
-      {laugh?.laughConfidence === null && <p className="unverified">Laughter unverified.</p>}
+      <div className="case-header">
+        <div>
+          <h2 id="certificate-heading">Results</h2>
+          <p className="code">
+            Trial 1 · Case LWS-{assessment.assessmentId.slice(0, 8)} · Specimen: one (1) laugh
+          </p>
+        </div>
+        <Barcode id={assessment.assessmentId} />
+      </div>
+      <div className="classification">
+        <div>
+          <p className="eyebrow">Classification</p>
+          <p className="score">
+            {letterGrade(marks.overall)} <span className="score-number">{marks.overall} / 100</span>
+          </p>
+        </div>
+        <div>
+          {progress?.isBest && <p className="best">Personal best</p>}
+          {progress && <p className="progress-summary">{progress.summary}</p>}
+          {laugh?.laughConfidence === null && <p className="unverified">Laughter unverified.</p>}
+        </div>
+      </div>
       <table className="report-card">
         <thead>
           <tr>
-            <th scope="col">Subject</th>
+            <th scope="col">Measure (weight)</th>
             <th scope="col">Grade</th>
-            {progress && <th scope="col">Progress</th>}
+            <th scope="col">Points</th>
+            {progress && <th scope="col">Since last session</th>}
           </tr>
         </thead>
         <tbody>
           {subjects.map(({ name, points, outOf, change }) => (
             <tr key={name}>
               <th scope="row">{`${name} (${outOf}%)`}</th>
-              <td>
-                <span className="grade">{letterGrade(percentOf(points, outOf))}</span>
-                {` · ${points}/${outOf}`}
-              </td>
-              {progress && <td>{change}</td>}
+              <td className="grade">{letterGrade(percentOf(points, outOf))}</td>
+              <td className="readout">{`${points}/${outOf}`}</td>
+              {progress && <td className="readout">{change}</td>}
             </tr>
           ))}
         </tbody>
       </table>
-      {progress && <p className="progress-summary">{progress.summary}</p>}
-      <p className="comment-label">Teacher’s comment</p>
-      <p className="verdict">“{verdict}”</p>
       {timeline && timeline.readings.length > 1 && (
         <LaughTimeline readings={timeline.readings} maxSmile={maxSmile} maxSmileAtMs={maxSmileAtMs} />
       )}
-      <Seal className="seal" />
+      <div className="board-notes">
+        <div>
+          <p className="eyebrow">Review Board notes</p>
+          <p className="verdict">{verdict}</p>
+        </div>
+        <Seal className="seal" />
+      </div>
     </section>
+  );
+}
+
+/** Decorative: one bar for each character of the id. */
+function Barcode({ id }: { id: string }) {
+  const widths = [...id.replaceAll("-", "")].map((digit) => 1 + (parseInt(digit, 16) % 3));
+  return (
+    <div className="barcode" aria-hidden="true">
+      {widths.map((width, i) => (
+        <span key={i} style={{ width }} />
+      ))}
+    </div>
   );
 }

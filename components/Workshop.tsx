@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Frame } from "@/lib/audio";
 import { listenForLaughter, loadSoundModel } from "@/lib/ears";
 import { loadFaceModel } from "@/lib/face";
-import { directionOf, inUnits } from "@/lib/assignment";
+import { inUnits, protocolFor } from "@/lib/assignment";
 import { reportLaugh, startAssessment, startRetakeEarly, submitAttempt, waitForPanel } from "@/lib/guild-api";
 import { readPractice, rememberTake } from "@/lib/practice";
 import { wasReplaced } from "@/lib/progress";
@@ -107,7 +107,7 @@ export function Workshop() {
   useEffect(() => {
     if (settled || (phase !== "submitting" && phase !== "submitted")) return;
     const timer = setTimeout(() => {
-      setError("The panel has gone quiet. Please press Start again.");
+      setError("The Review Board has gone quiet. Please begin again.");
       setPhase("idle");
     }, PANEL_PATIENCE_MS);
     return () => clearTimeout(timer);
@@ -175,7 +175,7 @@ export function Workshop() {
       setEvidence(finalReport(wholeTake, room, hearing));
       setPhase("submitting");
     } catch (problem) {
-      setError(problem instanceof Error ? problem.message : "Something went wrong. Please press Start again.");
+      setError(problem instanceof Error ? problem.message : "Something went wrong. Please begin again.");
       setPhase("idle");
     } finally {
       void stopReporting();
@@ -198,73 +198,102 @@ export function Workshop() {
   }
 
   function statusLine() {
-    if (isSettling) return "The panel waits until you’ve finished laughing…";
+    if (isSettling) return "The Lab waits until you’ve finished laughing…";
     if (!canStart) return STATUS[phase];
-    if (replaced) return "You started a newer assessment, so the panel put this one away.";
-    if (attempt) return "The panel has finished.";
-    if (isHalftime) return "Your certificate is below. When the countdown ends, your camera comes back on.";
-    if (offersTake2) return "Your certificate is below. The guild has one assignment for you.";
-    if (progress?.steps["wait-for-attempt"] === "timed out") return "The guild notes your absence.";
-    return take1IsOver ? "The panel has finished." : STATUS.idle;
+    if (replaced) return "You started a newer session, so the Lab put this one away.";
+    if (attempt) return "The Review Board has finished.";
+    if (isHalftime) return "Your results are below. When the countdown ends, your camera comes back on.";
+    if (offersTake2) return "Your results are below. One trial remains.";
+    if (progress?.steps["wait-for-attempt"] === "timed out") return "The Lab notes your absence.";
+    return take1IsOver ? "The Review Board has finished." : STATUS.idle;
   }
 
   return (
     <>
-      <section className="panel stage" aria-labelledby="stage-heading">
-        <h2 id="stage-heading">Your assessment</h2>
-        {assignment && (take === 2 || awaitsTake2) ? (
-          <>
-            <p className="assignment">Now laugh {directionOf(assignment)}. Still don’t smile.</p>
-            <p>
-              Take 1 was {inUnits(assignment.trait, assignment.before)}. Aim for{" "}
-              {inUnits(assignment.trait, assignment.target)}.
-            </p>
+      <section className="stage" aria-labelledby="stage-heading">
+        <div className="stage-head">
+          <h2 id="stage-heading">{awaitsTake2 ? "Protocol adjustment" : `Trial ${take} of 2`}</h2>
+          <p className="code">Protocol: laugh without smiling · {(TAKE_MS / 1000).toFixed(1)} seconds</p>
+        </div>
+
+        {assignment && (take === 2 || awaitsTake2) && (
+          <div className="protocol">
+            <div className="adjustment">
+              <p className="assignment">
+                For Trial 2, {protocolFor(assignment)}. Keep the corners of your mouth level.
+              </p>
+              <div className={assignment.target > assignment.before ? "card" : "card lowers"}>
+                {awaitsTake2 && <div className="gauge" aria-hidden="true" />}
+                <p className="targets">
+                  <span>Trial 1: {inUnits(assignment.trait, assignment.before)}</span>
+                  <span className="target">Target: {inUnits(assignment.trait, assignment.target)}</span>
+                </p>
+              </div>
+              {assessment?.take2 === "started early" && !attempt && (
+                <p className="halftime-note">Countdown cancelled: you were ready.</p>
+              )}
+            </div>
             {isHalftime && assessment?.wakeAt && (
               <Halftime wakeAt={assessment.wakeAt} tip={assessment.tip} onReady={startTake2Early} />
             )}
-            {assessment?.take2 === "started early" && !attempt && (
-              <p className="halftime-note">Countdown cancelled: you were ready.</p>
+          </div>
+        )}
+
+        <div className={awaitsTake2 ? "bench at-rest" : "bench"}>
+          <div className="camera">
+            {phase === "advised" && advice && <Advice lines={advice} />}
+            <div className="viewport">
+              <video ref={video} className="mirror" muted playsInline hidden={!isWatching} aria-label="Your own face" />
+              {canStart && <p className="code">Camera off</p>}
+              {phase === "countdown" && <p className="big-number">{secondsLeft}</p>}
+              {phase === "laughing" && <p className="big-number">Laugh. {secondsLeft}</p>}
+              {isReviewing && <p className="big-number reviewing">Hm.</p>}
+            </div>
+            <p className="privacy">Audio and video stay on this device. Only measurements are transmitted.</p>
+          </div>
+
+          <div className="controls">
+            <div className="card readings">
+              <h3>Live readings</h3>
+              <Meter label="Laughter" tone="laugh" percent={moment ? (moment.frame.rmsDb + 60) * 2 : 0} />
+              <Meter label="Smile" tone="smile" percent={(moment?.smile ?? 0) * 100} threshold={SMILE_THRESHOLD} />
+            </div>
+            {!(assignment && (take === 2 || awaitsTake2)) && (
+              <div className="card instructions">
+                <h3>Instructions</h3>
+                <p>
+                  Begin the trial, wait for the count, then laugh for five seconds. Keep the corners of your mouth level.
+                  The Lab measures laughter, not joy.
+                </p>
+              </div>
             )}
-          </>
-        ) : (
-          <p>Press Start, wait for the count, then laugh for five seconds. Do not smile.</p>
-        )}
 
-        {phase === "advised" && advice && <Advice lines={advice} />}
-        {phase === "countdown" && <p className="big-number">{secondsLeft}</p>}
-        {phase === "laughing" && <p className="big-number">Laugh. {secondsLeft}</p>}
+            <div className="buttons">
+              {offersTake2 && (
+                <button className="button" type="button" onClick={() => record(2)}>
+                  Begin Trial 2
+                </button>
+              )}
+              <button
+                className={awaitsTake2 ? "button quiet" : "button"}
+                type="button"
+                onClick={() => record(1)}
+                disabled={!canStart}
+              >
+                {phase === "laughing" ? "Recording… hold the face" : take1IsOver ? "Begin a new session" : "Begin Trial 1"}
+              </button>
+            </div>
 
-        {isReviewing && <p className="big-number reviewing">Hm.</p>}
-
-        <video ref={video} className="mirror" muted playsInline hidden={!isWatching} aria-label="Your own face" />
-        <Meter label="Laugh" tone="laugh" percent={moment ? (moment.frame.rmsDb + 60) * 2 : 0} />
-        <Meter label="Smile" tone="smile" percent={(moment?.smile ?? 0) * 100} />
-
-        <div className="buttons">
-          {offersTake2 && (
-            <button className="button" type="button" onClick={() => record(2)}>
-              Start take 2
-            </button>
-          )}
-          <button
-            className={awaitsTake2 ? "button quiet" : "button"}
-            type="button"
-            onClick={() => record(1)}
-            disabled={!canStart}
-          >
-            {take1IsOver ? "Be assessed again" : "Start"}
-          </button>
+            <p className="status" role="status">
+              {isWatching && moment?.smile === null ? "The Lab can’t see your face." : statusLine()}
+            </p>
+            {error && (
+              <p className="error" role="alert">
+                <strong>Notice.</strong> {error}
+              </p>
+            )}
+          </div>
         </div>
-
-        <p className="status" role="status">
-          {isWatching && moment?.smile === null ? "The panel can’t see your face." : statusLine()}
-        </p>
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
-        <p className="privacy">Your camera and microphone stay on your device. We only receive measurements.</p>
       </section>
 
       {assignment && attempt && <AssignmentReport assignment={assignment} attempt={attempt} />}
@@ -279,13 +308,13 @@ export function Workshop() {
 }
 
 const STATUS: Record<Phase, string> = {
-  idle: "The panel is ready when you are.",
-  opening: "Waking the panel…",
-  advised: "You smiled last time, so take a moment.",
-  "in line": "The panel is at capacity. You’re in line.",
+  idle: "The Lab is ready when you are.",
+  opening: "Preparing the instruments…",
+  advised: "You smiled last time, so the Lab is recalibrating.",
+  "in line": "The lab is at capacity. Please remain in the waiting area.",
   countdown: "Compose your face.",
-  laughing: "The panel is watching, and listening.",
-  reviewing: "The panel is reviewing…",
-  submitting: "The panel is reviewing…",
-  submitted: "The panel is reviewing…",
+  laughing: "The Lab is watching, and listening.",
+  reviewing: "The Review Board is deliberating…",
+  submitting: "The Review Board is deliberating…",
+  submitted: "The Review Board is deliberating…",
 };

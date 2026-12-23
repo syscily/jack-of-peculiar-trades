@@ -13,9 +13,9 @@ export function Advice({ lines }: { lines: string[] }) {
 
   const { shown, secondsLeft } = adviceAt(lines, now - startedAt);
   return (
-    <div className="halftime">
-      <h3>The guild has some advice</h3>
-      <p className="halftime-count" role="timer">
+    <div className="calibration">
+      <h3>Calibration period</h3>
+      <p className="readout" role="timer">
         {secondsLeft}
       </p>
       <div aria-live="polite">
@@ -25,7 +25,7 @@ export function Advice({ lines }: { lines: string[] }) {
           </p>
         ))}
       </div>
-      {secondsLeft === 0 && <p className="halftime-note">The panel is taking its seat…</p>}
+      {secondsLeft === 0 && <p className="halftime-note">The Review Board is taking its seat…</p>}
     </div>
   );
 }

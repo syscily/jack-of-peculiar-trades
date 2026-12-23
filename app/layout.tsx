@@ -1,18 +1,18 @@
 import type { Metadata } from "next";
-import { EB_Garamond, IM_Fell_English } from "next/font/google";
+import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
 import "./globals.css";
 
-const display = IM_Fell_English({ weight: "400", subsets: ["latin"], variable: "--font-fell" });
-const body = EB_Garamond({ subsets: ["latin"], variable: "--font-garamond" });
+const sans = IBM_Plex_Sans({ weight: ["400", "600", "700"], subsets: ["latin"], variable: "--font-plex-sans" });
+const mono = IBM_Plex_Mono({ weight: ["400", "500"], subsets: ["latin"], variable: "--font-plex-mono" });
 
 export const metadata: Metadata = {
-  title: "Jack of Peculiar Trades",
-  description: "Master of none. Assessed on all. Get one laugh without smiling professionally graded.",
+  title: "Laughing Without Smiling Laboratory",
+  description: "A Jack of Peculiar Trades facility. Submit one laugh, without smiling, for clinical evaluation.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${display.variable} ${body.variable}`}>
+    <html lang="en" className={`${sans.variable} ${mono.variable}`}>
       <body>{children}</body>
     </html>
   );

@@ -23,24 +23,24 @@ const text = (html: string) => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " "
 const cardFor = (changes: Partial<typeof take> = {}, earlier: Marks[] = []) =>
   text(renderToStaticMarkup(createElement(ReportCard, { assessment: { ...take, ...changes }, earlier })));
 
-describe("the report card", () => {
-  it("says which take it grades", () => {
-    expect(cardFor()).toContain("Report card for take 1");
+describe("the results", () => {
+  it("says which trial it grades", () => {
+    expect(cardFor()).toContain("Results Trial 1");
   });
 
   it("shows each subject's letter and points", () => {
-    expect(cardFor()).toContain("A+ (97)");
-    expect(cardFor()).toContain("Straight face (70%) A+ · 70/70");
-    expect(cardFor()).toContain("Laughter (30%) A- · 27/30");
+    expect(cardFor()).toContain("A+ 97 / 100");
+    expect(cardFor()).toContain("Straight face (70%) A+ 70/70");
+    expect(cardFor()).toContain("Laughter (30%) A- 27/30");
   });
 
   it("says nothing about progress on a first assessment", () => {
-    expect(cardFor()).not.toMatch(/Progress|Assessment #|Personal best|compare/);
+    expect(cardFor()).not.toMatch(/Since last session|Assessment #|Personal best|compare/);
   });
 
   it("shows the progress once there's a previous assessment", () => {
     const card = cardFor({}, [{ overall: 85, straightFace: 65, laughter: 20 }]);
-    expect(card).toContain("Progress");
+    expect(card).toContain("Since last session");
     expect(card).toContain("70/70 ↑ +5");
     expect(card).toContain("27/30 ↑ +7");
   });

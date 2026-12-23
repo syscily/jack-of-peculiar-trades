@@ -13,32 +13,32 @@ import type { AssessmentResponse } from "@/lib/types";
 type Step = { id: string; primitive: string; about: string; invokes?: { name: string; steps: Step[] } };
 
 /** The steps of inngest/functions/panel-chair.ts. */
-const PANEL_CHAIR: Step[] = [{ id: "write-verdict", primitive: "Durable step", about: "Finds the words." }];
+const PANEL_CHAIR: Step[] = [{ id: "write-verdict", primitive: "Durable step", about: "Finds the words for the Review Board notes." }];
 
 /** And of inngest/functions/grade-laugh.ts, in order. */
 const GRADE_LAUGH: Step[] = [
-  { id: "open-assessment", primitive: "Durable step", about: "Opens your file, and tells the page to begin." },
+  { id: "open-assessment", primitive: "Durable step", about: "Opens your case, and tells the page to begin." },
   { id: "wait-for-evidence", primitive: "Wait for event", about: "Pauses until your laugh arrives." },
-  { id: "check-evidence", primitive: "Fail fast", about: "Stops at once if a take can never be graded." },
+  { id: "check-evidence", primitive: "Fail fast", about: "Rejects at once a sample that can never be graded." },
   { id: "measure-laugh", primitive: "Durable step", about: "How sure are we that it was a laugh?" },
   { id: "measure-smile", primitive: "Durable step", about: "Finds your biggest smile, and when." },
-  { id: "score-deadpan", primitive: "Agent evals", about: "70 points for the face, 30 for the laugh. Scored in Inngest." },
+  { id: "score-deadpan", primitive: "Agent evals", about: "70 points for the face, 30 for the laughter. Scored in Inngest." },
   {
     id: "ask-panel-chair",
     primitive: "Invoke",
-    about: "Calls a second function, and waits up to 30 seconds for its verdict.",
+    about: "Calls a second function, and waits up to 30 seconds for its notes.",
     invokes: { name: "panel-chair", steps: PANEL_CHAIR },
   },
-  { id: "choose-assignment", primitive: "Durable step", about: "Finds your most extreme trait, and asks for the reverse." },
-  { id: "halftime-tip", primitive: "Agent evals", about: "An experiment: a tip for your assignment, or one for anybody?" },
-  { id: "issue-certificate", primitive: "Durable step", about: "Signs and seals the result." },
+  { id: "choose-assignment", primitive: "Durable step", about: "Finds your most extreme trait, and adjusts the protocol to reverse it." },
+  { id: "halftime-tip", primitive: "Agent evals", about: "An experiment: a technician’s note for your protocol, or one for anybody?" },
+  { id: "issue-certificate", primitive: "Durable step", about: "Signs and stamps the results." },
   { id: "announce-certificate", primitive: "Fan-out", about: "certificate.issued → schedule-retake, tally-certificates, record-progress." },
 ];
 
 /** And of inngest/functions/score-take-2.ts. */
 const SCORE_TAKE_2: Step[] = [
-  { id: "wait-for-attempt", primitive: "Wait for event", about: "Pauses until take 2 arrives, or gives up on it." },
-  { id: "grade-attempt", primitive: "Agent evals", about: "A hit or a miss? Credits the halftime tip either way." },
+  { id: "wait-for-attempt", primitive: "Wait for event", about: "Pauses until Trial 2 arrives, or gives up on it." },
+  { id: "grade-attempt", primitive: "Agent evals", about: "Target met, or not? Credits the technician’s note either way." },
 ];
 
 /** Shows each step of the workflow as Inngest runs it. */
@@ -47,7 +47,7 @@ type Props = { progress: AssessmentResponse | null; isReporting: boolean; advice
 export function UnderTheHood({ progress, isReporting, advice }: Props) {
   const priority = priorityStatus(progress?.assessment, advice) ?? {
     status: "not started",
-    about: "Priority. Smiled last time? Advice first. Practicing? Ahead of the line.",
+    about: "Priority. Smiled last time? Calibration first. Trainees in an active session are seen first.",
   };
   const debounce = (progress && debounceStatus(progress.steps, isReporting)) ?? {
     status: "not started",
@@ -55,15 +55,15 @@ export function UnderTheHood({ progress, isReporting, advice }: Props) {
   };
   const retake = (progress && retakeStatus(progress, (iso) => new Date(iso).toLocaleTimeString())) ?? {
     status: "not started",
-    about: "Sleeps through halftime, then opens take 2.",
+    about: "Sleeps through the countdown, then opens Trial 2.",
   };
   const tally = (progress && tallyStatus(progress)) ?? {
     status: "not started",
-    about: "Adds your certificate to the guild’s count.",
+    about: "Adds your results to the Lab’s count.",
   };
   const history = (progress && progressStatus(progress)) ?? {
     status: "not started",
-    about: "Adds this to your own history, for the progress on your report card.",
+    about: "Adds this to your own history, for the progress on your results.",
   };
   const timeline = (progress && timelineStatus(progress, isReporting)) ?? {
     status: "not started",
@@ -71,18 +71,18 @@ export function UnderTheHood({ progress, isReporting, advice }: Props) {
   };
   return (
     <section className="panel" aria-labelledby="hood-heading">
-      <h2 id="hood-heading">Under the hood</h2>
+      <h2 id="hood-heading">Instrument log</h2>
       <p>
-        Every assessment starts at the front door: <code>seat-apprentice</code>. Throttling lets in 20 a minute. Priority
+        Every session starts at the front door: <code>seat-apprentice</code>. Throttling lets in 20 a minute. Priority
         decides who’s next.
       </p>
       <OneStep id="open-the-door" status={priority.status} about={priority.about} />
       <p className="next-function">
-        Then take 1 is graded by one Inngest function: <code>grade-laugh</code>. Watch it work.
+        Then Trial 1 is graded by one Inngest function: <code>grade-laugh</code>. Watch it work.
       </p>
       <p>
-        Concurrency keys. One clerk per assessment file: only one step at a time, from any function, touches a given
-        assessment. Different assessments run in parallel.
+        Concurrency keys. One clerk per case: only one step at a time, from any function, touches a given case. Different
+        cases run in parallel.
       </p>
       <StepList steps={GRADE_LAUGH} progress={progress} />
       <p className="next-function">
@@ -97,11 +97,11 @@ export function UnderTheHood({ progress, isReporting, advice }: Props) {
         One <code>certificate.issued</code> event starts all of the next three. Each runs, and retries, on its own.
       </p>
       <p>
-        This one runs halftime: <code>schedule-retake</code>.
+        This one runs the countdown to Trial 2: <code>schedule-retake</code>.
       </p>
       <OneStep id="halftime" status={retake.status} about={`Sleep and cancel. ${retake.about}`} />
       <p className="next-function">
-        This one keeps count: <code>tally-certificates</code>.
+        This one keeps the Lab’s count: <code>tally-certificates</code>.
       </p>
       <OneStep id="count-certificate" status={tally.status} about={`Fan-out. ${tally.about}`} />
       <p className="next-function">
@@ -109,7 +109,7 @@ export function UnderTheHood({ progress, isReporting, advice }: Props) {
       </p>
       <OneStep id="save-progress" status={history.status} about={`Fan-out. ${history.about}`} />
       <p className="next-function">
-        When <code>grade-laugh</code> ends, it starts another to grade take 2: <code>score-take-2</code>.
+        When <code>grade-laugh</code> ends, it starts another to grade Trial 2: <code>score-take-2</code>.
       </p>
       <StepList steps={SCORE_TAKE_2} progress={progress} />
     </section>
