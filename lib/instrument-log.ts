@@ -16,7 +16,7 @@ export const PRIMITIVES = {
   Priority: "Begin another session within 2 minutes of finishing one, or after a trial in which you smiled.",
   Debounce: "Finish laughing. The Lab waits for 2 quiet seconds.",
   Batching: "Laugh for 5 seconds. Your readings are filed together.",
-  "Concurrency keys": "Begin a session. Every case gets one clerk.",
+  "Concurrency keys": "Begin a session. One clerk per case file. Only one task works on your file at a time, so nothing gets written over.",
   "Fan-out": "Finish Trial 1 with a laugh. One announcement starts three functions.",
   "Sleep and cancel": "Finish Trial 1. Then wait out the countdown, or begin Trial 2 early.",
 } as const;
@@ -99,7 +99,7 @@ function admittedAfter(waitedMs: number, admitted: number | undefined): string {
 
 export const oneClerk = (): Finding => ({
   primitive: "Concurrency keys",
-  line: "Your case was assigned one clerk: one step at a time (configured). Queueing isn’t reported to the Lab.",
+  line: "One clerk per case file. Only one task works on your file at a time, so nothing gets written over. (configured)",
   detail: "grade-laugh · open-assessment",
 });
 

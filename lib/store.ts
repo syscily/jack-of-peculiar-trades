@@ -22,7 +22,7 @@ import type {
  * server instance has its own, so deploys need Redis.
  *
  * Each assessment is one file. The Inngest functions change it by reading it all
- * and writing it all back, so they must take turns. See "One clerk per assessment
+ * and writing it all back, so they must take turns. See "One clerk per case
  * file" in the README.
  */
 

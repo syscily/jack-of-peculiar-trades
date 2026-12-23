@@ -34,7 +34,7 @@ describe("each primitive's line", () => {
   const NEW = { smiledLastTime: false, midPractice: false };
 
   it.each([
-    [say.oneClerk(), "Concurrency keys", "one step at a time (configured)"],
+    [say.oneClerk(), "Concurrency keys", "One clerk per case file. Only one task works on your file at a time, so nothing gets written over. (configured)"],
     [say.settled(2_100), "Debounce", "2.1 s after it was sent (measured). The rule is 2 s of quiet (configured)"],
     [say.batched(5), "Batching", "Filed 5 readings in one write."],
     [say.batched(1), "Batching", "Filed 1 reading in one write."],
@@ -189,7 +189,7 @@ describe("the screen", () => {
     const text = show({ log });
     expect(text).toContain("Primitives enacted this session: 2 of 12");
     const [enacted, notYet] = text.split("Not yet enacted");
-    const places = ["Filed 2 readings", "Filed 5 readings", "one clerk"].map((words) => enacted.indexOf(words));
+    const places = ["Filed 2 readings", "Filed 5 readings", "One clerk"].map((words) => enacted.indexOf(words));
     expect(places).toEqual(places.toSorted((a, b) => a - b));
     expect(places[0]).toBeGreaterThan(0);
     for (const name of say.notYetEnacted(log)) expect(notYet).toContain(`${name} ${say.PRIMITIVES[name]}`);

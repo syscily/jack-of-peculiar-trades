@@ -129,7 +129,7 @@ Each one does a job for the one laugh being graded. The functions are in `innges
 | Priority | Smiled last time? Your next run is held for 10 seconds while the page shows some advice (`-10`). Practicing? You go ahead of the line when the panel is busy (`+60`). It's worked out from the event that starts the run | `priority` in `seat-apprentice.ts`; see [Priority, in full](#priority-in-full) |
 | Debounce | The panel waits until you've finished laughing. The page reports every second, and each report restarts a clock. After 2 quiet seconds (`period`), or once 15 seconds are up (`timeout`), the function runs with the last report only. That's why every report covers the whole laugh so far. Each assessment has its own clock (`key`). If you close the tab mid-laugh, your last report is still judged | `debounce` in `finish-laugh.ts`; the reports are in `lib/reports.ts` |
 | Batching | Records how the laugh went, second by second, for the timeline on your certificate. The page's reports are saved 5 at a time (`maxSize`), or after 5 seconds (`timeout`), in one write per batch. Each assessment has its own batch (`key`). It's a separate function from debounce because the two can't be combined, and they want opposite things: debounce keeps only the last report, and batching keeps them all | `batchEvents` in `record-laugh-timeline.ts`; merging is in `lib/timeline.ts` |
-| Concurrency keys | One clerk per assessment file: only one step at a time, from any function, touches a given assessment. Different assessments run in parallel | `ONE_CLERK` in `inngest/concurrency.ts`, shared by six functions; see [Concurrency keys, in full](#concurrency-keys-in-full) |
+| Concurrency keys | One clerk per case file. Only one task works on your file at a time, so nothing gets written over. Different cases run in parallel | `ONE_CLERK` in `inngest/concurrency.ts`, shared by six functions; see [Concurrency keys, in full](#concurrency-keys-in-full) |
 | Fan-out | One `certificate.issued` event starts three functions: halftime, the tally and your progress. Each runs and retries on its own | `announce-certificate` in `grade-laugh.ts` starts `schedule-retake.ts`, `tally-certificates.ts` and `record-progress.ts`; see [Fan-out, in full](#fan-out-in-full) |
 | Sleep and cancel | Halftime. After your certificate, `schedule-retake` stores a wake time 10 seconds away and uses `sleepUntil` to pause until then, so a refresh rejoins the same countdown. "Begin trial now" cancels it (`match` on the assessment), and so does starting over (`if` on the apprentice). Starting over also cancels a grading run you abandoned, and gives up your old place in line | `sleepUntil` and `cancelOn` in `schedule-retake.ts`; `cancelOn` in `grade-laugh.ts` and `seat-apprentice.ts` |
 
@@ -399,8 +399,8 @@ else after half a second.
 
 ## Concurrency keys, in full
 
-**One clerk per assessment file: only one step at a time, from any function, touches a given assessment. Different
-assessments run in parallel.**
+**One clerk per case file. Only one task works on your file at a time, so nothing gets written over.** A task is a step, from any
+function, and a case is one assessment. Different cases run in parallel.
 
 Everything about an assessment is in one file. To change it, a function reads the whole file and writes it all back, so
 two at once could erase each other's work. That's a real risk after the certificate: `schedule-retake` (the
@@ -481,7 +481,7 @@ It's split this way because:
 
 | Path | What it does |
 | --- | --- |
-| `inngest/` | The client, the events, the shared clerk and the ten functions |
+| `inngest/` | The client, the events, the shared clerk and the eleven functions |
 | `app/api/` | Serves Inngest; starts an assessment, accepts evidence, reports progress |
 | `components/Workshop.tsx` | The assessment, from Start to certificate |
 | `components/DarkDisplay.tsx`, `components/Digits.tsx` | The one dark display, shared by a rush's line, the samples and the Lab's records |
