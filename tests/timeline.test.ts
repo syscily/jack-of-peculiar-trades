@@ -78,6 +78,12 @@ describe("latestReading", () => {
     }
   });
 
+  it("averages how open the mouth was in its own second, and leaves it out if nobody read it", () => {
+    const smileTimeline = Array.from({ length: 30 }, (_, i) => ({ atMs: i * 100, smile: 0, mouth: i < 18 ? 0.9 : 0.2 }));
+    expect(latestReading({ frames: [loud], smileTimeline }, 3000, TAKE_MS).mouth).toBe(0.2);
+    expect(latestReading(takeAt(3000, 0, 0), 3000, TAKE_MS)).not.toHaveProperty("mouth");
+  });
+
   it("doesn't call an unseen face a straight one", () => {
     expect(latestReading({ frames: [loud], smileTimeline: [] }, 1000, TAKE_MS).smile).toBeUndefined();
   });
@@ -85,6 +91,8 @@ describe("latestReading", () => {
 
 it("readReading drops anything a take couldn't have", () => {
   expect(readReading({ ...reading(1000, 900), extra: "x" })).toEqual(reading(1000, 900));
+  expect(readReading({ ...reading(1000), mouth: 0.4 })).toEqual({ ...reading(1000), mouth: 0.4 });
+  expect(readReading({ ...reading(1000), mouth: 9 })).toEqual(reading(1000));
   for (const bad of [null, {}, { elapsedMs: 1000 }, { elapsedMs: -1, laugh: 0 }, { elapsedMs: 1000, laugh: 9 }]) {
     expect(readReading(bad)).toBeNull();
   }

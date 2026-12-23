@@ -65,7 +65,7 @@ export async function openSenses(video: HTMLVideoElement, onReady: (name: Instru
           // Looking is slower than listening, so look every other time.
           if (take.frames.length % 2 === 0) {
             seen = readFace(model, video);
-            if (seen) take.smileTimeline.push({ atMs, smile: seen.smile });
+            if (seen) take.smileTimeline.push({ atMs, smile: seen.smile, mouth: seen.mouth });
           }
           take.frames.push(frame);
           onMoment({ frame, smile: seen?.smile ?? null, face: seen?.face ?? null }, take);

@@ -1,4 +1,5 @@
 import { Redis } from "@upstash/redis";
+import { isMeasurable } from "./assignment";
 import type { LogEntry } from "./instrument-log";
 import { LIMITS, type RushClaim } from "./rush";
 import { addToTimeline } from "./timeline";
@@ -135,8 +136,11 @@ export async function getFile(assessmentId: string): Promise<FileAndNotes> {
   const [file, notes, retake, tally, progress] = redis
     ? await redis.mget<Records>(...keys)
     : (keys.map((key) => memory().get(key) ?? null) as Records);
+  const assessment = file || notes ? ({ ...file?.assessment, ...notes } as Assessment) : null;
+  // One that can't be measured any more is treated as not on record.
+  if (assessment?.assignment && !isMeasurable(assessment.assignment)) delete assessment.assignment;
   return {
-    assessment: file || notes ? ({ ...file?.assessment, ...notes } as Assessment) : null,
+    assessment,
     steps: file?.steps ?? {},
     attempts: file?.attempts ?? {},
     listeners: {

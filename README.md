@@ -74,6 +74,7 @@ numbers, every second ───▶  /api/assessments/[id]/evidence ──▶ lau
                                                                  check-evidence
                                                                  measure-laugh
                                                                  measure-smile
+                                                                 measure-mouth
                                                                  score-deadpan → step.score
                                                                  ask-panel-chair ──▶ panel-chair: write-verdict
                                                                  choose-assignment → halftime-tip
@@ -119,7 +120,8 @@ line to the Review Board's note. The rest is about Trial 1:
 - **Since last session** compares each measure with your last assessment, in points. Under the
   heading is how far you've come since your first, and "Personal best" if you've beaten every earlier score. On your first
   assessment, none of this appears.
-- **The Readout** has a lane for the laughter and one for the smile. Only the smile has a line it shouldn't cross.
+- **The Readout** has a lane each for the laughter, the smile and how open your mouth was. Only the smile has a line it
+  shouldn't cross.
 - **Every session gets a stamp:** CERTIFIED DEADPAN for a straight face and an A-range laugh, PROVISIONALLY DEADPAN for a
   straight face and a fainter laugh, or UNDER OBSERVATION for a smile in either trial.
 - **You're graded on your own curve:** your own history, never anyone else's. It's kept under this browser's
@@ -129,13 +131,17 @@ The page doesn't wait for your history. The progress appears once `record-progre
 
 ### Trial 2, the protocol adjustment
 
-A master can laugh any way on command. So the Lab finds the most extreme thing about Trial 1 (loudness or
-length) and asks you to change it, still without smiling. For example: "Asked to make your laugh shorter:
+A master can laugh any way on command. So the Lab finds the most extreme thing about Trial 1 (loudness,
+length or how open your mouth was) and asks you to change it, still without smiling. For example: "Asked to make your laugh shorter:
 target 1.7 s (Trial 1: 3.5 s)." It's chosen once, in `choose-assignment`, and everything after that reads the recorded one.
 
-- Every adjustment has a target: 6 dB louder or quieter, which is easy to hear, or twice or half as long. It's always back
-  towards ordinary, and never a loudness the microphone can't tell.
-- It never asks for a pitch. It used to, but many real laughs are mostly air, with no clear note to measure.
+- Every adjustment has a target: 6 dB louder or quieter, which is easy to hear, twice or half as long, or a mouth 20
+  points wider or more closed, which is easy to see. It's always back towards ordinary, and never a loudness the
+  microphone can't tell.
+- The mouth's opening is MediaPipe's `jawOpen`, averaged over the trial. Opening it isn't smiling, but in our tests a mouth
+  60% open could be mistaken for one, so the target is never above 45%.
+- Mouth opening replaced pitch on December 23, 2026, so earlier experiment scores used pitch. Many real laughs are mostly
+  air, with no clear note to measure.
 - Loudness is that of your loudest second in total. An average would undercount a louder laugh, because more of each
   "ha" fading away would be counted too.
 - It's **TARGET MET** if Trial 2 reaches the target, or goes past it, with a straight face. Anything else is **TARGET NOT
@@ -197,7 +203,7 @@ At nine moments the page behaves like lab equipment: lamps, a gauge, a printer, 
 | Moment | What sets it off |
 | --- | --- |
 | Six lamps light | The camera, both models and the first reading are each ready |
-| The camera panel is annotated | The trial is recording. The dots are MediaPipe's own landmarks, and the trace is the live loudness |
+| The camera panel is annotated | The trial is recording. The dots are MediaPipe's own landmarks, the trace is the live loudness, and MOUTH OPEN is the last half second. Trial 2 is graded on the average |
 | The smile alarm | The live smile crosses 0.40, steadied as the panel does it. Once a trial |
 | Samples are received, then sealed | Each report is accepted; `record-laugh-timeline` has stored a batch |
 | The countdown flips, and a lever cancels it | The time left until the stored wake time |
@@ -246,8 +252,8 @@ A flaky save is worth retrying. A recording of music is not. So there are two ki
 | Missing or broken data | Can never pass | The same, and the error's `cause` names the field that was wrong |
 | Storage or the network stumbled | Might pass next time | An ordinary error: `grade-laugh` gives each step up to 5 attempts, waiting between them |
 
-- **One set of rules decides.** `whyUngradeable` returns a short reason, or null. Trial 2 has one more rule, for
-  sessions from when it could ask for a pitch: it needs a clear one. Nothing else leads to a `NonRetriableError`.
+- **One set of rules decides.** `whyUngradeable` returns a short reason, or null. Trial 2 also
+  needs readings of whatever it was asked to change. Nothing else leads to a `NonRetriableError`.
 - **Trial 2 fails in a run of its own.** The page is told at once, and `attempt.rejected` starts `reject-attempt`, which
   checks the sample again and fails fast. `score-take-2` goes on waiting, so you may repeat the trial.
 - **You never see a raw error.** `onFailure` puts the reason in the Lab's words. Anything unexpected gets a kind,
@@ -310,7 +316,8 @@ The notes were reworded on December 23, 2026, so earlier experiment scores used 
 | `reached-target` | Take 2 reached the target, smiling or not. **This is the main one:** it's what a tip can change |
 | `kept-straight-face` | No smile was detected in take 2 |
 | `hit-target` | Both of the above |
-| `took-take-2` | There was a take 2. If not, this is false and the other three aren't written |
+| `moved-toward-target` | Take 2 went at least half a step the right way: 3 dB, about 1.4 times the length, or 10 points of mouth. It's partial credit for moving the right way, even on a miss, smiling or not |
+| `took-take-2` | There was a take 2. If not, this is false and the other four aren't written |
 
 **An honest note.** An earlier version compared two kinds of assignment: do the opposite of your most extreme trait, or
 more of it. That was biased. An extreme reading tends to be less extreme the second time anyway (regression to the mean),
@@ -329,15 +336,15 @@ month. Without a throttle, a crowd could spend that in minutes, and the guild wo
 
 | One assessment | Commands |
 | --- | --- |
-| 39 updates to the file, a `GET` and a `SET` each | 78 |
+| 41 updates to the file, a `GET` and a `SET` each | 82 |
 | The page asking for news, about once a second (`MGET`) | 38 |
 | Checking the file when the page sends something | 8 |
 | The tally, and remembering your last visit | 7 |
 | Saving your history, and reading it once for the report card | 7 |
-| The Instrument log: 33 to write it, 29 to read it with each request for news | 62 |
+| The Instrument log: 35 to write it, 29 to read it with each request for news | 64 |
 | **Total, with both takes** | **about 200** |
 
-These are our own measurements, from one full assessment. At 20 starts a minute, that's about
+These are our own measurements, from one full assessment, plus 6 worked out for `measure-mouth`, added later. At 20 starts a minute, that's about
 4,000 commands a minute, so a nonstop flood would need about 2 hours to use up the month: about 2,500 assessments. If
 everyone wandered off after take 1, it would be about 1 hour, because the page keeps asking until take 2 expires (about
 400 commands, worked out from an earlier measurement of 230 without the log).
@@ -521,7 +528,7 @@ It's split this way because:
 | `components/DarkDisplay.tsx`, `components/Digits.tsx` | The one dark display, shared by a rush's line, the samples and the Lab's records |
 | `lib/boot.ts`, `lib/live-signs.ts` | Which lamps are lit; what the camera panel says while recording |
 | `lib/senses.ts` | Opens the camera and microphone, and takes readings from both |
-| `lib/audio.ts`, `lib/face.ts`, `lib/smile.ts` | Measuring the laugh and the smile |
+| `lib/audio.ts`, `lib/face.ts`, `lib/smile.ts`, `lib/mouth.ts` | Measuring the laugh, the smile and the mouth |
 | `lib/reports.ts` | The report sent each second, and what the panel gets from the last one |
 | `lib/ears.ts`, `lib/laughter.ts` | Deciding whether it was a laugh at all |
 | `components/Specimens.tsx`, `lib/specimens.ts` | The reference specimens: three faces, two recordings, and what happens when |

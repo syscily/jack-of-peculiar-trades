@@ -8,7 +8,7 @@ import { gradeLaugh } from "@/inngest/functions/grade-laugh";
 import type { Assignment } from "@/lib/assignment";
 import { choseProtocol, type LogEntry } from "@/lib/instrument-log";
 import { describeProtocol } from "@/lib/protocol-copy";
-import { getFile } from "@/lib/store";
+import { getFile, saveAssessment } from "@/lib/store";
 
 const FALLBACK = "Asked to adjust one thing for Trial 2.";
 const shorter: Assignment = { trait: "length", before: 3500, target: 1700 };
@@ -27,8 +27,8 @@ describe("describeProtocol", () => {
     [{ trait: "loudness", before: -16, target: -22 }, "reduce volume", "Make your laugh quieter.", "Asked to make your laugh quieter: target −22 dB (Trial 1: −16 dB)."],
     [{ trait: "length", before: 800, target: 1600 }, "extend duration", "Make your laugh longer.", "Asked to make your laugh longer: target 1.6 s (Trial 1: 0.8 s)."],
     [shorter, "shorten duration", "Make your laugh shorter.", ASKED],
-    [{ trait: "pitch", before: 190, target: 285 }, "increase pitch", "Raise your pitch.", "Asked to raise your pitch: target 285 Hz (Trial 1: 190 Hz)."],
-    [{ trait: "pitch", before: 600, target: 400 }, "lower pitch", "Lower your pitch.", "Asked to lower your pitch: target 400 Hz (Trial 1: 600 Hz)."],
+    [{ trait: "mouth", before: 4, target: 24 }, "widen mouth", "Open your mouth wider.", "Asked to open your mouth wider: target 24% (Trial 1: 4%)."],
+    [{ trait: "mouth", before: 50, target: 30 }, "close mouth", "Keep your mouth more closed.", "Asked to keep your mouth more closed: target 30% (Trial 1: 50%)."],
   ])("%o", (assignment, name, headline, asked) => {
     expect(describeProtocol(assignment)).toEqual({ name, headline, asked });
   });
@@ -63,6 +63,15 @@ describe("what the trainee was asked to do", () => {
 });
 
 describe("a record with no protocol", () => {
+  it("is what an old session that was asked for a pitch becomes", async () => {
+    const id = crypto.randomUUID();
+    const pitch = { trait: "pitch", before: 193, target: 290 } as unknown as Assignment;
+    await saveAssessment(id, { assessmentId: id, assignment: pitch, attempt: hit });
+    const { assessment } = await getFile(id);
+    expect(assessment).toMatchObject({ assessmentId: id, attempt: hit });
+    expect(text(createElement(AssignmentReport, { assignment: assessment?.assignment, attempt: hit }))).toContain(FALLBACK);
+  });
+
   it("still fills the countdown screen", () => {
     const card = text(createElement(ProtocolCard, { tip: "Hands in." }));
     expect(card).toContain(FALLBACK);

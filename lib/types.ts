@@ -37,6 +37,8 @@ export type Reading = {
   laugh: number;
   /** Left out if no face was in view. */
   smile?: number;
+  /** How open the mouth was on average. Left out if no face was in view, and by older sessions. */
+  mouth?: number;
   /** When that second first counted as a smile, if it did. */
   smiledAtMs?: number;
 };

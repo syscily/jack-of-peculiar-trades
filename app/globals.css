@@ -1884,7 +1884,7 @@ code {
   stroke: var(--laugh);
 }
 
-.lanes .smile polyline {
+.lanes :is(.smile, .mouth) polyline {
   stroke: var(--ink-soft);
 }
 

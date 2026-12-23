@@ -37,7 +37,7 @@ async function runRejection() {
 it.each([
   ["music", { laugh: music, smile }, "length", "Sample rejected: contaminated with music."],
   ["no face", { laugh, smile: { maxSmile: 0, smileTimeline: [] } }, "length", "no face in view"],
-  ["no pitch, when that's what is measured", { laugh: { ...laugh, pitchHz: null }, smile }, "pitch", "no clear pitch detected"],
+  ["no mouth readings, when that's what is measured", { laugh, smile }, "mouth", "some of its measurements never arrived"],
   ["missing data", { smile }, "length", "some of its measurements never arrived"],
 ] as [string, object, Trait, string][])("a Trial 2 with %s fails fast, and may be repeated", async (_, evidence, trait, wording) => {
   const { id, status, body } = await handIn(evidence, trait);

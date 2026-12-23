@@ -5,6 +5,8 @@ import { type LiveSigns, TRACE_POINTS } from "@/lib/live-signs";
 /** Room for the longest callout, and for the line that leads to it. */
 const CALLOUT_WIDTH = 160;
 const LEADER = 14;
+/** From one callout to the next. Upwards, because the trace may cover what is below. */
+const LINE = 24;
 
 type Props = {
   signs: LiveSigns;
@@ -14,7 +16,7 @@ type Props = {
 };
 
 /** Drawn over the camera while it records: a scan line, the model's own landmarks, and what the Lab makes of them. */
-export function CameraReadouts({ signs: { trace, isLaughing, isSmiling }, face: current, panelWidth }: Props) {
+export function CameraReadouts({ signs: { trace, isLaughing, isSmiling, mouth }, face: current, panelWidth }: Props) {
   // If the face goes out of view its dots are hidden, not removed, or they'd all pop in again.
   const [last, setLast] = useState(current);
   if (current && current !== last) setLast(current);
@@ -24,9 +26,9 @@ export function CameraReadouts({ signs: { trace, isLaughing, isSmiling }, face: 
       <div className="scan" />
       {face && (
         <svg className="landmarks" style={{ visibility: current ? "visible" : "hidden" }}>
-          <Callouts {...{ face, panelWidth, isLaughing, isSmiling }} />
-          {[face.eyeA, face.eyeB, face.nose, face.lips, face.cornerA, face.cornerB].map(({ x, y }, i) => (
-            <circle key={i} className={isSmiling && i > 3 ? "landmark smiling" : "landmark"} cx={x} cy={y} r="3" />
+          <Callouts {...{ face, panelWidth, isLaughing, isSmiling, mouth }} />
+          {[face.eyeA, face.eyeB, face.nose, face.lips, face.lowerLip, face.cornerA, face.cornerB].map(({ x, y }, i) => (
+            <circle key={i} className={isSmiling && i > 4 ? "landmark smiling" : "landmark"} cx={x} cy={y} r="3" />
           ))}
         </svg>
       )}
@@ -40,10 +42,10 @@ export function CameraReadouts({ signs: { trace, isLaughing, isSmiling }, face: 
   );
 }
 
-type CalloutsProps = Omit<Props, "signs"> & Pick<LiveSigns, "isLaughing" | "isSmiling"> & { face: Face };
+type CalloutsProps = Omit<Props, "signs"> & Pick<LiveSigns, "isLaughing" | "isSmiling" | "mouth"> & { face: Face };
 
 /** Beside the face, on the side with more room. */
-function Callouts({ face, panelWidth, isLaughing, isSmiling }: CalloutsProps) {
+function Callouts({ face, panelWidth, isLaughing, isSmiling, mouth }: CalloutsProps) {
   const isOnRight = face.nose.x < panelWidth / 2;
   const outermost = isOnRight ? Math.max : Math.min;
   const edge = outermost(face.sideA.x, face.sideB.x);
@@ -57,6 +59,11 @@ function Callouts({ face, panelWidth, isLaughing, isSmiling }: CalloutsProps) {
       <Callout from={corner} {...side} y={corner.y} isAnomaly={isSmiling}>
         {isSmiling ? "ANOMALY DETECTED: SMILE" : "MOUTH CORNERS: LEVEL"}
       </Callout>
+      {mouth !== null && (
+        <Callout from={face.lowerLip} {...side} y={corner.y - LINE}>
+          {`MOUTH OPEN: ${mouth}%`}
+        </Callout>
+      )}
       {isLaughing && (
         <Callout from={face.lips} {...side} y={face.nose.y - 20}>
           LAUGHTER: DETECTED

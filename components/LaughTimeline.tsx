@@ -20,6 +20,7 @@ export function LaughTimeline({ readings, maxSmile, maxSmileAtMs }: Props) {
   const smiledAt = maxSmile >= SMILE_THRESHOLD ? (firstSmileAt(readings) ?? maxSmileAtMs) : null;
   const laughs = readings.map(({ elapsedMs, laugh }) => ({ ms: elapsedMs, level: laugh }));
   const smiles = readings.flatMap(({ elapsedMs, smile }) => (smile === undefined ? [] : { ms: elapsedMs, level: smile }));
+  const mouths = readings.flatMap(({ elapsedMs, mouth }) => (mouth === undefined ? [] : { ms: elapsedMs, level: mouth }));
 
   return (
     <figure className="timeline">
@@ -27,6 +28,7 @@ export function LaughTimeline({ readings, maxSmile, maxSmileAtMs }: Props) {
       <div className="lanes">
         <Lane label="Laughter" points={laughs} />
         <Lane label="Smile" points={smiles} smiledAt={smiledAt} threshold={SMILE_THRESHOLD} />
+        {mouths.length > 0 && <Lane label="Mouth" points={mouths} />}
         <p className="axis code">
           <span>0 s</span>
           <span>{TAKE_MS / 1000} s</span>
@@ -41,7 +43,7 @@ export function LaughTimeline({ readings, maxSmile, maxSmileAtMs }: Props) {
 }
 
 type LaneProps = {
-  label: "Laughter" | "Smile";
+  label: "Laughter" | "Smile" | "Mouth";
   points: { ms: number; level: number }[];
   threshold?: number;
   smiledAt?: number | null;

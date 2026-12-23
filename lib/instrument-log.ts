@@ -183,6 +183,12 @@ export const measuredSmile = (smile: number, atMs: number): Finding => ({
   detail: "grade-laugh · measure-smile",
 });
 
+export const measuredMouth = (opening: number | null): Finding => ({
+  primitive: "Durable steps",
+  line: `Mouth opening: ${opening === null ? "no readings" : `${opening}% on average`}. Result recorded.`,
+  detail: "grade-laugh · measure-mouth",
+});
+
 export const choseProtocol = (assignment: Assignment): Finding => ({
   primitive: "Durable steps",
   line: `${describeProtocol(assignment).asked} Chosen once and recorded. Reloads and retries show the same protocol.`,

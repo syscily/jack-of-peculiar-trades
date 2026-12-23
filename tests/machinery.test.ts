@@ -43,6 +43,12 @@ describe("the camera panel", () => {
     expect(isLaughing(-20, ...Array(10).fill(-90))).toBe(false);
   });
 
+  it("shows how open the mouth has been for the last half second", () => {
+    const mouths = [0.9, 0.2, 0.2, 0.2, 0.2, 0.3].map((mouth, i) => ({ atMs: i * 100, smile: 0, mouth }));
+    expect(liveSigns({ frames: [], smileTimeline: mouths }, -60).mouth).toBe(22);
+    expect(liveSigns({ frames: [], smileTimeline: smiles(0, 0) }, -60).mouth).toBeNull();
+  });
+
   it("traces only the latest readings", () => {
     const { trace } = liveSigns({ frames: Array(100).fill(frame(-35)), smileTimeline: [] }, -60);
     expect(trace).toHaveLength(TRACE_POINTS);

@@ -21,13 +21,13 @@ export const TAILORED_TIPS: Record<Direction, string[]> = {
     "Shorter, please. One burst is sufficient. The Lab will not need a second.",
     "Shorter, please. The timer considers most seconds unnecessary.",
   ],
-  higher: [
-    "Higher, please. The top of the pitch scale is rarely visited.",
-    "Higher, please. The Lab owns more hertz than it has been using.",
+  wider: [
+    "Wider, please. The camera would like a better view.",
+    "Wider, please. The Lab paid for the whole camera frame.",
   ],
-  lower: [
-    "Lower, please. The Lab has a policy on squeaking.",
-    "Lower, please. The pitch scale also works in that direction.",
+  "more closed": [
+    "Mouth closed, please. The Lab will hear it anyway.",
+    "Mouth closed, please. Teeth are not part of this study.",
   ],
 };
 

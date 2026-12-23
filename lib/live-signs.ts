@@ -1,5 +1,6 @@
 import { type Frame, laughLine } from "./audio";
 import type { Face, Point } from "./face";
+import { mouthOpening } from "./mouth";
 import type { Take } from "./senses";
 import { SMILE_THRESHOLD, steady } from "./smile";
 
@@ -7,9 +8,11 @@ import { SMILE_THRESHOLD, steady } from "./smile";
 export const TRACE_POINTS = 60;
 /** Half a second: a laugh goes quiet between one "ha" and the next. */
 const HA_FRAMES = 10;
+/** The mouth is read ten times a second, so this is also half a second: enough to keep the number from flickering. */
+const MOUTH_READINGS = 5;
 
 /** What the camera panel says about a trial, while it's being recorded. */
-export type LiveSigns = { trace: number[]; isLaughing: boolean; isSmiling: boolean };
+export type LiveSigns = { trace: number[]; isLaughing: boolean; isSmiling: boolean; mouth: number | null };
 
 /** Loudness on the scale of the live reading, from 0 to 1. */
 export const levelOf = ({ rmsDb }: Frame) => Math.min(1, Math.max(0, (rmsDb + 60) / 50));
@@ -21,6 +24,7 @@ export function liveSigns({ frames, smileTimeline }: Take, roomDb: number): Live
     trace: frames.slice(-TRACE_POINTS).map(levelOf),
     isLaughing: frames.slice(-HA_FRAMES).some(({ rmsDb }) => rmsDb >= laughLine(roomDb)),
     isSmiling: steadied !== undefined && steadied.smile >= SMILE_THRESHOLD,
+    mouth: mouthOpening(smileTimeline.slice(-MOUTH_READINGS)),
   };
 }
 

@@ -35,6 +35,7 @@ const LANDMARKS = {
   eyeB: 263,
   nose: 1,
   lips: 13,
+  lowerLip: 14,
   cornerA: 61,
   cornerB: 291,
   sideA: 234,
@@ -45,8 +46,8 @@ const LANDMARKS = {
 export type Point = { x: number; y: number };
 export type Face = Record<keyof typeof LANDMARKS, Point>;
 
-/** How much the face in the video is smiling, from 0 to 1, and where it is. Null if there's no face. */
-export function readFace(model: FaceLandmarker, video: HTMLVideoElement): { smile: number; face: Face } | null {
+/** How much the face in the video is smiling and how open its mouth is, both from 0 to 1, and where it is. Null if there's no face. */
+export function readFace(model: FaceLandmarker, video: HTMLVideoElement): { smile: number; mouth: number; face: Face } | null {
   const { faceBlendshapes, faceLandmarks } = model.detectForVideo(video, performance.now());
   const [shapes] = faceBlendshapes;
   const [points] = faceLandmarks;
@@ -55,6 +56,7 @@ export function readFace(model: FaceLandmarker, video: HTMLVideoElement): { smil
   const places = Object.entries(LANDMARKS).map(([name, i]) => [name, { x: points[i].x, y: points[i].y }]);
   return {
     smile: Math.round(((amount("mouthSmileLeft") + amount("mouthSmileRight")) / 2) * 100) / 100,
+    mouth: Math.round(amount("jawOpen") * 100) / 100,
     face: Object.fromEntries(places) as Face,
   };
 }

@@ -5,8 +5,8 @@ const PROTOCOLS: Record<Direction, { name: string; headline: string }> = {
   quieter: { name: "reduce volume", headline: "Make your laugh quieter." },
   longer: { name: "extend duration", headline: "Make your laugh longer." },
   shorter: { name: "shorten duration", headline: "Make your laugh shorter." },
-  higher: { name: "increase pitch", headline: "Raise your pitch." },
-  lower: { name: "lower pitch", headline: "Lower your pitch." },
+  wider: { name: "widen mouth", headline: "Open your mouth wider." },
+  "more closed": { name: "close mouth", headline: "Keep your mouth more closed." },
 };
 
 /** For a record that doesn't say. It never guesses. */

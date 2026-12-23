@@ -12,6 +12,7 @@ import {
   intake,
   laughArrived,
   measuredLaugh,
+  measuredMouth,
   measuredSmile,
   nothingArrived,
   oneClerk,
@@ -19,6 +20,7 @@ import {
   settled,
 } from "@/lib/instrument-log";
 import { isLaughter } from "@/lib/laughter";
+import { mouthOpening } from "@/lib/mouth";
 import { noteInLog } from "@/lib/note-in-log";
 import { deadpanScore, facePoints, laughCertainty, laughPoints } from "@/lib/scoring";
 import { showStep } from "@/lib/show-step";
@@ -134,6 +136,14 @@ export const gradeLaugh = inngest.createFunction(
       }),
     );
 
+    const mouth = await step.run("measure-mouth", () =>
+      showStep(assessmentId, "measure-mouth", tries, async () => {
+        const result = mouthOpening(smile.smileTimeline);
+        await note("measure-mouth", measuredMouth(result));
+        return result;
+      }),
+    );
+
     const score = await step.run("score-deadpan", async () => {
       const result = await showStep(assessmentId, "score-deadpan", tries, async () => {
         const points = deadpanScore(strength, maxSmile);
@@ -168,7 +178,7 @@ export const gradeLaugh = inngest.createFunction(
     const assignment = await step.run("choose-assignment", async () => {
       await saveStepStatus(assessmentId, "ask-panel-chair", chairStatus);
       return showStep(assessmentId, "choose-assignment", tries, async () => {
-        const result = chooseAssignment(laugh);
+        const result = chooseAssignment(laugh, mouth);
         await saveAssessment(assessmentId, { assignment: result });
         await note(
           "choose-assignment",

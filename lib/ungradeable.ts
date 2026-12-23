@@ -23,7 +23,7 @@ export function whyUngradeable(sent: SentEvidence): string | null {
 
 /** The same for take 2, which also needs whatever its assignment measures. */
 export function whyAttemptUngradeable(sent: SentEvidence, trait: Trait): string | null {
-  return whyUngradeable(sent) ?? (valueOf(trait, parseEvidence(sent).laugh) === null ? "no clear pitch" : null);
+  return whyUngradeable(sent) ?? (valueOf(trait, parseEvidence(sent)) === null ? "missing or broken data" : null);
 }
 
 const GUILD_WORDING = new Map([
@@ -31,7 +31,6 @@ const GUILD_WORDING = new Map([
   ["silence", "Sample rejected: too quiet or too brief to measure."],
   ["nothing louder than the room", "Sample rejected: the room was as loud as the laugh. Try somewhere quieter, or laugh over it."],
   ["not laughter", "Sample rejected: not recognized as laughter."],
-  ["no clear pitch", "Sample rejected: no clear pitch detected."],
   ["no face in view", "Sample rejected: no face in view. The Lab needs to see you not smiling."],
 ]);
 

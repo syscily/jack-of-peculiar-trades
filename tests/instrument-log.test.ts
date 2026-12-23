@@ -47,6 +47,8 @@ describe("each primitive's line", () => {
     [say.failedFast("Sample rejected: contaminated with music.", 0), "Fail fast", "contaminated with music. Turned away on attempt 1"],
     [say.measuredLaugh(0.9), "Durable steps", "90 out of 100"],
     [say.measuredSmile(0.04, 1_200), "Durable steps", "4 out of 100, 1.2 s into the trial"],
+    [say.measuredMouth(42), "Durable steps", "Mouth opening: 42% on average. Result recorded."],
+    [say.measuredMouth(null), "Durable steps", "Mouth opening: no readings."],
     [say.choseProtocol({ trait: "length", before: 3500, target: 1700 }), "Durable steps", "target 1.7 s (Trial 1: 3.5 s). Chosen once"],
     [say.askedBoard(true), "Invoke", "returned the Review Board notes"],
     [say.askedBoard(false), "Invoke", "No notes came back"],

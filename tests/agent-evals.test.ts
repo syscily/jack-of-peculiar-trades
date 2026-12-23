@@ -50,6 +50,7 @@ describe("the halftime tip", () => {
 
   it("is picked after the assignment, and before the certificate is announced", async () => {
     const { order } = await grade({ variant: "tailored" });
+    expect(order.filter((id) => id.startsWith("measure-"))).toEqual(["measure-laugh", "measure-smile", "measure-mouth"]);
     expect(order.slice(order.indexOf("choose-assignment"))).toEqual([
       "choose-assignment",
       "pick-tailored-tip",
@@ -86,9 +87,21 @@ describe("take 2's scores", () => {
 
   it("are credited to the kind of tip, for a hit and for each kind of miss", async () => {
     const quieter = { ...loud, loudDb: -25 };
-    const all = { "took-take-2": true, "reached-target": true, "kept-straight-face": true, "hit-target": true };
+    const all = { "took-take-2": true, "reached-target": true, "kept-straight-face": true, "hit-target": true, "moved-toward-target": true };
     expect(await score("tailored", { laugh: quieter, smile: face(0) })).toEqual(all);
-    expect(await score("generic", { laugh: loud, smile: face(0) })).toEqual({ ...all, "reached-target": false, "hit-target": false });
+    expect(await score("generic", { laugh: loud, smile: face(0) })).toEqual({
+      ...all,
+      "reached-target": false,
+      "hit-target": false,
+      "moved-toward-target": false,
+    });
+    const nearly = { ...loud, loudDb: -20 };
+    expect(await score("generic", { laugh: nearly, smile: face(0.8) })).toEqual({
+      ...all,
+      "reached-target": false,
+      "kept-straight-face": false,
+      "hit-target": false,
+    });
     expect(await score("generic", { laugh: quieter, smile: face(0.8) })).toEqual({ ...all, "kept-straight-face": false, "hit-target": false });
   });
 

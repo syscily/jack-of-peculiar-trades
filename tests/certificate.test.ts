@@ -55,3 +55,13 @@ describe("the results", () => {
     expect(cardFor({ maxSmile: 0.6, maxSmileAtMs: 2300 })).toContain("Your smile crept in at 2.3s.");
   });
 });
+
+describe("the readout", () => {
+  const lanes = (readings: object[]) =>
+    [...renderToStaticMarkup(createElement(ReportCard, { assessment: { ...take, timeline: { ...take.timeline, readings: readings as typeof take.timeline.readings } }, earlier: [] })).matchAll(/aria-label="(\w+), second by second/g)].map(([, lane]) => lane);
+
+  it("has a lane for the mouth, unless the session is from before it was read", () => {
+    expect(lanes(readings.map((reading) => ({ ...reading, mouth: 0.2 })))).toEqual(["Laughter", "Smile", "Mouth"]);
+    expect(lanes(readings)).toEqual(["Laughter", "Smile"]);
+  });
+});

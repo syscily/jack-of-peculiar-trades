@@ -1,3 +1,4 @@
+import { mouthOpening } from "./mouth";
 import type { Take } from "./senses";
 import { SMILE_THRESHOLD, steady } from "./smile";
 import type { Reading, Timeline } from "./types";
@@ -16,10 +17,12 @@ export function latestReading({ frames, smileTimeline }: Take, elapsedMs: number
   const steadied = steady(smileTimeline).slice(0, elapsedMs < takeMs ? -1 : undefined);
   const smiles = steadied.filter(({ atMs }) => atMs >= elapsedMs - WINDOW_MS);
   const smiledAtMs = smiles.find(({ smile }) => smile >= SMILE_THRESHOLD)?.atMs;
+  const mouth = mouthOpening(smileTimeline.filter(({ atMs }) => atMs >= elapsedMs - WINDOW_MS));
   return {
     elapsedMs,
     laugh: round(Math.min(1, Math.max(0, (loudest + 60) / 50))),
     ...(smiles.length > 0 && { smile: round(Math.max(...smiles.map(({ smile }) => smile))) }),
+    ...(mouth !== null && { mouth: mouth / 100 }),
     ...(smiledAtMs !== undefined && { smiledAtMs }),
   };
 }

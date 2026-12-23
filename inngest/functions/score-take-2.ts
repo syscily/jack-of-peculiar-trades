@@ -1,6 +1,6 @@
 import { staticSchema } from "inngest";
 import { createScorer } from "inngest/experimental";
-import { type Assignment, gradeAttempt } from "@/lib/assignment";
+import { type Assignment, gradeAttempt, movedToward } from "@/lib/assignment";
 import { between, type Finding, nothingArrived, scoredTrial2, trial2Arrived } from "@/lib/instrument-log";
 import { noteInLog } from "@/lib/note-in-log";
 import { showStep } from "@/lib/show-step";
@@ -44,7 +44,7 @@ export const scoreTake2 = createScorer(
       timeout: process.env.ATTEMPT_TIMEOUT ?? "2m",
     });
 
-    // No take 2 means we don't know if the tip worked, so the other three scores stay empty rather than false.
+    // No take 2 means we don't know if the tip worked, so the other scores stay empty rather than false.
     if (!attempt) {
       await step.run("note-absence", async () => {
         await note("note-absence", nothingArrived("Trial 2", between(waitingSince, Date.now())));
@@ -54,7 +54,7 @@ export const scoreTake2 = createScorer(
       return null;
     }
 
-    const { reached, smiledAtMs, hit } = await step.run("grade-attempt", async () => {
+    const { after, reached, smiledAtMs, hit } = await step.run("grade-attempt", async () => {
       await note("grade-attempt", trial2Arrived(between(waitingSince, attempt.ts)));
       await saveStepStatus(assessmentId, "wait-for-attempt", "completed");
       return showStep(assessmentId, "grade-attempt", tries, async () => {
@@ -69,6 +69,7 @@ export const scoreTake2 = createScorer(
       "reached-target": reached,
       "kept-straight-face": smiledAtMs === null,
       "hit-target": hit,
+      "moved-toward-target": movedToward(assignment, after),
     });
     return null;
   },

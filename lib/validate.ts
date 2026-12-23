@@ -30,12 +30,13 @@ export function faultIn(sent: SentEvidence): unknown {
 /** One point for the timeline, or null if it's malformed. */
 export function readReading(sent: unknown): Reading | null {
   if (typeof sent !== "object" || sent === null) return null;
-  const { elapsedMs, laugh, smile, smiledAtMs } = sent as Record<string, unknown>;
+  const { elapsedMs, laugh, smile, mouth, smiledAtMs } = sent as Record<string, unknown>;
   if (!isBetween(elapsedMs, 0, 10_000) || !isBetween(laugh, 0, 1)) return null;
   return {
     elapsedMs,
     laugh,
     ...(isBetween(smile, 0, 1) && { smile }),
+    ...(isBetween(mouth, 0, 1) && { mouth }),
     ...(isBetween(smiledAtMs, 0, 10_000) && { smiledAtMs }),
   };
 }
@@ -59,9 +60,10 @@ function parseSmile(value: unknown): Smile {
   return {
     maxSmile,
     smileTimeline: smileTimeline.map((reading, i) => {
-      const { atMs, smile } = fieldsOf(reading, `smile.smileTimeline[${i}]`);
+      const { atMs, smile, mouth } = fieldsOf(reading, `smile.smileTimeline[${i}]`);
       check(isBetween(atMs, 0, 10_000) && isBetween(smile, 0, 1), `smile.smileTimeline[${i}]`);
-      return { atMs, smile };
+      check(mouth === undefined || isBetween(mouth, 0, 1), `smile.smileTimeline[${i}].mouth`);
+      return { atMs, smile, ...(mouth !== undefined && { mouth }) };
     }),
   };
 }

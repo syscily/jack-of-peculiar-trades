@@ -6,7 +6,7 @@ const APP = process.env.APP_URL ?? "http://localhost:3000";
 const inngest = new Inngest({ id: "clerk" });
 
 const laugh = { durationMs: 2000, loudDb: -28, peakDb: -12, pitchHz: 300, laughConfidence: 0.5, heardInstead: null };
-const smileTimeline = Array.from({ length: 50 }, (_, i) => ({ atMs: i * 100, smile: 0 }));
+const smileTimeline = Array.from({ length: 50 }, (_, i) => ({ atMs: i * 100, smile: 0, mouth: 0.1 }));
 
 async function waitUntil(name, assessmentId, isReady) {
   for (let tries = 0; tries < 600; tries++) {
