@@ -22,12 +22,12 @@ describe("chooseAssignment", () => {
     expect(direction({ loudDb: -44 })).toBe("louder");
     expect(direction({ durationMs: 5000 })).toBe("shorter");
     expect(direction({ durationMs: 800 })).toBe("longer");
-    expect(direction({ pitchHz: 500 })).toBe("lower");
-    expect(direction({ pitchHz: 160 })).toBe("higher");
   });
 
-  it("copes without a clear note", () => {
-    expect(chooseAssignment({ ...ordinary, loudDb: -16, pitchHz: null }).trait).toBe("loudness");
+  it("never asks for a pitch, which many real laughs don't have", () => {
+    for (const pitchHz of [null, 100, 193, 900]) {
+      expect(chooseAssignment({ ...ordinary, pitchHz })).toEqual(chooseAssignment(ordinary));
+    }
   });
 
   it("always finds something to ask for, and never a loudness the microphone can't tell", () => {

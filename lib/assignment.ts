@@ -31,9 +31,12 @@ const RULERS: Record<Trait, Ruler> = {
   pitch: { typical: 300, min: 100, max: 900, step: 1, toScale: (hz) => Math.log(hz) / Math.log(1.5), fromScale: (s) => 1.5 ** s },
 };
 
+/** What Trial 2 may ask for. Not pitch: many real laughs have no clear note. Older sessions may still have been asked. */
+const ASKED_FOR: Trait[] = ["loudness", "length"];
+
 /** Finds the most extreme thing about a laugh, and asks for one step the other way. */
 export function chooseAssignment(laugh: Laugh): Assignment {
-  const choices = (Object.keys(RULERS) as Trait[]).flatMap((trait) => {
+  const choices = ASKED_FOR.flatMap((trait) => {
     const before = valueOf(trait, laugh);
     if (before === null) return [];
     const { typical, min, max, step, toScale, fromScale } = RULERS[trait];

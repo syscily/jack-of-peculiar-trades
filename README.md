@@ -129,12 +129,13 @@ The page doesn't wait for your history. The progress appears once `record-progre
 
 ### Trial 2, the protocol adjustment
 
-A master can laugh any way on command. So the Lab finds the most extreme thing about Trial 1 (loudness, length or
-pitch) and asks you to change it, still without smiling. For example: "Asked to make your laugh shorter:
+A master can laugh any way on command. So the Lab finds the most extreme thing about Trial 1 (loudness or
+length) and asks you to change it, still without smiling. For example: "Asked to make your laugh shorter:
 target 1.7 s (Trial 1: 3.5 s)." It's chosen once, in `choose-assignment`, and everything after that reads the recorded one.
 
-- Every adjustment has a target: 6 dB louder or quieter, which is easy to hear, twice or half as long, half as high
-  again or a third lower. It's always back towards ordinary, and never a loudness the microphone can't tell.
+- Every adjustment has a target: 6 dB louder or quieter, which is easy to hear, or twice or half as long. It's always back
+  towards ordinary, and never a loudness the microphone can't tell.
+- It never asks for a pitch. It used to, but many real laughs are mostly air, with no clear note to measure.
 - Loudness is that of your loudest second in total. An average would undercount a louder laugh, because more of each
   "ha" fading away would be counted too.
 - It's **TARGET MET** if Trial 2 reaches the target, or goes past it, with a straight face. Anything else is **TARGET NOT
@@ -245,8 +246,8 @@ A flaky save is worth retrying. A recording of music is not. So there are two ki
 | Missing or broken data | Can never pass | The same, and the error's `cause` names the field that was wrong |
 | Storage or the network stumbled | Might pass next time | An ordinary error: `grade-laugh` gives each step up to 5 attempts, waiting between them |
 
-- **One set of rules decides.** `whyUngradeable` returns a short reason, or null. Trial 2 has one more rule: if you were asked
-  to change your pitch, it needs a clear one. Nothing else leads to a `NonRetriableError`.
+- **One set of rules decides.** `whyUngradeable` returns a short reason, or null. Trial 2 has one more rule, for
+  sessions from when it could ask for a pitch: it needs a clear one. Nothing else leads to a `NonRetriableError`.
 - **Trial 2 fails in a run of its own.** The page is told at once, and `attempt.rejected` starts `reject-attempt`, which
   checks the sample again and fails fast. `score-take-2` goes on waiting, so you may repeat the trial.
 - **You never see a raw error.** `onFailure` puts the reason in the Lab's words. Anything unexpected gets a kind,
@@ -289,7 +290,8 @@ builds ignore it.
 "We changed the prompt. Is it actually better?" Here the prompt is the coach's tip at halftime, and you're the model.
 Does a tip made for your assignment help more than one that would suit anybody?
 
-- **Tailored:** "Lower, please. The Lab has a policy on squeaking.", if you were asked to go lower. Each direction has two of its own.
+- **Tailored:** "Shorter, please. The timer considers most seconds unnecessary.", if you were asked for a shorter laugh. Each
+  direction has two of its own.
 - **Generic:** "Laugh as instructed. Enjoyment remains optional and discouraged." There are six, and none hints at a
   direction.
 
