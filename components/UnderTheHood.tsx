@@ -61,6 +61,7 @@ export function UnderTheHood({ progress, isRestored = false, onRush, refusal, de
         <span className={isOn ? "log-switch on" : "log-switch"} aria-hidden="true">
           {isOn ? "On" : "Off"}
         </span>
+        <p className="log-subtitle">Inngest primitives, as they happen</p>
       </div>
       {!isOn && refusal && <Refusal>{refusal}</Refusal>}
       {/* Hidden, not taken away, so switching it back on doesn't type everything again. */}

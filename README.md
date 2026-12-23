@@ -19,7 +19,7 @@ code to run them.)
 You need a camera and microphone, and some music to play. Keep the Instrument log switched on. It's below the
 trial, counts the primitives in the current session, and starts again with each new one.
 
-1. **Begin Trial 1 and laugh for five seconds with a level mouth.** Durable steps, wait for event, batching, debounce,
+1. **Start the camera and begin Trial 1, then laugh for five seconds with a level mouth.** Durable steps, wait for event, batching, debounce,
    concurrency keys, invoke, agent evals and fan-out all appear in the log.
 2. **During the countdown, wait it out or pull "Begin trial now".** Sleep and cancel: 9 of 12.
 3. **In Trial 2, play music instead of laughing.** The sample is rejected and not retried. Fail fast: 10 of 12. Then begin

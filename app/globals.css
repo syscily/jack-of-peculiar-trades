@@ -238,10 +238,46 @@ code {
 }
 
 .intro {
-  max-width: 70ch;
-  font-size: 0.9375rem;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.intro p {
+  font-size: 1.0625rem;
   line-height: 1.5;
+}
+
+.intro ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 2rem;
+  margin: 0;
+  padding: 0;
+  font-size: 0.9375rem;
   color: var(--ink-soft);
+  list-style: none;
+  counter-reset: step;
+}
+
+.intro li {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  counter-increment: step;
+}
+
+.intro li::before {
+  content: counter(step);
+  display: grid;
+  place-items: center;
+  flex: none;
+  box-sizing: border-box;
+  width: 1.625rem;
+  height: 1.625rem;
+  font: 0.8125rem/1 var(--mono);
+  color: var(--laugh);
+  border: 1px solid var(--laugh);
+  border-radius: 50%;
 }
 
 .card,
@@ -300,7 +336,10 @@ code {
   position: relative;
   display: grid;
   place-items: center;
-  aspect-ratio: 4 / 3;
+  /* Never taller than most of the window. It gets narrower instead, so its shape stays the same. */
+  --shape: 4 / 3;
+  width: min(100% - 2 * var(--bezel-width), 60vh * var(--shape));
+  aspect-ratio: var(--shape);
   overflow: hidden;
   color: #ffffff;
   background: var(--scope);
@@ -315,6 +354,10 @@ code {
   box-shadow: var(--bezel);
 }
 
+.viewport {
+  margin-inline: auto;
+}
+
 /* The video covers the panel's own inner shadow, so it's drawn again on top. */
 .viewport:has(.mirror:not([hidden]))::after {
   content: "";
@@ -325,8 +368,27 @@ code {
   pointer-events: none;
 }
 
-.viewport .code {
-  color: var(--scope-label);
+.start {
+  display: grid;
+  gap: 0.375rem;
+  justify-items: center;
+  padding: 1rem;
+  font: 0.75rem/1.5 var(--mono);
+  text-align: center;
+  color: var(--bar-label);
+}
+
+.start .button {
+  width: auto;
+  margin-bottom: 0.5rem;
+  padding-inline: 1.5rem;
+  color: var(--ink);
+  background: var(--scope-bright);
+  border-color: var(--scope-bright);
+}
+
+.start .button:focus-visible {
+  outline-color: var(--glow);
 }
 
 .mirror {
@@ -511,6 +573,7 @@ code {
 
 .error {
   padding: 0.75rem 1rem;
+  scroll-margin: 1rem;
   background: var(--panel);
   border: 1px solid var(--ink);
   border-radius: var(--radius);
@@ -1503,6 +1566,12 @@ code {
   box-shadow: 0 0 6px var(--glow);
 }
 
+.log-summary .log-subtitle {
+  order: 1;
+  width: 100%;
+  font-size: 0.8125rem;
+}
+
 .log-summary p {
   font-size: 0.9375rem;
   color: var(--ink-soft);
@@ -1627,7 +1696,7 @@ code {
 
 @media (max-width: 40rem) {
   .log-summary p {
-    order: 1;
+    order: 2;
     width: 100%;
   }
 
@@ -1686,8 +1755,7 @@ code {
   }
 
   .viewport {
-    aspect-ratio: auto;
-    height: 420px;
+    --shape: 16 / 9;
   }
 
   .bench {

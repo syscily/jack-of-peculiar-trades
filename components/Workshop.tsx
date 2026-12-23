@@ -339,7 +339,7 @@ export function Workshop() {
   const notice = error && (
     <>
       {trial2Rejection && <Rejection reason={trial2Rejection.replace(" You may repeat Trial 2.", "")} isNew />}
-      <p className="error" role="alert" ref={isFarFromNotice ? bringIntoView : undefined}>
+      <p className="error" role="alert" ref={isFarFromNotice ? bringIntoView : nudgeIntoView}>
         <strong>Notice.</strong> {error}
       </p>
     </>
@@ -348,11 +348,14 @@ export function Workshop() {
   return (
     <>
       {isNewcomer && (
-        <p className="intro">
-          This lab trains exactly one trade: laughing without smiling. There are two trials, each a five-second recording
-          with your camera and microphone. Only measurements leave your device. The Instrument log below records each
-          primitive in action. Keep your whole face in view of the camera.
-        </p>
+        <div className="intro">
+          <p>This lab trains exactly one trade: laughing without smiling.</p>
+          <ol>
+            <li>Allow camera and microphone</li>
+            <li>Laugh for 5 seconds, mouth level</li>
+            <li>Receive your results</li>
+          </ol>
+        </div>
       )}
       {isComplete && notice && <div className="top-notice">{notice}</div>}
       <section className={isComplete ? "stage complete" : "stage"} aria-labelledby="stage-heading">
@@ -414,7 +417,15 @@ export function Workshop() {
             {phase === "advised" && advice && <Advice lines={advice} />}
             <div className="viewport">
               <video ref={video} className="mirror" muted playsInline hidden={!isWatching} aria-label="Your own face" />
-              {canStart && <p className="code">Camera off</p>}
+              {canStart && (
+                <div className="start">
+                  <button className="button" type="button" onClick={() => record(1)}>
+                    {take1IsOver ? "Begin a new session" : "Start camera and begin Trial 1"}
+                  </button>
+                  <p>Needs camera and microphone · {TAKE_MS / 1000}-second recording</p>
+                  <p>Keep your whole face in view of the camera.</p>
+                </div>
+              )}
               {phase === "opening" && take === 1 && (
                 <BootPanel done={canHear ? [...instruments, "ear model"] : instruments} />
               )}
@@ -450,23 +461,24 @@ export function Workshop() {
             {isSampling && <SampleIntake received={samples} timeline={assessment?.timeline} />}
             {take === 1 && !isInLine && (
               <div className={isSampling ? "card instructions beside-display" : "card instructions"}>
-                <h3>Instructions</h3>
+                {/* The steps above already give the instructions, until the trial begins and they go. */}
+                <h3>{isNewcomer ? "Privacy" : "Instructions"}</h3>
                 <p>
-                  Laugh for five seconds. Keep the corners of your mouth level. The Lab measures laughter, not joy.
+                  {isNewcomer
+                    ? "Audio and video stay on your device. Only measurements leave it."
+                    : "Laugh for five seconds. Keep the corners of your mouth level. The Lab measures laughter, not joy."}
                 </p>
               </div>
             )}
 
-            <div className="buttons">
-              <button
-                className={phase === "laughing" ? "button recording-now" : "button"}
-                type="button"
-                onClick={() => record(1)}
-                disabled={!canStart}
-              >
-                {phase === "laughing" ? "Recording… hold the face" : take1IsOver ? "Begin a new session" : "Begin Trial 1"}
-              </button>
-            </div>
+            {/* While the camera is off, the button is where the picture will be. */}
+            {!canStart && (
+              <div className="buttons">
+                <button className={phase === "laughing" ? "button recording-now" : "button"} type="button" disabled>
+                  {phase === "laughing" ? "Recording… hold the face" : take1IsOver ? "Begin a new session" : "Begin Trial 1"}
+                </button>
+              </div>
+            )}
 
             <p className="status" role="status">
               {isWatching && moment?.smile === null ? "The Lab can’t see your face." : statusLine()}
@@ -524,6 +536,8 @@ function onPanel(face: Face | null, { videoWidth, videoHeight, clientWidth, clie
 }
 
 const bringIntoView = (element: HTMLElement | null) => element?.scrollIntoView({ block: "center" });
+/** Only as far as it takes, so the button that led to a notice stays on the screen too. */
+const nudgeIntoView = (element: HTMLElement | null) => element?.scrollIntoView({ block: "nearest" });
 
 const ABSENT = "The Lab notes your absence.";
 
