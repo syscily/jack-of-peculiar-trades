@@ -156,6 +156,12 @@ describe("the panels", () => {
     expect(show({ ...OPENING, turn: "r1", isAudible: true }, true)).toBe(html);
   });
 
+  it("stamp a cross on the two that fail, and a check on the one that passes", () => {
+    const stamps = [...show(ENDING, false).matchAll(/specimen-stamp (\w+)".*?<path d="([^"]+)".*?<\/svg>(\w+)/g)].map(([, ...stamp]) => stamp);
+    const cross = "M5 5 L19 19 M19 5 L5 19";
+    expect(stamps).toEqual([["rejected", cross, "Rejected"], ["rejected", cross, "Rejected"], ["accepted", "M4 13 L10 19 L20 6", "Accepted"]]);
+  });
+
   it("reject R-3 for what the Lab really says about speech", () => {
     const smileTimeline = Array.from({ length: 50 }, (_, i) => ({ atMs: i * 100, smile: 0.05 }));
     const laugh = { durationMs: 3000, loudDb: -15, peakDb: -3, pitchHz: 200, laughConfidence: 0, heardInstead: "Speech" };

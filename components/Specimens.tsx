@@ -87,7 +87,7 @@ export function SpecimenPanels({ scene, isStill }: { scene: Scene; isStill: bool
 }
 
 /** Fixed, for illustration. R-3's finding is what the Lab says when it hears speech: see explainDismissal and Rejection. */
-const COPY: Record<Specimen, { tag: string; title: string; laughter: number; smile: number; finding: string; stamp: string }> = {
+const COPY: Record<Specimen, { tag: string; title: string; laughter: number; smile: number; finding: string; stamp: "Accepted" | "Rejected" }> = {
   r1: {
     tag: "DON’T · SPECIMEN R-1",
     title: "Laughing, smiling",
@@ -132,7 +132,14 @@ function SpecimenPanel({ name, stage, turn }: { name: Specimen; stage: Stage; tu
       <Reading label="Laughter" level={hasReadings ? laughter : 0} />
       <Reading label="Smile" level={hasReadings ? smile : 0} hasThreshold />
       <p className="specimen-finding">{stage >= STAGE.finding && finding}</p>
-      {stage >= STAGE.stamped && <p className="specimen-stamp">{stamp}</p>}
+      {stage >= STAGE.stamped && (
+        <p className={`specimen-stamp ${stamp.toLowerCase()}`}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d={stamp === "Accepted" ? "M4 13 L10 19 L20 6" : "M5 5 L19 19 M19 5 L5 19"} />
+          </svg>
+          {stamp}
+        </p>
+      )}
     </section>
   );
 }

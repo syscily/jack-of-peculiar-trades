@@ -1664,16 +1664,36 @@ code {
   top: 2.75rem;
   right: 0.875rem;
   display: grid;
-  place-items: center;
+  place-content: center;
+  justify-items: center;
+  gap: 0.125rem;
   width: 5.75rem;
   height: 5.75rem;
   font-size: 0.8125rem;
   font-weight: 700;
   text-transform: uppercase;
   background: rgb(249 250 251 / 0.7);
-  border: 3px solid var(--ink);
+  border: 3px solid;
   border-radius: 50%;
   transform: rotate(-12deg);
+}
+
+.specimen-stamp svg {
+  width: 1.75rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.specimen-stamp.rejected {
+  color: var(--signal);
+}
+
+/* The only green in the Lab. */
+.specimen-stamp.accepted {
+  color: #1c7a46;
 }
 
 .specimens-foot {
