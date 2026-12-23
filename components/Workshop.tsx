@@ -90,7 +90,10 @@ export function Workshop() {
   const attempt = assessment?.attempt;
   const take1IsOver = assessment?.status === "issued" || assessment?.status === "dismissed";
   const replaced = wasReplaced(assessment);
-  const settled = take === 1 ? take1IsOver || replaced : Boolean(attempt);
+  // Another function starts the countdown, a moment after the results. Until it does, or can't, the session isn't between trials.
+  const isPreparingTake2 =
+    assessment?.status === "issued" && !assessment.wakeAt && progress?.listeners["schedule-retake"]?.status !== "failed";
+  const settled = take === 1 ? (take1IsOver && !isPreparingTake2) || replaced : Boolean(attempt);
   const readyForEvidence = take === 2 || (assessment?.status === "waiting" && !replaced);
 
   const canStart = phase === "idle" || (settled && (phase === "submitting" || phase === "submitted"));
@@ -298,6 +301,9 @@ export function Workshop() {
 
   const isSettling = take === 1 && isReviewing && progress?.steps["wait-for-evidence"] === "waiting" && !replaced;
 
+  const isLoading = isReviewing || (take === 2 && phase === "opening");
+  const busyLabel = phase === "laughing" ? "Recording… hold the face" : isLoading ? "Loading…" : `Begin Trial ${take}`;
+
   function startTake2Early() {
     if (!assessmentId) return;
     take2StartedFor.current = assessmentId;
@@ -308,7 +314,7 @@ export function Workshop() {
   function statusLine() {
     if (isSettling) return "The Lab waits until you’ve finished laughing…";
     if (phase === "laughing" && isAlarmed) return "Anomaly detected: smile. Please continue laughing.";
-    if (!canStart) return STATUS[phase];
+    if (!canStart) return isReviewing && take === 1 && isPreparingTake2 ? "Preparing Trial 2…" : STATUS[phase];
     if (replaced) return "You started a newer session, so the Lab put this one away.";
     if (attempt) return "The Review Board has finished.";
     if (isRejected) return "Sample rejected. Not retried.";
@@ -475,7 +481,7 @@ export function Workshop() {
             {!canStart && (
               <div className="buttons">
                 <button className={phase === "laughing" ? "button recording-now" : "button"} type="button" disabled>
-                  {phase === "laughing" ? "Recording… hold the face" : take1IsOver ? "Begin a new session" : "Begin Trial 1"}
+                  {busyLabel}
                 </button>
               </div>
             )}
