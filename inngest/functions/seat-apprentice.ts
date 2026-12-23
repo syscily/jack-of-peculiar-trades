@@ -9,6 +9,9 @@ import { assessmentOpened, assessmentStarted } from "../events";
 // priorityFor in lib/priority.ts mirrors this for the page, so change both together.
 export const PRIORITY_RULE = "event.data.smiledLastTime ? -10 : (event.data.midPractice ? 60 : 0)";
 
+/** Everyone shares the public line. A rush gets its own, so it never holds up anyone else. */
+export const LANE_RULE = "has(event.data.lane) ? event.data.lane : 'public'";
+
 /** The front door: decides who is assessed next, then hands them to grade-laugh. */
 export const seatApprentice = inngest.createFunction(
   {
@@ -16,7 +19,7 @@ export const seatApprentice = inngest.createFunction(
     triggers: [assessmentStarted],
     // Throttling: a full assessment costs ~200 storage commands. 20 starts/min caps a rush at ~4,000 commands/min, so
     // even a nonstop flood takes ~2 hours to burn the 500,000 free commands a month, not minutes.
-    throttle: { limit: 20, period: "1m", burst: 5 },
+    throttle: { limit: 20, period: "1m", burst: 5, key: LANE_RULE },
     timeouts: { start: `${LONGEST_WAIT_S}s` },
     priority: { run: PRIORITY_RULE },
     // Cancel: starting again gives up the old place in line.
@@ -28,6 +31,9 @@ export const seatApprentice = inngest.createFunction(
     ],
   },
   async ({ event, step }) => {
+    // A test session has done its job by waiting in line. It opens no case, and stores nothing.
+    if (event.data.isTest) return;
+
     // The id makes a repeat harmless: Inngest ignores an event it has already seen, so grading never starts twice.
     const id = `opened-${event.data.assessmentId}`;
     await step.sendEvent("open-the-door", assessmentOpened.create({ ...event.data, startedAt: event.ts }, { id }));

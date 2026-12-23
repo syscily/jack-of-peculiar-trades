@@ -1,8 +1,16 @@
 import { newestFirst, notYetEnacted, PRIMITIVES, TOTAL } from "@/lib/instrument-log";
+import { TEST_SESSIONS } from "@/lib/rush";
 import type { AssessmentResponse } from "@/lib/types";
 
+type Props = {
+  progress: AssessmentResponse | null;
+  /** Left out while a trial is under way, since a rush starts a new session. */
+  onRush?: () => void;
+  refusal?: string | null;
+};
+
 /** The Instrument log: what each Inngest primitive did in this session, as it happens. */
-export function UnderTheHood({ progress }: { progress: AssessmentResponse | null }) {
+export function UnderTheHood({ progress, onRush, refusal }: Props) {
   const entries = newestFirst(progress?.log ?? []);
   const waiting = notYetEnacted(entries);
   const status = progress?.assessment?.status;
@@ -39,7 +47,10 @@ export function UnderTheHood({ progress }: { progress: AssessmentResponse | null
                 {waiting.map((primitive) => (
                   <li key={primitive}>
                     <span className="pill">{primitive}</span>
-                    <p>{PRIMITIVES[primitive]}</p>
+                    <div>
+                      <p>{PRIMITIVES[primitive]}</p>
+                      {primitive === "Throttling" && onRush && <Rush onRush={onRush} refusal={refusal} />}
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -48,5 +59,27 @@ export function UnderTheHood({ progress }: { progress: AssessmentResponse | null
         </>
       )}
     </section>
+  );
+}
+
+/** The results come back above the button when a rush is refused, which pushes the reason off the screen. */
+const bringIntoView = (element: HTMLElement | null) => element?.scrollIntoView({ block: "center" });
+
+function Rush({ onRush, refusal }: { onRush: () => void; refusal?: string | null }) {
+  return (
+    <div className="rush">
+      <button className="button quiet" type="button" onClick={onRush}>
+        Send a rush
+      </button>
+      <p>
+        Sends {TEST_SESSIONS} empty test sessions, then a new session of yours. Your camera opens, and you wait about 15
+        seconds in a real line, separate from everyone else’s.
+      </p>
+      {refusal && (
+        <p className="error" role="alert" ref={bringIntoView}>
+          <strong>Notice.</strong> {refusal}
+        </p>
+      )}
+    </div>
   );
 }

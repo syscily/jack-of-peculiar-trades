@@ -1068,7 +1068,23 @@ code {
   grid-template-columns: 9.5rem 1fr;
 }
 
-.not-yet p,
+.rush {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+  margin-top: 0.5rem;
+}
+
+.rush .button {
+  width: auto;
+  min-height: 2.75rem;
+}
+
+.not-yet .error {
+  color: var(--ink);
+}
+
+.not-yet p:not(.error),
 .not-yet .pill {
   color: var(--ink-soft);
   border-color: var(--rule);
@@ -1080,7 +1096,7 @@ code {
   }
 
   .log li > div,
-  .log.not-yet p {
+  .log.not-yet li > div {
     grid-column: 1 / -1;
   }
 }

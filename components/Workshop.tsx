@@ -40,6 +40,8 @@ export function Workshop() {
   const [evidence, setEvidence] = useState<LaughReport | null>(null);
   const [advice, setAdvice] = useState<string[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** Why a rush couldn't be sent. Shown beside its button. */
+  const [refusal, setRefusal] = useState<string | null>(null);
   const video = useRef<HTMLVideoElement>(null);
   const senses = useRef<Senses | null>(null);
   const take2StartedFor = useRef<string | null>(null);
@@ -117,24 +119,34 @@ export function Workshop() {
     return () => clearTimeout(timer);
   }, [phase, settled]);
 
-  async function record(nextTake: 1 | 2) {
+  function forgetLastSession() {
+    setAssessmentId(null);
+    setAdvice(null);
+    sessionStorage.removeItem(CERTIFICATE_KEY);
+  }
+
+  async function record(nextTake: 1 | 2, rush = false) {
     if (!video.current) return;
     setPhase("opening");
     setTake(nextTake);
     setError(null);
     setEvidence(null);
-    if (nextTake === 1) {
-      setAssessmentId(null);
-      setAdvice(null);
-      sessionStorage.removeItem(CERTIFICATE_KEY);
-    }
+    setRefusal(null);
+    // A rush can be refused, so the last results stay until it's accepted.
+    if (nextTake === 1 && !rush) forgetLastSession();
+    let isRefused = rush;
     let newId: string | null = null;
     let stopReporting = async () => {};
     try {
       const opened = await openSenses(video.current);
       senses.current = opened;
       if (nextTake === 1) {
-        const started = await startAssessment(readPractice());
+        const started = await startAssessment(readPractice(), rush);
+        if (rush) {
+          isRefused = false;
+          forgetLastSession();
+          video.current?.closest("section")?.scrollIntoView(); // the button is at the bottom of the page
+        }
         if (started.advice) {
           setAdvice(started.advice);
           setPhase("advised");
@@ -179,7 +191,8 @@ export function Workshop() {
       setEvidence(finalReport(wholeTake, room, hearing));
       setPhase("submitting");
     } catch (problem) {
-      setError(problem instanceof Error ? problem.message : "Something went wrong. Please begin again.");
+      const show = isRefused ? setRefusal : setError;
+      show(problem instanceof Error ? problem.message : "Something went wrong. Please begin again.");
       setPhase("idle");
     } finally {
       void stopReporting();
@@ -364,7 +377,11 @@ export function Workshop() {
       )}
       {assessment?.status === "dismissed" && <Dismissal reason={assessment.dismissal} />}
 
-      <UnderTheHood progress={progress} />
+      <UnderTheHood
+        progress={progress}
+        onRush={canStart && !awaitsTake2 ? () => record(1, true) : undefined}
+        refusal={refusal}
+      />
       {isComplete && tally?.status === "done" && (
         <p className="lab-records">
           LAB RECORDS · Trials conducted: {tally.laughs} · Straight faces recorded: {tally.straightFaces} · Updated with

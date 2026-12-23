@@ -65,7 +65,7 @@ export const gradeLaugh = inngest.createFunction(
     await step.run("open-assessment", () =>
       showStep(assessmentId, "open-assessment", tries, async () => {
         // What the front door did is written here, because seat-apprentice has no step of its own to do it in.
-        await note("open-assessment", ...frontDoor(event.data, between(event.data.startedAt, event.ts)), oneClerk());
+        await note("open-assessment", ...frontDoor(event.data, between(event.data.startedAt, event.ts), event.data.testSessionsAhead), oneClerk());
         await saveAssessment(assessmentId, { assessmentId, apprenticeId, status: "waiting" });
         await saveStepStatus(assessmentId, "wait-for-evidence", "waiting");
       }),

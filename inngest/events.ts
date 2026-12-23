@@ -10,6 +10,13 @@ type AssessmentStarted = {
   smiledLastTime: boolean;
   /** They finished an assessment in the last two minutes. */
   midPractice: boolean;
+  // Only for "Send a rush". See lib/rush.ts.
+  /** Which line to wait in. Everyone without one shares the public line. */
+  lane?: string;
+  /** An empty session, only there to take up a place in line. */
+  isTest?: boolean;
+  /** How many of those were sent ahead of this one. */
+  testSessionsAhead?: number;
 };
 
 /** Sent when the apprentice presses Start. */

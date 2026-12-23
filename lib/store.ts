@@ -1,5 +1,6 @@
 import { Redis } from "@upstash/redis";
 import type { LogEntry } from "./instrument-log";
+import { LIMITS, type RushClaim } from "./rush";
 import { addToTimeline } from "./timeline";
 import type {
   Assessment,
@@ -217,4 +218,37 @@ export async function recordVisit(apprenticeId: string, assessmentId: string): P
   const last = await read<string>(key);
   await write(key, assessmentId);
   return last;
+}
+
+/** Lets a browser send one rush an hour, and everyone together a few a minute and a day. Browser ids are easy to reset. */
+export async function claimRush(apprenticeId: string, now = Date.now()): Promise<RushClaim> {
+  const { perBrowserSeconds, everyone } = LIMITS;
+  const mine = `rush:${apprenticeId}`;
+  if (!(await claim(mine, perBrowserSeconds, now))) return "already sent";
+  const isAllowed =
+    (await count(`rushes:minute:${Math.floor(now / 60_000)}`, 60)) <= everyone.perMinute &&
+    (await count(`rushes:day:${new Date(now).toISOString().slice(0, 10)}`, ONE_DAY)) <= everyone.perDay;
+  if (isAllowed) return "granted";
+  await release(mine); // they never got their rush
+  return "too many";
+}
+
+/** True for the first to ask, until it expires. */
+async function claim(key: string, seconds: number, now: number): Promise<boolean> {
+  if (redis) return (await redis.set(key, 1, { nx: true, ex: seconds })) === "OK";
+  if (((memory().get(key) as number | undefined) ?? 0) > now) return false;
+  memory().set(key, now + seconds * 1000);
+  return true;
+}
+
+async function release(key: string): Promise<void> {
+  if (redis) await redis.del(key);
+  else memory().delete(key);
+}
+
+async function count(key: string, seconds: number): Promise<number> {
+  if (redis) return (await redis.pipeline().incr(key).expire(key, seconds).exec<[number, number]>())[0];
+  const total = ((memory().get(key) as number | undefined) ?? 0) + 1;
+  memory().set(key, total);
+  return total;
 }

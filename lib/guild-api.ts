@@ -11,8 +11,9 @@ const STUCK = "The Lab's door is stuck. Please try again in a moment.";
 
 type Started = { assessmentId: string; advice: string[] | null };
 
-export async function startAssessment(practice: Practice): Promise<Started> {
-  return post<Started>("/api/assessments", practice);
+/** With a rush, 29 empty test sessions are sent first, so there's a real line to wait in. */
+export async function startAssessment(practice: Practice, rush = false): Promise<Started> {
+  return post<Started>("/api/assessments", { ...practice, ...(rush && { rush }) });
 }
 
 /** Waits for the panel to open an assessment, and says so if there's a line. */

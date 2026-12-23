@@ -70,7 +70,7 @@ describe("each primitive's line", () => {
     expect(seen({ ...NEW, smiledLastTime: true }, 10_500)).toEqual(["Priority"]);
     expect(seen({ ...NEW, smiledLastTime: true }, 18_000)).toEqual(["Priority", "Throttling"]);
     expect(seen({ ...NEW, midPractice: true }, 600)).toEqual(["Priority"]);
-    expect(say.frontDoor(NEW, 8_400)[0].line).toContain("waited 8.4 s at the front door (measured)");
+    expect(say.frontDoor(NEW, 8_400)[0].line).toContain("Admitted after 8.4 s at the front door (measured)");
   });
 
   it("leaves out a time it doesn't have", () => {

@@ -61,19 +61,26 @@ const ORDINARY_START_MS = 3_000;
  * What the front door did, going by how long it took. Inngest decides this before a run exists, and doesn't say why
  * one waited, so neither does the log.
  */
-export function frontDoor(practice: Practice, waitedMs: number | null): Finding[] {
+export function frontDoor(practice: Practice, waitedMs: number | null, testSessionsAhead = 0): Finding[] {
   const { seconds: priority } = priorityFor(practice);
   const holdMs = Math.max(0, -priority * 1000);
   const findings: Finding[] = [];
   const detail = "seat-apprentice · open-the-door";
   if (priority !== 0) {
-    const why = priority < 0 ? "You smiled last time: priority −10" : "You’re in an active session: priority +60";
-    const effect = priority < 0 ? "a 10 s hold" : "which only helps if there’s a line";
+    const effect =
+      priority < 0
+        ? `You smiled last time, so the Lab added a ${-priority} s calibration period before your case opened (configured).`
+        : `You’re in an active session, so you’d be seen up to ${priority} s ahead of newcomers in a line (configured).`;
+    // A quick opening doesn't mean there was no line. They may have been moved past it.
     const opened = waitedMs === null ? "" : ` Your case opened after ${seconds(waitedMs)} (measured).`;
-    findings.push({ primitive: "Priority", detail, line: `${why}, ${effect} (configured).${opened}` });
+    const rush = testSessionsAhead ? " Your test sessions had the same priority." : "";
+    findings.push({ primitive: "Priority", detail, line: effect + opened + rush });
   }
   if (waitedMs !== null && waitedMs - holdMs > ORDINARY_START_MS) {
-    const line = `Your session waited ${seconds(waitedMs)} at the front door (measured). It admits 20 a minute (configured).`;
+    // Sent ahead, not "ahead of you in line": Inngest doesn't say who was really in front.
+    const line = testSessionsAhead
+      ? `Admitted after ${seconds(waitedMs)} in line (measured). ${testSessionsAhead} test sessions were sent ahead of you.`
+      : `Admitted after ${seconds(waitedMs)} at the front door (measured). It admits 20 a minute (configured).`;
     findings.push({ primitive: "Throttling", detail, line });
   }
   return findings;
