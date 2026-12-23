@@ -50,6 +50,9 @@ export function UnderTheHood({ progress, onRush, refusal }: Props) {
                     <div>
                       <p>{PRIMITIVES[primitive]}</p>
                       {primitive === "Throttling" && onRush && <Rush onRush={onRush} refusal={refusal} />}
+                      {primitive === "Throttling" && !onRush && status === "issued" && (
+                        <p>You can send a rush once Trial 2 is over.</p>
+                      )}
                     </div>
                   </li>
                 ))}

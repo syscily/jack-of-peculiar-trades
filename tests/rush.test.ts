@@ -8,7 +8,7 @@ import { UnderTheHood } from "@/components/UnderTheHood";
 import { inngest } from "@/inngest/client";
 import { LANE_RULE, seatApprentice } from "@/inngest/functions/seat-apprentice";
 import { watchLine } from "@/lib/guild-api";
-import { intake } from "@/lib/instrument-log";
+import { intake, oneClerk } from "@/lib/instrument-log";
 import { DECOYS, decoysAhead, laneOf, LIMITS } from "@/lib/rush";
 import * as store from "@/lib/store";
 
@@ -228,5 +228,12 @@ describe("what the log says", () => {
     expect(show({ onRush: () => {} })).toContain("Send a rush");
     expect(show({})).not.toContain("Send a rush");
     expect(show({ onRush: () => {}, refusal: "One rush per hour." })).toContain("One rush per hour.");
+
+    // Between the trials there's no button, so the page says when there will be.
+    const later = "You can send a rush once Trial 2 is over.";
+    const graded = { assessment: { status: "issued" }, steps: {}, attempts: {}, listeners: {}, log: [{ at: "2026-12-23T12:00:00.000Z", ...oneClerk() }] };
+    expect(show({ progress: graded })).toContain(later);
+    expect(show({ progress: graded, onRush: () => {} })).not.toContain(later);
+    expect(show({})).not.toContain(later);
   });
 });
