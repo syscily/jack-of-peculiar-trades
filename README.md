@@ -25,8 +25,8 @@ pnpm dev        # the app: http://localhost:3000
 pnpm inngest    # in a second terminal, the Inngest Dev Server: http://localhost:8288
 ```
 
-Then open the app, begin Trial 1 and laugh. The **Instrument log** shows each step as it runs, and the Dev
-Server's Runs tab shows the same run from Inngest's side.
+Then open the app, begin Trial 1 and laugh. The [**Instrument log**](#the-instrument-log) shows what each primitive does as it
+happens, and the Dev Server shows every step in its Runs tab.
 
 ## How it works
 
@@ -133,6 +133,31 @@ Each one does a job for the one laugh being graded. The functions are in `innges
 | Fan-out | One `certificate.issued` event starts three functions: halftime, the tally and your progress. Each runs and retries on its own | `announce-certificate` in `grade-laugh.ts` starts `schedule-retake.ts`, `tally-certificates.ts` and `record-progress.ts`; see [Fan-out, in full](#fan-out-in-full) |
 | Sleep and cancel | Halftime. After your certificate, `schedule-retake` stores a wake time 10 seconds away and uses `sleepUntil` to pause until then, so a refresh rejoins the same countdown. "Begin trial now" cancels it (`match` on the assessment), and so does starting over (`if` on the apprentice). Starting over also cancels a grading run you abandoned, and gives up your old place in line | `sleepUntil` and `cancelOn` in `schedule-retake.ts`; `cancelOn` in `grade-laugh.ts` and `seat-apprentice.ts` |
 
+## The Instrument log
+
+The log at the bottom of the page lists what each primitive did in your session, newest first. An entry has the time, the
+primitive, what happened, and the function and step it happened in. Primitives you haven't seen yet are gray, each with a
+way to see it. No session can show all 12, because failing fast ends it.
+
+- **Only what happened.** An entry is written inside the step it describes, so it's never a prediction. A retry gets its own
+  entry. Running the same attempt twice doesn't.
+- **"Measured" and "configured" are different.** "Woke after 10.0 s (measured)" came from a clock. "2 s of quiet
+  (configured)" is only the setting.
+- **Flow control shows what could be observed.** Inngest decides these before our code runs, and doesn't say why:
+
+| Entry | What it goes by |
+| --- | --- |
+| Throttling | The time from your start to your turn. It appears only if you waited more than 3 seconds beyond any priority hold. It gives the wait, not the cause |
+| Priority | The facts the rule was given, if they moved you. Not whether anyone was overtaken |
+| Debounce | The time from your last report to the handover |
+| Batching | How many reports came in one batch |
+| Concurrency keys | Only that the rule applies. Inngest doesn't tell our code whether a step had to queue |
+
+- **Two are written by a neighbor.** `seat-apprentice` and `finish-laugh` only send an event, so `grade-laugh` writes their
+  entries when it arrives. A cancelled run can't write anything, so the route that sent the cancellation does.
+- **It's for show.** If an entry can't be saved, the session carries on without it. The log is kept for a day, like the rest
+  of the session.
+
 ## Durable steps, in full
 
 - **Finished steps are saved.** If `issue-certificate` fails, the laugh isn't measured again: the retry skips every
@@ -171,8 +196,8 @@ A flaky save is worth retrying. A recording of music is not. So there are two ki
 - **One function decides.** `whyUngradeable` returns a short reason, or null. Nothing else throws `NonRetriableError`.
 - **You never see a raw error.** `onFailure` puts the reason in the Lab's words. Anything unexpected gets a kind,
   general message, and the details stay in Inngest.
-- **"Instrument log" shows the difference.** A step that fails fast says "1 attempt, no retries". One that stumbles says
-  which attempt it's on.
+- **The Instrument log shows the difference.** A step that fails fast gets one entry, "marked not to be retried". One that
+  stumbles gets an entry for each stumble, and another when it succeeds.
 
 Never laughing at all isn't a failure. The wait times out, and the run ends normally.
 
@@ -199,8 +224,9 @@ With the Dev Server running:
 FLAKY_CHAIR=1 pnpm dev   # instead of pnpm dev
 ```
 
-Laugh as usual. "Instrument log" shows the chair's attempts, and after 30 seconds, "Review Board unavailable: the marks
-stand." This only works in `pnpm dev`: production builds ignore it.
+Laugh as usual. The Dev Server shows the chair's attempts, and the Instrument log ends up with "No notes came back, so the
+marks stand without them." This only works in `pnpm dev`: production
+builds ignore it.
 
 ## Agent evals, in full
 
@@ -247,12 +273,13 @@ month. Without a throttle, a crowd could spend that in minutes, and the guild wo
 | Checking the file when the page sends something | 8 |
 | The tally, and remembering your last visit | 7 |
 | Saving your history, and reading it once for the report card | 7 |
-| **Total, with both takes** | **about 138** |
+| The Instrument log: 33 to write it, 29 to read it with each request for news | 62 |
+| **Total, with both takes** | **about 200** |
 
 These are our own measurements, from one full assessment. At 20 starts a minute, that's about
-2,800 commands a minute, so a nonstop flood would need about 3 hours to use up the month: about 3,600 assessments. If
-everyone wandered off after take 1, it would be about 2 hours, because the page keeps asking until take 2 expires (about
-230 commands).
+4,000 commands a minute, so a nonstop flood would need about 2 hours to use up the month: about 2,500 assessments. If
+everyone wandered off after take 1, it would be about 1 hour, because the page keeps asking until take 2 expires (about
+400 commands, worked out from an earlier measurement of 230 without the log).
 
 - **`limit: 20`, `period: "1m"`** let in 20 a minute, spread out: one every 3 seconds.
 - **`burst: 5`** adds a little extra room, so a small crowd doesn't have to line up. After a quiet spell, 25 can start
@@ -300,7 +327,7 @@ differently in each direction.
   `grade-laugh`, the 10 seconds came back each time the run resumed, and a certificate took 24 seconds instead of 4. So
   `seat-apprentice` does the waiting, then sends `assessment.opened`, and `grade-laugh` runs at full speed.
 - **A mistake would be silent.** Inngest counts a broken rule as 0. So the event's type requires both facts, the page
-  always sends both, and a test compares the rule with `priorityFor`, which writes the label in the Instrument log.
+  always sends both, and a test compares the rule with `priorityFor`, which the Instrument log uses.
 
 **Does +60 work in a line made by a throttle?** Inngest's docs don't quite say. They pair priority with concurrency "or
 another control that creates a backlog", without naming throttling, and they say a throttle's line is first in, first out.
@@ -388,7 +415,7 @@ one for 24 hours, so none of the three starts again.
 It's split this way because:
 
 - **Each retries on its own.** If the tally stumbles, halftime and your progress carry on, and the same goes for the
-  others. "Instrument log" shows each one's own status.
+  others. The Instrument log has an entry from each one.
 - **Each is safe to retry.** The tally is a set of ids, so counting one again changes nothing. History is kept by id
   too. Halftime saves its wake time first, so a later retry keeps the same countdown.
 - **Grading finishes sooner.** `grade-laugh` doesn't wait for a countdown, a count or your history.
@@ -414,8 +441,9 @@ It's split this way because:
 | `lib/scoring.ts`, `lib/verdict.ts` | Take 1's marks and the panel's words |
 | `lib/report-card.ts`, `components/Certificate.tsx` | The letter grades, the progress since last time, and the card itself |
 | `lib/assignment.ts` | Choosing the assignment, and grading take 2 |
+| `lib/instrument-log.ts`, `lib/note-in-log.ts` | Every line the Instrument log can say, and writing one down |
 | `lib/protocol-copy.ts` | The only place that puts the assignment into words |
-| `lib/halftime.ts`, `lib/progress.ts` | The coach's tips and the countdown; what "Instrument log" says about each function |
+| `lib/halftime.ts`, `lib/progress.ts` | The coach's tips and the countdown; whether a newer session replaced this one |
 | `lib/practice.ts`, `lib/priority.ts`, `lib/advice.ts` | What this browser remembers about your last take, what that does to your place in line, and the advice after a smile |
 | `lib/queue.ts` | Whether a new assessment is starting, in line or expired |
 | `lib/timeline.ts`, `components/LaughTimeline.tsx` | The second-by-second readings, and the chart on the certificate |
