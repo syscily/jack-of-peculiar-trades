@@ -6,30 +6,39 @@ export const HALFTIME_MS = 10_000;
 /** What the coach says at halftime is an experiment: does a tip about the assignment beat a general one? */
 export const TAILORED_TIPS: Record<Direction, string[]> = {
   louder: [
-    "Laugh like the person you're laughing at is across a parking lot.",
-    "They couldn't hear you in the back. Laugh so the neighbors come to check on us, kindly.",
+    "Louder, please. The microphone is not easily impressed.",
+    "Louder, please. The decibel scale has been resting.",
   ],
   quieter: [
-    "Laugh like you're in a library and the librarian has seen things.",
-    "Laugh like there's a baby asleep on the bench.",
+    "Quieter, please. The microphone is sitting very close.",
+    "Quieter, please. The decibel scale prefers not to be startled.",
   ],
   longer: [
-    "Pace yourself. This laugh is a marathon, not a sprint.",
-    "When you think the laugh is over, go around once more.",
+    "Longer, please. The Lab has booked the room for the full five seconds.",
+    "Longer, please. The Lab dislikes blank space at the end of a chart.",
   ],
-  shorter: ["One burst. Get in, get out. No overtime.", "In, laugh, out. The bus is running."],
-  higher: ["Laugh like you just found money in an old coat.", "Aim for the rafters. I've cleared it with the rafters."],
-  lower: ["Laugh like a disappointed bear.", "Dig deep. No, lower. That's where the good laughs are kept."],
+  shorter: [
+    "Shorter, please. One burst is sufficient. The Lab will not need a second.",
+    "Shorter, please. The timer considers most seconds unnecessary.",
+  ],
+  higher: [
+    "Higher, please. The top of the pitch scale is rarely visited.",
+    "Higher, please. The Lab owns more hertz than it has been using.",
+  ],
+  lower: [
+    "Lower, please. The Lab has a policy on squeaking.",
+    "Lower, please. The pitch scale also works in that direction.",
+  ],
 };
 
 /** These must suit any assignment, and never hint at one. */
 export const GENERIC_TIPS = [
-  "Ten seconds. That's all that stands between you and greatness. And your face.",
-  "I looked at your face under pressure and saw nothing. Beautiful.",
-  "Hands in, everyone. It's just you. Still, hands in.",
-  "Nobody drew up a play for this. I drew a circle. You're the circle.",
-  "Whatever happens out there, somebody still has to stack these chairs.",
-  "I believe in you. I've also never seen this sport before.",
+  "Laugh as instructed. Enjoyment remains optional and discouraged.",
+  "The Lab has no further advice. It finds advice unscientific.",
+  "Proceed when ready. The Lab is watching the corners of your mouth.",
+  "Observe the protocol, please. The Lab wrote it down to avoid a conversation.",
+  "Face the camera, please. It has been instructed not to react.",
+  "Laugh when the recording begins. The Lab will pretend it was not waiting.",
 ];
 
 export function pickTip(tips: string[], random: () => number = Math.random): string {

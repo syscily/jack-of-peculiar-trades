@@ -233,8 +233,11 @@ builds ignore it.
 "We changed the prompt. Is it actually better?" Here the prompt is the coach's tip at halftime, and you're the model.
 Does a tip made for your assignment help more than one that would suit anybody?
 
-- **Tailored:** "Laugh like a disappointed bear", if you were asked to go lower. Each direction has two of its own.
-- **Generic:** "Hands in, everyone. It's just you. Still, hands in." There are six, and none hints at a direction.
+- **Tailored:** "Lower, please. The Lab has a policy on squeaking.", if you were asked to go lower. Each direction has two of its own.
+- **Generic:** "Laugh as instructed. Enjoyment remains optional and discouraged." There are six, and none hints at a
+  direction.
+
+The notes were reworded on December 23, 2026, so earlier experiment scores used the old wording.
 
 1. **Score now.** `step.score` records take 1's `real-laugh`, `laugh-certainty`, `deadpan-score` and
    `no-smile-detected`. If you were held for advice first, `face-held-after-advice` says whether you then kept from
