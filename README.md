@@ -23,7 +23,8 @@ trial, counts the primitives in the current session, and starts again with each 
    reference specimens first. Durable steps, wait for event, batching, debounce, concurrency keys, invoke, agent evals and fan-out all appear in the log.
 2. **During the countdown, wait it out or pull "Begin trial now".** Sleep and cancel: 9 of 12.
 3. **In Trial 2, play music instead of laughing.** The sample is rejected and not retried. Fail fast: 10 of 12. Then begin
-   Trial 2 again and laugh, to finish the session.
+   Trial 2 again and laugh, to finish the session. Music is recognized best on a desktop browser; on some phones the Lab
+   judges by loudness alone.
 4. **Within 2 minutes of finishing, tap "Send a rush" in the Instrument log.** It starts a new session with 29 decoy trainees
    in line ahead of you, and you watch them count down: throttling. Priority appears too, because active trainees are seen
    first. (If you smiled in Trial 2, you get a 10-second calibration period instead.)

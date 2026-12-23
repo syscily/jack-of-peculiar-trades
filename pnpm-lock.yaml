@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@mediapipe/tasks-audio':
-        specifier: 1.5.0
-        version: 1.5.0
+        specifier: 1.1.1
+        version: 1.1.1
       '@mediapipe/tasks-vision':
         specifier: 1.5.0
         version: 1.5.0
@@ -244,8 +244,8 @@ packages:
   '@js-sdsl/ordered-map@4.4.2':
     resolution: {integrity: sha512-iUKgm52T8HOE/makSxjqoWhe95ZJA1/G1sYsGev2JDKUSS14KAgg1LHb+Ba+IPow0xflbnSkOsZcO08C7w1gYw==}
 
-  '@mediapipe/tasks-audio@1.5.0':
-    resolution: {integrity: sha512-/Iyc9Qp+oQi/b0dFjDreBuM2gFbLlcHSeq0PuvkHGc3DTSfMMeuIYxCnFptkszP/BV6V20e7na7/bjYgbLvnrQ==}
+  '@mediapipe/tasks-audio@1.1.1':
+    resolution: {integrity: sha512-y4Zny8Dwo7Cll68c+eq3wwoOylurA/dkeljtxrUnctbsrSf9JJ6H+GbQK/9KIZ2UMU0vJRTghM2+r4dFCNM3LQ==}
 
   '@mediapipe/tasks-vision@1.5.0':
     resolution: {integrity: sha512-xO/MMBsBGxJAdFMWOh4B95tPC4sP1p7qIYL3M3Is69r/h7/Vc0dfYAj4+MQRXQDG8TwwPzflgldiH/2FGrX6EQ==}
@@ -1942,7 +1942,7 @@ snapshots:
 
   '@js-sdsl/ordered-map@4.4.2': {}
 
-  '@mediapipe/tasks-audio@1.5.0': {}
+  '@mediapipe/tasks-audio@1.1.1': {}
 
   '@mediapipe/tasks-vision@1.5.0': {}
 

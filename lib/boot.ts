@@ -12,6 +12,11 @@ export const BOOT_LINES: Record<Instrument, string> = {
   ready: "READY. DO NOT ENJOY YOURSELF.",
 };
 
+/** The ear model can fail, and the trial goes on without it. The page says so. */
+export type Ears = "loading" | "ready" | "unavailable";
+export const EARS_UNAVAILABLE = "EAR MODEL: UNAVAILABLE";
+export const BY_LOUDNESS_ALONE = "Sound check unavailable on this device. The Lab is judging by loudness alone.";
+
 /** Which lamps may be lit. They go in order, except that a trial doesn't wait for the ear model, so neither do they. */
 export function litLamps(done: Instrument[]): Instrument[] {
   const isReady = done.includes("ready");

@@ -23,6 +23,10 @@ export const PRIMITIVES = {
   "Sleep and cancel": "Finish Trial 1. Then wait out the countdown, or begin Trial 2 early.",
 } as const;
 
+/** The way to see "Fail fast" where the ear model isn't available. Loud music would be graded there, but silence never is. */
+export const FAIL_FAST_BY_LOUDNESS =
+  "Stay silent instead of laughing. On this device the Lab can’t recognize music, so it rejects by loudness instead.";
+
 export type Primitive = keyof typeof PRIMITIVES;
 
 /** Something that happened. Never something that would have. */

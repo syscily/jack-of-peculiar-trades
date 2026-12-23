@@ -1,5 +1,5 @@
 import { type CSSProperties, type ReactNode, type Ref, useEffect, useRef, useState } from "react";
-import { type LogEntry, newestFirst, notYetEnacted, PRIMITIVES, TOTAL } from "@/lib/instrument-log";
+import { FAIL_FAST_BY_LOUDNESS, type LogEntry, newestFirst, notYetEnacted, PRIMITIVES, TOTAL } from "@/lib/instrument-log";
 import { readLogSwitch, rememberLogSwitch } from "@/lib/log-switch";
 import { DECOYS } from "@/lib/rush";
 import type { AssessmentResponse } from "@/lib/types";
@@ -14,10 +14,12 @@ type Props = {
   refusal?: string | null;
   /** Left out once the camera and microphone may be used. */
   devices?: "needed" | "denied";
+  /** The ear model isn't available, so music can't be recognized. */
+  isDeaf?: boolean;
 };
 
 /** The Instrument log: what each Inngest primitive did in this session, as it happens. */
-export function UnderTheHood({ progress, isRestored = false, onRush, refusal, devices }: Props) {
+export function UnderTheHood({ progress, isRestored = false, onRush, refusal, devices, isDeaf = false }: Props) {
   const entries = newestFirst(progress?.log ?? []);
   const waiting = notYetEnacted(entries);
   const status = progress?.assessment?.status;
@@ -80,7 +82,7 @@ export function UnderTheHood({ progress, isRestored = false, onRush, refusal, de
                 <li key={primitive}>
                   <span className="pill">{primitive}</span>
                   <div>
-                    <p>{PRIMITIVES[primitive]}</p>
+                    <p>{isDeaf && primitive === "Fail fast" ? FAIL_FAST_BY_LOUDNESS : PRIMITIVES[primitive]}</p>
                     {primitive === "Throttling" && onRush && (
                       <Rush onRush={onRush} refusal={isOn ? refusal : null} devices={devices} />
                     )}

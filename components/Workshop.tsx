@@ -2,9 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { type Frame, roomLoudness } from "@/lib/audio";
-import type { Instrument } from "@/lib/boot";
+import type { Ears, Instrument } from "@/lib/boot";
 import { buzz } from "@/lib/buzz";
-import { listenForLaughter, loadSoundModel } from "@/lib/ears";
+import { listenForLaughter, loadSoundModel, warnIfStillLoading } from "@/lib/ears";
 import { type Face, loadFaceModel } from "@/lib/face";
 import {
   reportLaugh,
@@ -35,6 +35,7 @@ import { Halftime } from "./Halftime";
 import { IntakeDisplay } from "./IntakeDisplay";
 import { LabRecords } from "./LabRecords";
 import { Meter } from "./Meter";
+import { NoEars } from "./NoEars";
 import { ProtocolCard, Targets } from "./ProtocolCard";
 import { Rejection } from "./Rejection";
 import { SampleIntake } from "./SampleIntake";
@@ -69,7 +70,7 @@ export function Workshop() {
   /** The session this page found when it loaded, if any. */
   const [restoredId, setRestoredId] = useState<string | null>(null);
   const [instruments, setInstruments] = useState<Instrument[]>([]);
-  const [canHear, setCanHear] = useState(false);
+  const [ears, setEars] = useState<Ears>("loading");
   /** What's drawn over the camera while it records. */
   const [live, setLive] = useState<{ signs: LiveSigns; face: Face | null; panelWidth: number } | null>(null);
   /** The smile has crossed its threshold in this trial. */
@@ -117,8 +118,8 @@ export function Workshop() {
     void loadFaceModel()
       .catch(ignore)
       .then(loadSoundModel)
-      .then(() => setCanHear(true))
-      .catch(ignore);
+      .then(() => setEars("ready"))
+      .catch(() => setEars("unavailable"));
   }, []);
 
   useEffect(() => {
@@ -222,6 +223,7 @@ export function Workshop() {
       const opened = await openSenses(video.current, isReady);
       senses.current = opened;
       isReady("ready");
+      warnIfStillLoading();
       if (nextTake === 1) {
         isRefused = rush; // until the Lab accepts it. A camera that won't open is not a refusal.
         const started = await startAssessment(readPractice(), rush);
@@ -284,7 +286,7 @@ export function Workshop() {
       if (hasSmiled) buzz(); // not before now: the microphone would have heard it
       setMoment(null);
       const hearing = await listenForLaughter(recording);
-      if (hearing.laughConfidence !== null) setCanHear(true);
+      setEars(hearing.laughConfidence === null ? "unavailable" : "ready");
 
       await stopReporting();
       setEvidence(finalReport(wholeTake, room, hearing));
@@ -455,7 +457,7 @@ export function Workshop() {
                 </div>
               )}
               {phase === "opening" && take === 1 && (
-                <BootPanel done={canHear ? [...instruments, "ear model"] : instruments} />
+                <BootPanel instruments={instruments} ears={ears} />
               )}
               {phase === "laughing" && live && <CameraReadouts {...live} />}
               {phase === "countdown" && <p className="big-number">{secondsLeft}</p>}
@@ -477,6 +479,7 @@ export function Workshop() {
               )}
               {isReviewing && <p className="big-number reviewing">Hm.</p>}
             </div>
+            {ears === "unavailable" && <NoEars />}
           </div>
 
           <div className="controls">
@@ -549,6 +552,7 @@ export function Workshop() {
         onRush={canStart && !awaitsTake2 ? () => record(1, true) : undefined}
         refusal={refusal}
         devices={devices}
+        isDeaf={ears === "unavailable"}
       />
       {isComplete && progress?.listeners["tally-certificates"]?.status !== "failed" && (
         <LabRecords {...records} keptStraightFace={(assessment?.maxSmile ?? 0) < SMILE_THRESHOLD} />

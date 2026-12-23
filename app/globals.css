@@ -631,6 +631,30 @@ code {
   box-shadow: 0 0 14px var(--glow);
 }
 
+/* An empty gray ring: not lit, and not about to be. */
+.lamp.unavailable {
+  background: none;
+  border-color: #8b959d;
+}
+
+.no-ears {
+  display: flex;
+  gap: 0.625rem;
+  align-items: center;
+  font-size: 0.8125rem;
+  color: var(--ink-soft);
+}
+
+.no-ears .lamp {
+  width: 1rem;
+  height: 1rem;
+  border-width: 2px;
+}
+
+.no-ears strong {
+  font: 500 0.75rem var(--mono);
+}
+
 /* One panel for every count: a rush's line, the samples and the Lab's records. */
 .display {
   display: flex;
