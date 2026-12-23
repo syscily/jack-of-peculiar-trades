@@ -27,8 +27,8 @@ code to run them.)
 
 ## Judge's guide: all 12 primitives in about 3 minutes
 
-You need a camera and microphone, and some music to play. Keep an eye on the Instrument log below the trial: it counts the
-primitives in the current session, and starts again with each new one.
+You need a camera and microphone, and some music to play. Keep the Instrument log switched on. It's below the
+trial, counts the primitives in the current session, and starts again with each new one.
 
 1. **Begin Trial 1 and laugh for five seconds with a level mouth.** Durable steps, wait for event, batching, debounce,
    concurrency keys, invoke, agent evals and fan-out all appear in the log.
@@ -167,6 +167,8 @@ The log at the bottom of the page lists what each primitive did in your session,
 primitive, what happened, and the function and step it happened in. Primitives you haven't seen yet are gray, each with a
 way to see it. Failing fast in Trial 1 ends the session. In Trial 2 it doesn't, so one session can show all 12.
 
+- **It has a switch.** Switched off, it still shows the count and the latest primitive. Your browser remembers which way you
+  left it.
 - **Only what happened.** An entry is written inside the step it describes, so it's never a prediction. A retry gets its own
   entry. Running the same attempt twice doesn't.
 - **"Measured" and "Rule" are different.** Under the sentence, "MEASURED woke after 10.0 s" came from a clock. "RULE 2 s of
@@ -524,6 +526,7 @@ It's split this way because:
 | `lib/report-card.ts`, `components/Certificate.tsx` | The letter grades, the progress since last time, and the card itself |
 | `lib/assignment.ts` | Choosing the assignment, and grading take 2 |
 | `lib/instrument-log.ts`, `lib/note-in-log.ts` | Every line the Instrument log can say, and writing one down |
+| `lib/log-switch.ts` | Remembers whether the Instrument log is switched on |
 | `lib/rush.ts` | "Send a rush": its size, its limits and its decoys |
 | `lib/protocol-copy.ts` | The only place that puts the assignment into words |
 | `lib/halftime.ts`, `lib/progress.ts` | The coach's tips and the countdown; whether a newer session replaced this one |

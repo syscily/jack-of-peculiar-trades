@@ -1,5 +1,6 @@
-import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, type Ref, useEffect, useRef, useState } from "react";
 import { type LogEntry, newestFirst, notYetEnacted, PRIMITIVES, TOTAL } from "@/lib/instrument-log";
+import { readLogSwitch, rememberLogSwitch } from "@/lib/log-switch";
 import { DECOYS } from "@/lib/rush";
 import type { AssessmentResponse } from "@/lib/types";
 import { Tick } from "./Digits";
@@ -28,53 +29,80 @@ export function UnderTheHood({ progress, isRestored = false, onRush, refusal, de
   }, [progress]);
   const isNew = !isRestored || hasLoaded.current; // for entries that turn up in this render
 
+  const [isOn, setIsOn] = useState(true);
+  useEffect(() => setIsOn(readLogSwitch()), []); // the server can't know
+  const flip = () => {
+    setIsOn(!isOn);
+    rememberLogSwitch(!isOn);
+  };
+
   return (
     <section id="instrument-log" className="panel" aria-labelledby="hood-heading">
-      <h2 id="hood-heading">Instrument log</h2>
-      {hasNoLog ? (
-        <p>No log was kept for this session.</p>
-      ) : (
-        <>
+      <div className="log-summary">
+        <h2 id="hood-heading">
+          <button type="button" aria-expanded={isOn} aria-controls="log-panel" onClick={flip}>
+            Instrument log
+          </button>
+        </h2>
+        <span className={entries.length > 0 ? "lamp lit" : "lamp"} aria-hidden="true" />
+        {!hasNoLog && (
           <p>
-            Primitives enacted this session:{" "}
-            <strong>
-              {/* The key changes when a restored log loads, so that isn't taken for news. */}
-              <Tick key={isRestored && !progress ? "loading" : "live"}>{`${TOTAL - waiting.length} of ${TOTAL}`}</Tick>
-            </strong>
+            {/* The key changes when a restored log loads, so that isn't taken for news. */}
+            <Tick key={isRestored && !progress ? "loading" : "live"}>{`${TOTAL - waiting.length} of ${TOTAL}`}</Tick>{" "}
+            primitives enacted
+            {entries.length > 0 && (
+              <>
+                {"\u00a0· "}
+                <span className="latest">Latest: {entries[0].primitive}</span>
+              </>
+            )}
           </p>
-          <ol className="log">
-            {entries.map((entry) => (
-              <Entry key={`${entry.at}:${entry.primitive}:${entry.detail}`} entry={entry} isNew={isNew} />
-            ))}
-          </ol>
-          {waiting.length > 0 && (
-            <>
-              <h3>Not yet enacted</h3>
-              <ul className="log not-yet">
-                {waiting.map((primitive) => (
-                  <li key={primitive}>
-                    <span className="pill">{primitive}</span>
-                    <div>
-                      <p>{PRIMITIVES[primitive]}</p>
-                      {primitive === "Throttling" && onRush && <Rush onRush={onRush} refusal={refusal} devices={devices} />}
-                      {primitive === "Throttling" && !onRush && status === "issued" && (
-                        <p>You can send a rush once Trial 2 is over.</p>
-                      )}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-        </>
-      )}
+        )}
+        <span className={isOn ? "log-switch on" : "log-switch"} aria-hidden="true">
+          {isOn ? "On" : "Off"}
+        </span>
+      </div>
+      {!isOn && refusal && <Refusal>{refusal}</Refusal>}
+      {/* Hidden, not taken away, so switching it back on doesn't type everything again. */}
+      <div id="log-panel" hidden={!isOn}>
+        {hasNoLog && <p>No log was kept for this session.</p>}
+        <ol className="log">
+          {entries.map((entry) => (
+            <Entry key={`${entry.at}:${entry.primitive}:${entry.detail}`} entry={entry} isNew={isNew} isShown={isOn} />
+          ))}
+        </ol>
+        {!hasNoLog && waiting.length > 0 && (
+          <>
+            <h3>Not yet enacted</h3>
+            <ul className="log not-yet">
+              {waiting.map((primitive) => (
+                <li key={primitive}>
+                  <span className="pill">{primitive}</span>
+                  <div>
+                    <p>{PRIMITIVES[primitive]}</p>
+                    {primitive === "Throttling" && onRush && (
+                      <Rush onRush={onRush} refusal={isOn ? refusal : null} devices={devices} />
+                    )}
+                    {primitive === "Throttling" && !onRush && status === "issued" && (
+                      <p>You can send a rush once Trial 2 is over.</p>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
     </section>
   );
 }
 
-function Entry({ entry: { at, primitive, line, measured, rule, detail }, isNew }: { entry: LogEntry; isNew: boolean }) {
+type EntryProps = { entry: LogEntry; isNew: boolean; isShown: boolean };
+
+function Entry({ entry: { at, primitive, line, measured, rule, detail }, isNew, isShown }: EntryProps) {
   // Only what it was when it turned up matters. It doesn't type twice.
   const [isTyping, setIsTyping] = useState(isNew);
+  if (isTyping && !isShown) setIsTyping(false); // nobody saw it arrive, so it's simply there when the log is back on
   return (
     <li>
       <time dateTime={at}>{new Date(at).toLocaleTimeString()}</time>
@@ -141,11 +169,15 @@ function Rush({ onRush, refusal, devices }: Pick<Props, "refusal" | "devices"> &
         Sends {DECOYS} decoy trainees ahead of you, then opens a new session for you. You wait about 15 seconds in a real
         line, kept separate from everyone else’s. One rush per browser per hour.
       </p>
-      {refusal && (
-        <p className="error" role="alert" ref={bringIntoView}>
-          <strong>Notice.</strong> {refusal}
-        </p>
-      )}
+      {refusal && <Refusal ref={bringIntoView}>{refusal}</Refusal>}
     </div>
+  );
+}
+
+function Refusal({ children, ref }: { children: string; ref?: Ref<HTMLParagraphElement> }) {
+  return (
+    <p className="error" role="alert" ref={ref}>
+      <strong>Notice.</strong> {children}
+    </p>
   );
 }

@@ -1457,6 +1457,95 @@ code {
   font-size: 1rem;
 }
 
+/* The heading's button covers the whole row. The switch only shows which way it's set. */
+.log-summary {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.panel .log-summary h2 {
+  margin: 0;
+  font-size: 0.875rem;
+  letter-spacing: normal;
+}
+
+.log-summary button {
+  padding: 0;
+  font: 500 0.875rem/1.5 var(--mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.log-summary button::after {
+  content: "";
+  position: absolute;
+  inset: -0.75rem;
+  border-radius: var(--radius);
+}
+
+.log-summary button:focus-visible {
+  outline: none;
+}
+
+.log-summary button:focus-visible::after {
+  outline: 3px solid var(--ink);
+}
+
+.log-summary .lamp {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-width: 2px;
+}
+
+.log-summary .lamp.lit {
+  box-shadow: 0 0 6px var(--glow);
+}
+
+.log-summary p {
+  font-size: 0.9375rem;
+  color: var(--ink-soft);
+}
+
+.latest {
+  white-space: nowrap;
+}
+
+.log-switch {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+  font: 0.75rem/1.5 var(--mono);
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+.log-switch::after {
+  content: "";
+  box-sizing: border-box;
+  width: 2.25rem;
+  height: 1.25rem;
+  background: radial-gradient(circle at 0.5rem 50%, var(--panel) 0.375rem, transparent 0.4375rem) var(--ink-soft);
+  border: 2px solid var(--ink-soft);
+  border-radius: 999px;
+}
+
+.log-switch.on::after {
+  background: radial-gradient(circle at calc(100% - 0.5rem) 50%, var(--panel) 0.375rem, transparent 0.4375rem) var(--laugh);
+  border-color: var(--laugh);
+}
+
+.log-summary ~ * {
+  margin-top: 0.75rem;
+}
+
 .log {
   margin: 0;
   padding: 0;
@@ -1542,6 +1631,11 @@ code {
 }
 
 @media (max-width: 40rem) {
+  .log-summary p {
+    order: 1;
+    width: 100%;
+  }
+
   .log li {
     grid-template-columns: auto 1fr;
   }

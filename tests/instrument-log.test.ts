@@ -189,7 +189,7 @@ describe("the screen", () => {
       { at: at(2), ...say.batched(5) },
     ];
     const text = show({ log });
-    expect(text).toContain("Primitives enacted this session: 2 of 12");
+    expect(text).toContain("2 of 12 primitives enacted · Latest: Batching");
     const [enacted, notYet] = text.split("Not yet enacted");
     const places = ["Filed 2 readings", "Filed 5 readings", "One clerk"].map((words) => enacted.indexOf(words));
     expect(places).toEqual(places.toSorted((a, b) => a - b));
