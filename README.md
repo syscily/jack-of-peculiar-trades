@@ -98,7 +98,7 @@ Each one does a job for the one laugh being graded. The functions are in `innges
 | Durable steps | A finished step's result is saved, so a retry skips it and resumes at the first unfinished one. A step can run more than once, so every side effect is safe to repeat | `step.run` and `retries` in `grade-laugh.ts`; see [Durable steps, in full](#durable-steps-in-full) |
 | Wait for event | The run pauses until your laugh arrives, or 60 seconds pass and the panel goes home | `wait-for-evidence` in `grade-laugh.ts` |
 | Fail fast | `NonRetriableError` stops a take that can never be graded: a sound that isn't laughter, silence, no face for most of it, or missing or broken data. `onFailure` then tells you why | `check-evidence` in `grade-laugh.ts`; the rules are in `lib/ungradeable.ts`; see [Fail fast, in full](#fail-fast-in-full) |
-| Invoke | `grade-laugh` calls `panel-chair` for the verdict and waits for the answer. The chair has its own retries, so a stumble never regrades the laugh | `ask-panel-chair` in `grade-laugh.ts` |
+| Invoke | `grade-laugh` hands the verdict to `panel-chair`, a function of its own, and waits up to 30 seconds for the answer. If the chair fails or takes too long, the marks stand without it | `ask-panel-chair` in `grade-laugh.ts`; `panel-chair.ts`; see [Invoke, in full](#invoke-in-full) |
 | Agent evals | Scores each take, and tests which of two coaching strategies gets more hits in take 2 | `step.score` and `choose-coaching` in `grade-laugh.ts`; the deferred scorer in `score-take-2.ts`; see [Agent evals, in full](#agent-evals-in-full) |
 | Throttling | About 20 new assessments a minute may start, which caps how fast the app writes to storage. In a rush, people wait in line for up to a minute | `throttle` and `timeouts` in `seat-apprentice.ts`; see [Throttling, in full](#throttling-in-full) |
 | Priority | Smiled last time? Your next run is held for 10 seconds while the page shows some advice (`-10`). Practicing? You go ahead of the line when the panel is busy (`+60`). It's worked out from the event that starts the run | `priority` in `seat-apprentice.ts`; see [Priority, in full](#priority-in-full) |
@@ -149,6 +149,32 @@ A flaky save is worth retrying. A recording of music is not. So there are two ki
   which attempt it's on.
 
 Never laughing at all isn't a failure. The wait times out, and the run ends normally.
+
+## Invoke, in full
+
+`grade-laugh` does the measuring and the marks. Then it calls `panel-chair` with two numbers, how sure it is of the laugh
+and the biggest smile, and gets one sentence back: the verdict on your certificate.
+
+- **Its own function, its own retries.** The chair gets 3 attempts (`retries: 2`). However often it stumbles, the grading
+  never runs again. You could swap in another writer without touching `grade-laugh`.
+- **A timeout.** `timeout: "30s"` is the longest `grade-laugh` waits. The page gives up on the panel 45 seconds after
+  your laugh is handed over, so 30 leaves time for the steps before and after.
+- **A fallback.** `step.invoke` throws if the chair runs out of attempts, or out of time. `grade-laugh` catches that and
+  the certificate says "The chair was unavailable. The marks stand." Your score is the same either way.
+
+Inngest waits longer before each retry, so the 30 seconds may run out before the third attempt. A timeout only stops the
+waiting: the chair's run carries on by itself, and nobody reads its verdict.
+
+### Watch the chair fall over
+
+With the Dev Server running:
+
+```sh
+FLAKY_CHAIR=1 pnpm dev   # instead of pnpm dev
+```
+
+Laugh as usual. "Under the hood" shows the chair's attempts, and after 30 seconds, "Chair unavailable: the marks
+stand." This only works in `pnpm dev`: production builds ignore it.
 
 ## Agent evals, in full
 
@@ -301,6 +327,7 @@ Vercel runs the app, Inngest Cloud runs the workflow, and Upstash Redis remember
 | `INNGEST_EVENT_KEY`, `INNGEST_SIGNING_KEY` | Set by Inngest's Vercel integration |
 | `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Set when you connect Upstash Redis in Vercel (`UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` also work) |
 | `EVIDENCE_TIMEOUT` | Optional. How long the panel waits for a laugh; the default is `60s` |
+| `FLAKY_CHAIR` | For `pnpm dev` only. Set it to `1` and the chair always fails |
 | `SLOW_CLERK_MS` | Optional, for local use. Slows each update down, so you can watch the clerk |
 | `ATTEMPT_TIMEOUT` | Optional. How long the scorer waits for take 2; the default is `2m`. The page stops watching after five minutes |
 

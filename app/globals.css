@@ -428,6 +428,20 @@ code {
   border-top: 1px solid var(--rule);
 }
 
+.steps li:has(> .invoked) {
+  flex-wrap: wrap;
+}
+
+.steps li:has(> .invoked) > div:first-child {
+  flex: 1;
+}
+
+.steps .invoked {
+  flex-basis: 100%;
+  padding-left: 1rem;
+  border-left: 2px solid var(--rule);
+}
+
 .steps p {
   margin: 0;
   font-size: 1rem;
@@ -439,27 +453,28 @@ code {
   font-variant: small-caps;
 }
 
-[data-status="running"] .step-status,
-[data-status="waiting"] .step-status,
-[data-status="sleeping"] .step-status,
-[data-status="held"] .step-status,
-[data-status="retrying"] .step-status {
+[data-status="running"] > .step-status,
+[data-status="waiting"] > .step-status,
+[data-status="sleeping"] > .step-status,
+[data-status="held"] > .step-status,
+[data-status="retrying"] > .step-status,
+[data-status="unavailable"] > .step-status {
   color: var(--brass);
   font-weight: 700;
 }
 
-[data-status="completed"] .step-status,
-[data-status="settled"] .step-status,
-[data-status="done"] .step-status,
-[data-status="opened"] .step-status,
-[data-status="batched"] .step-status,
-[data-status="woke up"] .step-status {
+[data-status="completed"] > .step-status,
+[data-status="settled"] > .step-status,
+[data-status="done"] > .step-status,
+[data-status="opened"] > .step-status,
+[data-status="batched"] > .step-status,
+[data-status="woke up"] > .step-status {
   color: var(--ok);
 }
 
-[data-status="failed"] .step-status,
-[data-status="failed fast"] .step-status,
-[data-status="timed out"] .step-status {
+[data-status="failed"] > .step-status,
+[data-status="failed fast"] > .step-status,
+[data-status="timed out"] > .step-status {
   color: var(--oxblood);
   font-weight: 700;
 }

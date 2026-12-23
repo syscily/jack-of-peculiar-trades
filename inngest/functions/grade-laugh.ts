@@ -7,6 +7,7 @@ import { biggestSmile, SMILE_THRESHOLD, smileTime } from "@/lib/smile";
 import { saveAssessment, saveStepStatus } from "@/lib/store";
 import { explainDismissal, whyUngradeable } from "@/lib/ungradeable";
 import { faultIn, parseEvidence, readEvidence } from "@/lib/validate";
+import { CHAIR_UNAVAILABLE } from "@/lib/verdict";
 import { inngest } from "../client";
 import { assessmentOpened, assessmentStarted, certificateIssued, evidenceSubmitted } from "../events";
 import { panelChair } from "./panel-chair";
@@ -114,14 +115,21 @@ export const gradeLaugh = inngest.createFunction(
     await step.score("record-absurd-advice", { name: "absurd-advice", value: event.data.smiledLastTime === true });
 
     // Invoke: calls another function like a colleague, and pauses here until it returns the verdict.
-    const verdict = await step.invoke("ask-panel-chair", {
-      function: panelChair,
-      data: { assessmentId, laughCertainty: strength, maxSmile },
-    });
+    let verdict = CHAIR_UNAVAILABLE;
+    try {
+      verdict = await step.invoke("ask-panel-chair", {
+        function: panelChair,
+        data: { assessmentId, laughCertainty: strength, maxSmile },
+        timeout: "30s", // Wait at most 30s for the chair; the page gives up at 45.
+      });
+    } catch {
+      // The chair ran out of retries, or of time. The marks are already in, so they stand without it.
+    }
+    const chairStatus = verdict === CHAIR_UNAVAILABLE ? "unavailable" : "completed";
 
     const assignBy = (strategy: Strategy) =>
       step.run("choose-assignment", async () => {
-        await saveStepStatus(assessmentId, "ask-panel-chair", "completed");
+        await saveStepStatus(assessmentId, "ask-panel-chair", chairStatus);
         await saveStepStatus(assessmentId, "choose-coaching", "completed");
         return showStep(assessmentId, "choose-assignment", tries, async () => {
           const result = chooseAssignment(strategy, laugh);

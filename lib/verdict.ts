@@ -1,5 +1,8 @@
 import { SMILE_THRESHOLD } from "./smile";
 
+/** Stands in for the verdict when the chair fails or takes too long. */
+export const CHAIR_UNAVAILABLE = "The chair was unavailable. The marks stand.";
+
 /** The panel's verdict on take 1, from a template. */
 export function writeVerdict({ laughCertainty, maxSmile }: { laughCertainty: number; maxSmile: number }): string {
   if (maxSmile >= SMILE_THRESHOLD) {

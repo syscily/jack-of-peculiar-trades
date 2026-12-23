@@ -51,7 +51,7 @@ export type Timeline = {
 
 export type AssessmentStatus = "waiting" | "grading" | "issued" | "dismissed";
 
-export type StepStatus = "running" | "waiting" | "completed" | "retrying" | "failed" | "failed fast" | "timed out";
+export type StepStatus = "running" | "waiting" | "completed" | "retrying" | "failed" | "failed fast" | "timed out" | "unavailable";
 
 /** Everything the guild has written down about one assessment. */
 export type Assessment = {

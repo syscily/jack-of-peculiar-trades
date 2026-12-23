@@ -1,9 +1,12 @@
 import { attemptsNote, debounceStatus, priorityStatus, retakeStatus, tallyStatus, timelineStatus, wasReplaced } from "@/lib/progress";
 import type { AssessmentResponse } from "@/lib/types";
 
-type Step = { id: string; primitive: string; about: string };
+type Step = { id: string; primitive: string; about: string; invokes?: { name: string; steps: Step[] } };
 
-/** The steps of inngest/functions/grade-laugh.ts, in order. */
+/** The steps of inngest/functions/panel-chair.ts. */
+const PANEL_CHAIR: Step[] = [{ id: "write-verdict", primitive: "Durable step", about: "Finds the words." }];
+
+/** And of inngest/functions/grade-laugh.ts, in order. */
 const GRADE_LAUGH: Step[] = [
   { id: "open-assessment", primitive: "Durable step", about: "Opens your file, and tells the page to begin." },
   { id: "wait-for-evidence", primitive: "Wait for event", about: "Pauses until your laugh arrives." },
@@ -11,16 +14,16 @@ const GRADE_LAUGH: Step[] = [
   { id: "measure-laugh", primitive: "Durable step", about: "How sure are we that it was a laugh?" },
   { id: "measure-smile", primitive: "Durable step", about: "Finds your biggest smile, and when." },
   { id: "score-deadpan", primitive: "Agent evals", about: "70 points for the face, 30 for the laugh. Scored in Inngest." },
-  { id: "ask-panel-chair", primitive: "Invoke", about: "Calls a second function, and waits for its verdict." },
+  {
+    id: "ask-panel-chair",
+    primitive: "Invoke",
+    about: "Calls a second function, and waits up to 30 seconds for its verdict.",
+    invokes: { name: "panel-chair", steps: PANEL_CHAIR },
+  },
   { id: "choose-coaching", primitive: "Agent evals", about: "An experiment: ask for the opposite, or for more?" },
   { id: "choose-assignment", primitive: "Durable step", about: "Finds your most extreme trait and sets take 2." },
   { id: "issue-certificate", primitive: "Durable step", about: "Signs and seals the result." },
   { id: "announce-certificate", primitive: "Fan-out", about: "certificate.issued → schedule-retake, tally-certificates." },
-];
-
-/** And of inngest/functions/panel-chair.ts. */
-const PANEL_CHAIR: Step[] = [
-  { id: "write-verdict", primitive: "Durable step", about: "Finds the words." },
 ];
 
 /** And of inngest/functions/score-take-2.ts. */
@@ -78,10 +81,6 @@ export function UnderTheHood({ progress, isReporting, advice }: Props) {
       </p>
       <OneStep id="save-timeline" status={timeline.status} about={`Batching. ${timeline.about}`} />
       <p className="next-function">
-        <code>grade-laugh</code> asks this one for the verdict: <code>panel-chair</code>.
-      </p>
-      <StepList steps={PANEL_CHAIR} progress={progress} />
-      <p className="next-function">
         One <code>certificate.issued</code> event starts both of the next two. Each runs, and retries, on its own.
       </p>
       <p>
@@ -119,15 +118,17 @@ function OneStep({ id, status, about }: { id: string; status: string; about: str
   );
 }
 
-function StepList({ steps, progress }: { steps: Step[]; progress: AssessmentResponse | null }) {
+type StepListProps = { steps: Step[]; progress: AssessmentResponse | null; isInvoked?: boolean };
+
+function StepList({ steps, progress, isInvoked = false }: StepListProps) {
   const replaced = wasReplaced(progress?.assessment);
   const isOver = replaced || progress?.assessment?.status === "dismissed" || progress?.steps["wait-for-attempt"] === "timed out";
   return (
     <ol className="steps">
-      {steps.map(({ id, primitive, about }) => {
+      {steps.map(({ id, primitive, about, invokes }) => {
         const saved = progress?.steps[id] ?? announced(id, progress) ?? (isOver ? "skipped" : "not started");
         const status = replaced && (saved === "waiting" || saved === "running") ? "cancelled" : saved;
-        const note = attemptsNote(progress?.steps[id], progress?.attempts[id]);
+        const note = attemptsNote(progress?.steps[id], progress?.attempts[id], isInvoked);
         const isFailure = status === "failed" || status === "failed fast";
         return (
           <li key={id} data-status={status}>
@@ -143,6 +144,14 @@ function StepList({ steps, progress }: { steps: Step[]; progress: AssessmentResp
               )}
             </div>
             <span className="step-status">{status}</span>
+            {invokes && (
+              <div className="invoked">
+                <p>
+                  Its own run, with its own retries: <code>{invokes.name}</code>
+                </p>
+                <StepList steps={invokes.steps} progress={progress} isInvoked />
+              </div>
+            )}
           </li>
         );
       })}

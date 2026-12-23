@@ -4,13 +4,15 @@ type Progress = Pick<AssessmentResponse, "assessment" | "listeners">;
 
 export type ListenerStatus = { status: string; about: string };
 
-/** How many attempts a step took, if there's something to tell. Most work the first time. */
-export function attemptsNote(status: StepStatus | undefined, attempts = 1): string | null {
+/** How many attempts a step took. Most work the first time, which is only worth saying if it's asked for. */
+export function attemptsNote(status: StepStatus | undefined, attempts = 1, evenIfOne = false): string | null {
+  if (!status) return null;
   const count = `${attempts} attempt${attempts === 1 ? "" : "s"}`;
   if (status === "failed fast") return `Failed fast: ${count}, no ${attempts === 1 ? "" : "more "}retries.`;
   if (status === "failed") return `Gave up after ${count}.`;
   if (status === "retrying") return `Stumbled on attempt ${attempts}, so it's trying again.`;
-  if (attempts === 1) return null;
+  if (status === "unavailable") return "Chair unavailable: the marks stand.";
+  if (attempts === 1 && !evenIfOne) return null;
   return status === "running" ? `On attempt ${attempts}.` : `Took ${count}.`;
 }
 

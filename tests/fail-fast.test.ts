@@ -126,5 +126,7 @@ it("says how many attempts a step took, unless it simply worked", () => {
   expect(attemptsNote("completed", 2)).toBe("Took 2 attempts.");
   expect(attemptsNote("failed", 5)).toBe("Gave up after 5 attempts.");
   expect(attemptsNote("completed", 1)).toBeNull();
-  expect(attemptsNote(undefined)).toBeNull();
+  expect(attemptsNote("completed", 1, true)).toBe("Took 1 attempt.");
+  expect(attemptsNote("unavailable")).toBe("Chair unavailable: the marks stand.");
+  expect(attemptsNote(undefined, 1, true)).toBeNull();
 });
