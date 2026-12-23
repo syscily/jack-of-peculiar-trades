@@ -74,9 +74,9 @@ export async function saveStepStatus(assessmentId: string, stepId: string, statu
 }
 
 /** For Inngest functions only: they take turns. Adds a whole batch in one write. */
-export async function saveReadings(assessmentId: string, batch: Reading[]): Promise<void> {
+export async function saveReadings(assessmentId: string, runId: string, batch: Reading[]): Promise<void> {
   await updateFile(assessmentId, ({ assessment }) => ({
-    assessment: { timeline: addToTimeline(assessment.timeline, batch) },
+    assessment: { timeline: addToTimeline(assessment.timeline, runId, batch) },
   }));
 }
 
@@ -111,21 +111,25 @@ export async function getFile(assessmentId: string): Promise<FileAndNotes> {
   };
 }
 
-/** Counts one certificate, atomically, so certificates needn't take turns. The count is kept for good. */
-export async function countCertificate(keptStraightFace: boolean): Promise<Tally> {
-  const straight = keptStraightFace ? 1 : 0;
-  if (redis) {
-    const [laughs, straightFaces] = await redis
-      .pipeline()
-      .hincrby("tally", "laughs", 1)
-      .hincrby("tally", "straightFaces", straight)
-      .exec<[number, number]>();
-    return { laughs, straightFaces };
-  }
-  const { laughs, straightFaces } = (memory().get("tally") as Tally | undefined) ?? { laughs: 0, straightFaces: 0 };
-  const tally = { laughs: laughs + 1, straightFaces: straightFaces + straight };
-  memory().set("tally", tally);
-  return tally;
+const GRADED = "tally:graded";
+const KEPT_STRAIGHT_FACE = "tally:kept-straight-face";
+
+/** Counts one certificate, by its id, so counting it again changes nothing. The count is kept for good. */
+export async function countCertificate(assessmentId: string, keptStraightFace: boolean): Promise<Tally> {
+  const laughs = await addToSet(GRADED, assessmentId);
+  const straightFaces = await (keptStraightFace ? addToSet(KEPT_STRAIGHT_FACE, assessmentId) : sizeOfSet(KEPT_STRAIGHT_FACE));
+  return { laughs, straightFaces };
+}
+
+/** Returns how many different ids the set now holds. */
+async function addToSet(key: string, id: string): Promise<number> {
+  if (redis) await redis.sadd(key, id);
+  else memory().set(key, new Set(memory().get(key) as Set<string> | undefined).add(id));
+  return sizeOfSet(key);
+}
+
+async function sizeOfSet(key: string): Promise<number> {
+  return redis ? redis.scard(key) : ((memory().get(key) as Set<string> | undefined)?.size ?? 0);
 }
 
 /** Notes that this apprentice has begun an assessment, and returns the id of their last one, if any. */

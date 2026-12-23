@@ -45,6 +45,8 @@ export type Timeline = {
   /** How many reports it took, and how many writes. Batching keeps the second number small. */
   received: number;
   writes: number;
+  /** The runs already saved, so a repeat adds nothing. */
+  savedRuns: string[];
 };
 
 export type AssessmentStatus = "waiting" | "grading" | "issued" | "dismissed";

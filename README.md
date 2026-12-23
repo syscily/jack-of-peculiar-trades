@@ -95,7 +95,7 @@ Each one does a job for the one laugh being graded. The functions are in `innges
 
 | Primitive | What it does here | Where |
 | --- | --- | --- |
-| Durable steps | Each step's result is saved, so a retry never regrades finished work | `grade-laugh.ts` |
+| Durable steps | A finished step's result is saved, so a retry skips it and resumes at the first unfinished one. A step can run more than once, so every side effect is safe to repeat | `step.run` and `retries` in `grade-laugh.ts`; see [Durable steps, in full](#durable-steps-in-full) |
 | Wait for event | The run pauses until your laugh arrives, or 60 seconds pass and the panel goes home | `wait-for-evidence` in `grade-laugh.ts` |
 | Fail fast | `NonRetriableError` stops a take that can never be graded: a sound that isn't laughter, silence, no face for most of it, or missing or broken data. Retrying would only hear the same music again. `onFailure` then tells you why | `check-evidence` in `grade-laugh.ts`; the rules are in `lib/scoring.ts` |
 | Invoke | `grade-laugh` calls `panel-chair` for the verdict and waits for the answer. The chair has its own retries, so a stumble never regrades the laugh | `ask-panel-chair` in `grade-laugh.ts` |
@@ -107,6 +107,29 @@ Each one does a job for the one laugh being graded. The functions are in `innges
 | Concurrency keys | One clerk per assessment file: only one step at a time, from any function, touches a given assessment. Different assessments run in parallel | `concurrency` in `grade-laugh.ts`, `panel-chair.ts`, `record-laugh-timeline.ts`, `schedule-retake.ts` and `score-take-2.ts`; see [Concurrency keys, in full](#concurrency-keys-in-full) |
 | Fan-out | One `certificate.issued` event starts two functions, halftime and the tally. Each runs and retries on its own | `announce-certificate` in `grade-laugh.ts` starts `schedule-retake.ts` and `tally-certificates.ts`; see [Fan-out, in full](#fan-out-in-full) |
 | Sleep and cancel | Halftime. After your certificate, `schedule-retake` stores a wake time 10 seconds away and uses `sleepUntil` to pause until then, so a refresh rejoins the same countdown. "I'm ready now" cancels it (`match` on the assessment), and so does starting over (`if` on the apprentice). Starting over also cancels a grading run you abandoned, and gives up your old place in line | `sleepUntil` and `cancelOn` in `schedule-retake.ts`; `cancelOn` in `grade-laugh.ts` and `seat-apprentice.ts` |
+
+## Durable steps, in full
+
+- **Finished steps are saved.** If `issue-certificate` fails, the laugh isn't measured again: the retry skips every
+  finished step and resumes at the first unfinished one. Each step gets one try and up to four retries (`retries: 4`).
+- **A step can still run more than once.** It might do its work and then lose the connection before Inngest hears about
+  it. Inngest can't tell, so it runs the step again.
+
+So every side effect has to be safe to repeat. The tally is the clearest example. "Add one" would count a repeated
+certificate twice, so it's a set of assessment ids instead: adding the same id again changes nothing, and the count is
+the size of the set.
+
+| Side effect | Why it's safe to repeat |
+| --- | --- |
+| `count-certificate` | Adds the assessment's id to a set, and a set holds each id once |
+| Saving to the assessment file (every step that shows its progress) | Sets fields to a value, and never adds to one |
+| `save-timeline` | The timeline remembers which runs it has saved, and skips a repeat |
+| `note-wake-time`, `pick-halftime-speech` | The time and the speech may change, but the last one saved is the one that's used |
+| `open-the-door`, `announce-certificate` | The events have an `id`, and Inngest ignores one it has already seen in the last 24 hours |
+| `submit-final-take` | The panel waits for one such event, and nothing is listening for a second |
+| `step.score`, and the scorer's `hit-target` | A score is set by name, so a repeat replaces it with the same value |
+| `defer` | Inngest keeps one per name in each run |
+| `ask-panel-chair` | The chair only writes a verdict, and the same marks always get the same one |
 
 ## Agent evals, in full
 
@@ -128,10 +151,10 @@ door, `seat-apprentice`, covers almost the whole app. The exceptions are a note 
 asking for news while in line.
 
 - **The math.** One full assessment makes 39 updates, at 2 commands each (`GET` and `SET`), and the page checks on it
-  about 55 times, at 1 command each (`MGET`). The tally adds 3. That's about 135 commands. At 20 starts a minute,
-  it's 2,700 commands a minute, or 45 a second. Upstash allows 10,000 a second.
-- **What it can't do.** Upstash's free plan also allows 500,000 commands a month, which is about 3,700 assessments. The
-  throttle slows a rush down, but a nonstop one would still use that up in just over three hours.
+  about 55 times, at 1 command each (`MGET`). The tally adds 5. That's about 140 commands. At 20 starts a minute,
+  it's 2,800 commands a minute, or 47 a second. Upstash allows 10,000 a second.
+- **What it can't do.** Upstash's free plan also allows 500,000 commands a month, which is about 3,600 assessments. The
+  throttle slows a rush down, but a nonstop one would still use that up in about three hours.
 - **`burst: 5`** lets a few more start at once, so a small crowd doesn't have to line up. In a rush, 25 start together
   and then one every 3 seconds: we measured 44 in the first minute, still under 100 commands a second.
 - **`timeouts.start`** cancels a run that has waited in line for 60 seconds, instead of grading someone who has left.
@@ -206,8 +229,8 @@ changes go missing: we lost a countdown in one assessment and take 2 in the othe
 ## Fan-out, in full
 
 One `certificate.issued` event starts two functions: `schedule-retake` runs halftime, and `tally-certificates` keeps the
-guild's running count. `grade-laugh` sends it once, in its `announce-certificate` step, whose result is saved, so a retry
-never sends it again.
+guild's running count. `grade-laugh` sends it in its `announce-certificate` step. The event has an `id`,
+so if that step repeats, the two still start only once.
 
 It's split this way because:
 

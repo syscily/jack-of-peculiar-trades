@@ -24,8 +24,9 @@ export function latestReading({ frames, smileTimeline }: Take, elapsedMs: number
   };
 }
 
-/** Adds a batch of readings, which may arrive late, out of order or twice. */
-export function addToTimeline(timeline: Timeline | undefined, batch: Reading[]): Timeline {
+/** Adds one run's batch of readings, which may arrive late, out of order or twice. */
+export function addToTimeline(timeline: Timeline | undefined, runId: string, batch: Reading[]): Timeline {
+  if (timeline?.savedRuns?.includes(runId)) return timeline;
   const byTime = new Map((timeline?.readings ?? []).map((reading) => [reading.elapsedMs, reading]));
   for (const reading of batch) {
     if (!byTime.has(reading.elapsedMs)) byTime.set(reading.elapsedMs, reading);
@@ -34,6 +35,7 @@ export function addToTimeline(timeline: Timeline | undefined, batch: Reading[]):
     readings: [...byTime.values()].sort((a, b) => a.elapsedMs - b.elapsedMs).slice(0, MOST_READINGS),
     received: (timeline?.received ?? 0) + batch.length,
     writes: (timeline?.writes ?? 0) + 1,
+    savedRuns: [...(timeline?.savedRuns ?? []), runId],
   };
 }
 

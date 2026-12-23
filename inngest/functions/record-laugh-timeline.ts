@@ -12,9 +12,9 @@ export const recordLaughTimeline = inngest.createFunction(
     batchEvents: { maxSize: 5, timeout: "5s", key: "event.data.assessmentId" },
     concurrency: { scope: "env", key: "event.data.assessmentId", limit: 1 },
   },
-  async ({ events, step }) => {
+  async ({ events, step, runId }) => {
     const { assessmentId } = events[0].data; // the key means they all share one
     const readings = events.flatMap(({ data }) => readReading(data.reading) ?? []);
-    await step.run("save-timeline", () => saveReadings(assessmentId, readings));
+    await step.run("save-timeline", () => saveReadings(assessmentId, runId, readings));
   },
 );

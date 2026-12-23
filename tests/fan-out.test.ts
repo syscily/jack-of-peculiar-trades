@@ -15,10 +15,21 @@ it("one certificate starts exactly two functions", () => {
   expect(startedBy(certificateIssued)).toEqual([scheduleRetake, tallyCertificates]);
 });
 
-it("the tally counts every laugh, and the straight faces among them", async () => {
-  const before = await countCertificate(false);
-  expect(await countCertificate(true)).toEqual({ laughs: before.laughs + 1, straightFaces: before.straightFaces + 1 });
-  expect(await countCertificate(false)).toEqual({ laughs: before.laughs + 2, straightFaces: before.straightFaces + 1 });
+describe("the tally", () => {
+  const newId = () => crypto.randomUUID();
+
+  it("counts every laugh, and the straight faces among them", async () => {
+    const before = await countCertificate(newId(), false);
+    expect(await countCertificate(newId(), true)).toEqual({ laughs: before.laughs + 1, straightFaces: before.straightFaces + 1 });
+    expect(await countCertificate(newId(), false)).toEqual({ laughs: before.laughs + 2, straightFaces: before.straightFaces + 1 });
+  });
+
+  it.each([true, false])("counts an assessment once, however often the step runs (straight face: %s)", async (kept) => {
+    const id = newId();
+    const once = await countCertificate(id, kept);
+    expect(await countCertificate(id, kept)).toEqual(once);
+    expect(await countCertificate(id, kept)).toEqual(once);
+  });
 });
 
 describe("reportListener", () => {

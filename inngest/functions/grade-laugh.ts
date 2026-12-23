@@ -15,6 +15,7 @@ export const gradeLaugh = inngest.createFunction(
   {
     id: "grade-laugh",
     triggers: [assessmentOpened],
+    retries: 4, // Each step retries on its own; finished steps are skipped.
     concurrency: { scope: "env", key: "event.data.assessmentId", limit: 1 }, // one clerk per assessment file
     // Cancel: starting again abandons the last attempt. The second condition keeps a run from cancelling itself.
     cancelOn: [
@@ -139,14 +140,17 @@ export const gradeLaugh = inngest.createFunction(
     // Fan-out: this one event starts both schedule-retake and tally-certificates.
     await step.sendEvent(
       "announce-certificate",
-      certificateIssued.create({
-        assessmentId,
-        apprenticeId,
-        deadpanScore: score,
-        verdict,
-        keptStraightFace: maxSmile < SMILE_THRESHOLD,
-        direction: directionOf(assignment),
-      }),
+      certificateIssued.create(
+        {
+          assessmentId,
+          apprenticeId,
+          deadpanScore: score,
+          verdict,
+          keptStraightFace: maxSmile < SMILE_THRESHOLD,
+          direction: directionOf(assignment),
+        },
+        { id: `certificate-${assessmentId}` }, // sent twice, it still starts them once
+      ),
     );
 
     // Starts when this run ends. Its score is credited to this run and to the strategy it was given.

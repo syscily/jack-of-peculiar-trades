@@ -18,19 +18,24 @@ describe("addToTimeline", () => {
   it("joins two batches, whichever lands first", () => {
     const early = [1000, 2000, 3000].map((ms) => reading(ms));
     const late = [4000, 5000].map((ms) => reading(ms));
-    const timeline = addToTimeline(addToTimeline(undefined, late), early);
+    const timeline = addToTimeline(addToTimeline(undefined, "run 1", late), "run 2", early);
     expect(times(timeline.readings)).toEqual([1000, 2000, 3000, 4000, 5000]);
     expect(timeline).toMatchObject({ received: 5, writes: 2 });
   });
 
   it("sorts a batch that arrives out of order", () => {
-    expect(times(addToTimeline(undefined, [reading(3000), reading(1000), reading(2000)]).readings)).toEqual([1000, 2000, 3000]);
+    expect(times(addToTimeline(undefined, "run 1", [reading(3000), reading(1000), reading(2000)]).readings)).toEqual([1000, 2000, 3000]);
   });
 
   it("ignores a second reading for the same moment", () => {
-    const first = addToTimeline(undefined, [reading(1000), reading(5000)]);
-    const { readings } = addToTimeline(first, [{ ...reading(5000), laugh: 1 }]);
+    const first = addToTimeline(undefined, "run 1", [reading(1000), reading(5000)]);
+    const { readings } = addToTimeline(first, "run 2", [{ ...reading(5000), laugh: 1 }]);
     expect(readings).toEqual([reading(1000), reading(5000)]);
+  });
+
+  it("changes nothing when a run saves its batch again", () => {
+    const once = addToTimeline(undefined, "run 1", [reading(1000), reading(2000)]);
+    expect(addToTimeline(once, "run 1", [reading(1000), reading(2000)])).toEqual(once);
   });
 });
 
