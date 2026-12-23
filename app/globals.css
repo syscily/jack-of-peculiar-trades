@@ -129,7 +129,7 @@ code {
 .panel,
 .trial,
 .board-notes,
-.countdown,
+.protocol,
 .calibration {
   background: var(--panel);
   border: 1px solid var(--rule);
@@ -149,8 +149,7 @@ code {
   gap: 0.5rem 1.25rem;
 }
 
-.bench,
-.protocol {
+.bench {
   display: grid;
   gap: 1.25rem;
   align-items: start;
@@ -264,15 +263,14 @@ code {
   border-radius: 2px;
 }
 
-/* Between trials the camera is off and there is nothing to read. Calibration takes the camera's place. */
-.calibration + .viewport,
-.at-rest .viewport,
-.at-rest .readings {
+/* Calibration takes the camera's place. */
+.calibration + .viewport {
   display: none;
 }
 
-/* The results replace the recorder. Its status stays for screen readers, which announce it. */
-.complete {
+/* Between trials, and once there are results, the recorder is put away. Its status stays for screen readers. */
+.complete,
+.at-rest {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -280,10 +278,10 @@ code {
   clip-path: inset(50%);
 }
 
-.complete .stage-head,
-.complete .protocol,
+.complete > :not(.bench),
 .complete .bench > .camera,
-.complete .controls > :not(.status) {
+.at-rest.bench > .camera,
+:is(.complete, .at-rest) .controls > :not(.status) {
   display: none;
 }
 
@@ -417,43 +415,58 @@ code {
 
 /* --- The protocol adjustment, and the countdown to Trial 2 --- */
 
-.adjustment {
+.protocol {
+  display: grid;
+  overflow: hidden;
+}
+
+.adjustment,
+.reminder {
   display: grid;
   gap: 1.125rem;
+  min-width: 0;
+}
+
+.adjustment {
+  padding: 1.25rem;
+}
+
+.adjustment .eyebrow {
+  color: var(--laugh);
+}
+
+.adjustment h2 {
+  font-size: 2rem;
 }
 
 .assignment {
   font-size: 1.0625rem;
 }
 
-.adjustment .card {
-  padding: 1.25rem;
-}
-
-.measure {
-  display: flex;
-  justify-content: space-between;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: var(--ink-soft);
-}
-
-.measure span {
-  font-family: var(--mono);
-  font-weight: 400;
-}
-
 .targets {
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0.25rem 1rem;
+  align-items: baseline;
+  gap: 0.25rem 1.5rem;
   font-family: var(--mono);
   font-size: 0.9375rem;
+  color: var(--ink-soft);
 }
 
 .target {
   color: var(--laugh);
+}
+
+.targets strong {
+  margin-left: 0.25rem;
+  font-size: 2.25rem;
+  font-weight: 500;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.reminder strong {
+  font-size: 1.25rem;
 }
 
 /* From Trial 1 (hollow) to the target (solid). It shows which way, not how far. */
@@ -464,13 +477,9 @@ code {
   height: 56px;
 }
 
-.lowers .gauge {
+.gauge.lowers {
   --from: 60%;
   --to: 30%;
-}
-
-.lowers .targets {
-  flex-direction: row-reverse;
 }
 
 .gauge::before,
@@ -527,10 +536,6 @@ code {
   background: currentcolor;
 }
 
-.halftime {
-  display: contents;
-}
-
 .technician {
   padding: 1.125rem 1.25rem;
   background: #eef3f8;
@@ -550,9 +555,12 @@ code {
 
 .countdown {
   display: grid;
+  align-content: center;
   gap: 0.875rem;
-  padding: 1.75rem 1.5rem;
+  padding: 1.25rem;
   text-align: center;
+  background: var(--tint);
+  border-top: 1px solid var(--rule);
 }
 
 .halftime-count {
@@ -564,7 +572,7 @@ code {
 .halftime-count .readout {
   display: block;
   margin-top: 0.5rem;
-  font-size: 5.5rem;
+  font-size: 3.5rem;
   font-weight: 500;
   line-height: 1;
   letter-spacing: -0.03em;
@@ -583,6 +591,36 @@ code {
 .halftime-schedule {
   font-size: 0.75rem;
   text-transform: none;
+}
+
+.trial-1-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 1.5rem;
+  font-size: 0.9375rem;
+  color: var(--ink-soft);
+}
+
+.trial-1-summary strong {
+  color: var(--ink);
+}
+
+.text-button {
+  min-height: 2.75rem;
+  padding: 0;
+  font: inherit;
+  color: var(--ink-soft);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.text-button:hover {
+  color: var(--ink);
 }
 
 .calibration {
@@ -1067,17 +1105,21 @@ code {
     grid-template-columns: 1.6fr 1fr;
   }
 
-  .bench.at-rest,
-  .protocol:has(.countdown) {
-    grid-template-columns: 1.32fr 1fr;
-    gap: 1.125rem 1.5rem;
+  .protocol {
+    grid-template-columns: 2fr 1fr;
   }
 
-  .protocol:has(.countdown) {
-    grid-template-rows: auto auto 1fr;
+  .adjustment {
+    padding: 1.75rem;
+  }
+
+  .adjustment h2 {
+    font-size: 2.5rem;
   }
 
   .countdown {
-    grid-area: 1 / 2 / span 3;
+    padding: 1.75rem 1.5rem;
+    border-top: 0;
+    border-left: 1px solid var(--rule);
   }
 }

@@ -4,10 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import type { Frame } from "@/lib/audio";
 import { listenForLaughter, loadSoundModel } from "@/lib/ears";
 import { loadFaceModel } from "@/lib/face";
-import { inUnits, MEASURES, protocolFor } from "@/lib/assignment";
+import { type Assignment, instructionFor, inUnits } from "@/lib/assignment";
 import { reportLaugh, startAssessment, startRetakeEarly, submitAttempt, waitForPanel } from "@/lib/guild-api";
 import { readPractice, rememberTake } from "@/lib/practice";
 import { wasReplaced } from "@/lib/progress";
+import { letterGrade } from "@/lib/report-card";
 import { finalReport, reportEverySecond, reportSoFar } from "@/lib/reports";
 import { TAKE_MS } from "@/lib/scoring";
 import { type Moment, openSenses, type Senses, type Take } from "@/lib/senses";
@@ -205,14 +206,21 @@ export function Workshop() {
     if (!canStart) return STATUS[phase];
     if (replaced) return "You started a newer session, so the Lab put this one away.";
     if (attempt) return "The Review Board has finished.";
-    if (isHalftime) return "Your results are below. When the countdown ends, your camera comes back on.";
-    if (offersTake2) return "Your results are below. One trial remains.";
+    if (isHalftime) return "Trial 1 recorded. Next: Trial 2.";
+    if (offersTake2) return "One trial remains.";
     if (missedTake2) return ABSENT;
     return take1IsOver ? "The Review Board has finished." : STATUS.idle;
   }
 
   const tally = progress?.listeners["tally-certificates"];
-  const take2Problem = missedTake2 ? ABSENT : take === 2 ? error : null;
+  const trial1Score = Math.round((assessment?.deadpanScore ?? 0) * 100);
+  // Both trials' results come together, unless the countdown broke and there may be no Trial 2.
+  const showsResults = isComplete || (canStart && progress?.listeners["schedule-retake"]?.status === "failed");
+  const notice = error && (
+    <p className="error" role="alert">
+      <strong>Notice.</strong> {error}
+    </p>
+  );
 
   return (
     <>
@@ -224,43 +232,59 @@ export function Workshop() {
           </div>
         )}
 
-        {assignment && (take === 2 || awaitsTake2) && (
-          <div className="protocol">
-            <div className="adjustment">
-              {awaitsTake2 && (
-                <>
-                  <p className="code">Trial 1 recorded · {smiled ? "Smile detected" : "Face held"} · Next: Trial 2</p>
-                  <h2 id="stage-heading">Protocol adjustment</h2>
-                </>
-              )}
-              <p className="assignment">
-                For Trial 2, {protocolFor(assignment)}. Keep the corners of your mouth level.
-              </p>
-              <div className={assignment.target > assignment.before ? "card" : "card lowers"}>
-                {awaitsTake2 && (
-                  <>
-                    <p className="measure">
-                      {MEASURES[assignment.trait].name} <span>{MEASURES[assignment.trait].unit}</span>
-                    </p>
-                    <div className="gauge" aria-hidden="true">
-                      <span className="from">Trial 1</span>
-                      <span className="to">Target</span>
-                    </div>
-                  </>
-                )}
-                <p className="targets">
-                  <span>Trial 1: {inUnits(assignment.trait, assignment.before)}</span>
-                  <span className="target">Target: {inUnits(assignment.trait, assignment.target)}</span>
-                </p>
-              </div>
-              {assessment?.take2 === "started early" && !attempt && (
-                <p className="halftime-note">Countdown cancelled: you were ready.</p>
-              )}
+        {assignment && !awaitsTake2 && take === 2 && (
+          <div className="reminder">
+            <p className="assignment">{instructionFor(assignment)} Keep the corners of your mouth level.</p>
+            <div className="card">
+              <Targets assignment={assignment} />
             </div>
-            {isHalftime && assessment?.wakeAt && (
-              <Halftime wakeAt={assessment.wakeAt} tip={assessment.tip} onReady={startTake2Early} />
+            {assessment?.take2 === "started early" && !attempt && (
+              <p className="halftime-note">Countdown cancelled: you were ready.</p>
             )}
           </div>
+        )}
+
+        {assignment && awaitsTake2 && (
+          <>
+            <div className="protocol">
+              <div className="adjustment">
+                <p className="eyebrow">Protocol adjustment · your instruction for Trial 2</p>
+                <h2 id="stage-heading">{instructionFor(assignment)}</h2>
+                <p className="assignment">Keep the corners of your mouth level.</p>
+                <Targets assignment={assignment} />
+                <div className={assignment.target > assignment.before ? "gauge" : "gauge lowers"} aria-hidden="true">
+                  <span className="from">Trial 1</span>
+                  <span className="to">Target</span>
+                </div>
+                {isHalftime && assessment?.tip && (
+                  <div className="technician">
+                    <h3>Technician’s note</h3>
+                    <p>{assessment.tip}</p>
+                  </div>
+                )}
+              </div>
+              {isHalftime && assessment?.wakeAt ? (
+                <Halftime wakeAt={assessment.wakeAt} onReady={startTake2Early} />
+              ) : (
+                <div className="countdown">
+                  <h3>One trial remains.</h3>
+                  <button className="button" type="button" onClick={() => record(2)}>
+                    Begin Trial 2
+                  </button>
+                  {notice}
+                </div>
+              )}
+            </div>
+            <div className="trial-1-summary">
+              <p>
+                Trial 1 · Classification <strong>{letterGrade(trial1Score)}</strong>{" "}
+                <span className="readout">{trial1Score}/100</span> · Full results after Trial 2.
+              </p>
+              <button className="text-button" type="button" onClick={() => record(1)}>
+                Start over with a new session
+              </button>
+            </div>
+          </>
         )}
 
         <div className={awaitsTake2 ? "bench at-rest" : "bench"}>
@@ -297,7 +321,7 @@ export function Workshop() {
               <Meter label="Laughter" tone="laugh" percent={moment ? (moment.frame.rmsDb + 60) * 2 : 0} />
               <Meter label="Smile" tone="smile" percent={(moment?.smile ?? 0) * 100} threshold={SMILE_THRESHOLD} />
             </div>
-            {!(assignment && (take === 2 || awaitsTake2)) && (
+            {take === 1 && (
               <div className="card instructions">
                 <h3>Instructions</h3>
                 <p>
@@ -307,13 +331,8 @@ export function Workshop() {
             )}
 
             <div className="buttons">
-              {offersTake2 && (
-                <button className="button" type="button" onClick={() => record(2)}>
-                  Begin Trial 2
-                </button>
-              )}
               <button
-                className={awaitsTake2 ? "button quiet" : phase === "laughing" ? "button recording-now" : "button"}
+                className={phase === "laughing" ? "button recording-now" : "button"}
                 type="button"
                 onClick={() => record(1)}
                 disabled={!canStart}
@@ -325,16 +344,12 @@ export function Workshop() {
             <p className="status" role="status">
               {isWatching && moment?.smile === null ? "The Lab can’t see your face." : statusLine()}
             </p>
-            {error && (
-              <p className="error" role="alert">
-                <strong>Notice.</strong> {error}
-              </p>
-            )}
+            {!awaitsTake2 && notice}
           </div>
         </div>
       </section>
 
-      {assessment?.status === "issued" && (
+      {assessment?.status === "issued" && showsResults && (
         <Certificate
           assessment={assessment}
           progressReport={progress?.listeners["record-progress"]}
@@ -346,11 +361,11 @@ export function Workshop() {
             )
           }
         >
-          {assignment && (attempt || take2Problem) && (
+          {assignment && (attempt || missedTake2) && (
             <AssignmentReport
               assignment={assignment}
               attempt={attempt}
-              message={take2Problem ?? undefined}
+              message={ABSENT}
               tip={assessment.tip}
             />
           )}
@@ -366,6 +381,17 @@ export function Workshop() {
         </p>
       )}
     </>
+  );
+}
+
+function Targets({ assignment: { trait, before, target } }: { assignment: Assignment }) {
+  return (
+    <p className="targets">
+      <span className="target">
+        Target <strong>{inUnits(trait, target)}</strong>
+      </span>
+      <span>Trial 1: {inUnits(trait, before)}</span>
+    </p>
   );
 }
 
