@@ -110,7 +110,7 @@ target 1.7 s (Trial 1: 3.5 s)." It's chosen once, in `choose-assignment`, and ev
   "ha" fading away would be counted too.
 - It's **TARGET MET** if Trial 2 reaches the target, or goes past it, with a straight face. Anything else is **TARGET NOT
   MET**, and the report says why: "Missed by 4 dB." A smile always counts as not met, even on target.
-- If a trial can't be graded (silence, no face), you may try it again. If you never try, the only score written is
+- If Trial 2 can't be graded (music, silence, no face), it fails fast and you may try it again. If you never try, the only score written is
   `took-take-2`, as false: the Lab doesn't know whether its technician's note worked, which isn't the same as knowing
   it failed.
 
@@ -122,7 +122,7 @@ Each one does a job for the one laugh being graded. The functions are in `innges
 | --- | --- | --- |
 | Durable steps | A finished step's result is saved, so a retry skips it and resumes at the first unfinished one. A step can run more than once, so every side effect is safe to repeat | `step.run` and `retries` in `grade-laugh.ts`; see [Durable steps, in full](#durable-steps-in-full) |
 | Wait for event | The run pauses until your laugh arrives, or 60 seconds pass and the panel goes home | `wait-for-evidence` in `grade-laugh.ts` |
-| Fail fast | `NonRetriableError` stops a take that can never be graded: a sound that isn't laughter, silence, no face for most of it, or missing or broken data. `onFailure` then announces why, and `record-dismissal` writes it down | `check-evidence` in `grade-laugh.ts`; `record-dismissal.ts`; the rules are in `lib/ungradeable.ts`; see [Fail fast, in full](#fail-fast-in-full) |
+| Fail fast | `NonRetriableError` stops a take that can never be graded: a sound that isn't laughter, silence, no face for most of it, or missing or broken data. `onFailure` then announces why, and `record-dismissal` writes it down. A Trial 2 like that is turned away too, but may be repeated | `check-evidence` in `grade-laugh.ts`; `record-dismissal.ts`; `reject-attempt.ts` for Trial 2; the rules are in `lib/ungradeable.ts`; see [Fail fast, in full](#fail-fast-in-full) |
 | Invoke | `grade-laugh` hands the verdict to `panel-chair`, a function of its own, and waits up to 30 seconds for the answer. If the chair fails or takes too long, the marks stand without it | `ask-panel-chair` in `grade-laugh.ts`; `panel-chair.ts`; see [Invoke, in full](#invoke-in-full) |
 | Agent evals | Scores each take, and tests whether a halftime tip made for your assignment beats a generic one | `step.score` and `halftime-tip` in `grade-laugh.ts`; the deferred scorer in `score-take-2.ts`; see [Agent evals, in full](#agent-evals-in-full) |
 | Throttling | About 20 new assessments a minute may start, so a rush can't burn through the month's free storage commands. In a rush, people wait in line for up to a minute | `throttle` and `timeouts` in `seat-apprentice.ts`; see [Throttling, in full](#throttling-in-full) |
@@ -137,7 +137,7 @@ Each one does a job for the one laugh being graded. The functions are in `innges
 
 The log at the bottom of the page lists what each primitive did in your session, newest first. An entry has the time, the
 primitive, what happened, and the function and step it happened in. Primitives you haven't seen yet are gray, each with a
-way to see it. No session can show all 12, because failing fast ends it.
+way to see it. Failing fast in Trial 1 ends the session. In Trial 2 it doesn't, so one session can show all 12.
 
 - **Only what happened.** An entry is written inside the step it describes, so it's never a prediction. A retry gets its own
   entry. Running the same attempt twice doesn't.
@@ -193,7 +193,10 @@ A flaky save is worth retrying. A recording of music is not. So there are two ki
 | Missing or broken data | Can never pass | The same, and the error's `cause` names the field that was wrong |
 | Storage or the network stumbled | Might pass next time | An ordinary error: `grade-laugh` gives each step up to 5 attempts, waiting between them |
 
-- **One function decides.** `whyUngradeable` returns a short reason, or null. Nothing else throws `NonRetriableError`.
+- **One set of rules decides.** `whyUngradeable` returns a short reason, or null. Trial 2 has one more rule: if you were asked
+  to change your pitch, it needs a clear one. Nothing else leads to a `NonRetriableError`.
+- **Trial 2 fails in a run of its own.** The page is told at once, and `attempt.rejected` starts `reject-attempt`, which
+  checks the sample again and fails fast. `score-take-2` goes on waiting, so you may repeat the trial.
 - **You never see a raw error.** `onFailure` puts the reason in the Lab's words. Anything unexpected gets a kind,
   general message, and the details stay in Inngest.
 - **The Instrument log shows the difference.** A step that fails fast gets one entry, "marked not to be retried". One that
@@ -398,6 +401,7 @@ reason and never write the file. These are the exceptions:
 | `finish-laugh` | Only passes on the last report |
 | `tally-certificates` | Only adds to guild-wide sets |
 | `record-progress` | Only writes the apprentice's own history |
+| `reject-attempt` | Only writes in the Instrument log |
 | `grade-laugh-failure` | Only announces the dismissal. It's `grade-laugh`'s `onFailure` |
 
 - **`key`** gives each assessment its own clerk. **`scope: "env"`** makes the functions share that clerk; without it, each

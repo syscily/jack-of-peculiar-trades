@@ -11,5 +11,6 @@ export const NO_CLERK_NEEDED: Record<string, string> = {
   "finish-laugh": "only passes on the last report",
   "tally-certificates": "only adds to guild-wide sets",
   "record-progress": "only writes the apprentice's own history",
+  "reject-attempt": "only writes in the Instrument log; the file stays open for another take 2",
   "grade-laugh-failure": "only announces the dismissal; it's grade-laugh's onFailure, which Inngest runs separately",
 };

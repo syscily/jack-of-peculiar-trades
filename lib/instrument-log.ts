@@ -9,7 +9,7 @@ import { DECOYS } from "./rush";
 export const PRIMITIVES = {
   "Durable steps": "Finish Trial 1 with a laugh. Each measurement is a step of its own.",
   "Wait for event": "Laugh. The Lab waits until it hears from you.",
-  "Fail fast": "Play music instead of laughing. The session ends there, so no one session can show all 12.",
+  "Fail fast": "Play music instead of laughing. In Trial 2, you may try again afterwards.",
   Invoke: "Finish Trial 1 with a laugh. The Review Board is a second function.",
   "Agent evals": "Give the Lab a sample. Each one is scored.",
   Throttling: "Arrive in a rush. Intake admits about 20 trainees a minute.",
@@ -136,10 +136,10 @@ export const nothingArrived = (what: "laugh" | "Trial 2", waitedMs: number | nul
   detail: what === "laugh" ? "grade-laugh · wait-for-evidence" : "score-take-2 · wait-for-attempt",
 });
 
-export const failedFast = (reason: string, attempt: number): Finding => ({
+export const failedFast = (reason: string, attempt: number, detail = "grade-laugh · check-evidence"): Finding => ({
   primitive: "Fail fast",
   line: `${reason} Turned away on attempt ${attempt + 1}, and marked not to be retried.`,
-  detail: "grade-laugh · check-evidence",
+  detail,
 });
 
 export const heardLaughter = (isLaugh: boolean): Finding => ({

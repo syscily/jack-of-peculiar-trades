@@ -1,7 +1,8 @@
+import { type Trait, valueOf } from "./assignment";
 import { isSomethingElse } from "./laughter";
 import { TAKE_MS } from "./scoring";
 import { faceTime } from "./smile";
-import { readEvidence, type SentEvidence } from "./validate";
+import { parseEvidence, readEvidence, type SentEvidence } from "./validate";
 
 /**
  * Why this take can never be graded, or null if it can. Trusts nothing the browser sent.
@@ -20,11 +21,17 @@ export function whyUngradeable(sent: SentEvidence): string | null {
   return null;
 }
 
+/** The same for take 2, which also needs whatever its assignment measures. */
+export function whyAttemptUngradeable(sent: SentEvidence, trait: Trait): string | null {
+  return whyUngradeable(sent) ?? (valueOf(trait, parseEvidence(sent).laugh) === null ? "no clear pitch" : null);
+}
+
 const GUILD_WORDING = new Map([
   ["missing or broken data", "Sample rejected: some of its measurements never arrived."],
   ["silence", "Sample rejected: too quiet or too brief to measure."],
   ["nothing louder than the room", "Sample rejected: the room was as loud as the laugh. Try somewhere quieter, or laugh over it."],
   ["not laughter", "Sample rejected: not recognized as laughter."],
+  ["no clear pitch", "Sample rejected: no clear pitch detected."],
   ["no face in view", "Sample rejected: no face in view. The Lab needs to see you not smiling."],
 ]);
 

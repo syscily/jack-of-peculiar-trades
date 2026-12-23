@@ -1,4 +1,5 @@
 import { eventType, staticSchema } from "inngest";
+import type { Trait } from "@/lib/assignment";
 import type { Laugh, Smile } from "@/lib/types";
 
 type AssessmentStarted = {
@@ -89,6 +90,21 @@ type AssignmentAttempted = {
 /** Sent when take 2, the assignment, has been measured in the browser. */
 export const assignmentAttempted = eventType("assignment.attempted", {
   schema: staticSchema<AssignmentAttempted>(),
+});
+
+type AttemptRejected = {
+  assessmentId: string;
+  apprenticeId: string;
+  /** What the assignment measures. */
+  trait: Trait;
+  /** Straight from the browser. */
+  laugh?: unknown;
+  smile?: unknown;
+};
+
+/** Sent when take 2 can't be graded. The scorer isn't listening for this, so it goes on waiting. */
+export const attemptRejected = eventType("attempt.rejected", {
+  schema: staticSchema<AttemptRejected>(),
 });
 
 type CertificateIssued = {
