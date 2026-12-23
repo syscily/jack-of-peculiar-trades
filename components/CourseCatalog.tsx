@@ -4,7 +4,7 @@ const TRADES = [
   { code: "PT-103", title: "Nodding in Disagreement Night School", status: "Under dispute" },
   { code: "PT-104", title: "Imitating a Horse’s Neigh Intensive", status: "Stable" },
   { code: "PT-105", title: "Winking With Both Eyes Workshop", status: "Closed" },
-  { code: "PT-106", title: "Tiptoeing Loudly Tutorial", status: "Suspended after noise complaint" },
+  { code: "PT-106", title: "Tiptoeing Loudly Tutorial", status: "Suspended: noise complaint" },
 ];
 
 /** The one trade on offer, and what's holding up the rest. */

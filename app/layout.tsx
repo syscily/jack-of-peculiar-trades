@@ -7,7 +7,7 @@ const mono = IBM_Plex_Mono({ weight: ["400", "500"], subsets: ["latin"], variabl
 
 export const metadata: Metadata = {
   title: "Laughing Without Smiling Laboratory",
-  description: "Peculiar Trades - 101: submit one laugh, without smiling, for clinical evaluation.",
+  description: "Peculiar Trades 101: submit one laugh, without smiling, for clinical evaluation.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

@@ -129,10 +129,6 @@ code {
   letter-spacing: -0.01em;
 }
 
-.top-bar div p {
-  font-size: 0.875rem;
-}
-
 .top-bar p {
   color: var(--bar-label);
 }
@@ -185,9 +181,8 @@ code {
 
 .trade-status {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0.25rem 0.5rem;
+  gap: 0.5rem;
   margin-top: 0.25rem;
   font: 0.625rem/1.5 var(--mono);
   letter-spacing: 0.08em;

@@ -351,7 +351,7 @@ export function Workshop() {
         <p className="intro">
           This lab trains exactly one trade: laughing without smiling. There are two trials, each a five-second recording
           with your camera and microphone. Only measurements leave your device. The Instrument log below records each
-          primitive in action. Keep your whole face in view of the camera. When you’re ready, select Begin Trial 1.
+          primitive in action. Keep your whole face in view of the camera.
         </p>
       )}
       {isComplete && notice && <div className="top-notice">{notice}</div>}

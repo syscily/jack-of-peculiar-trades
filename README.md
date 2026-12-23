@@ -1,20 +1,9 @@
 # Laughing Without Smiling Laboratory
 
-*Peculiar Trades - 101*
+*Peculiar Trades 101*
 
-Jack of Peculiar Trades: master of none, currently studying one.
-
-**Course catalog**
-
-- PT-101 Laughing Without Smiling Laboratory: now enrolling
-- PT-102 Sneezing With Your Eyes Open Seminar: pending ethics review
-- PT-103 Nodding in Disagreement Night School: under dispute
-- PT-104 Imitating a Horse's Neigh Intensive: stable
-- PT-105 Winking With Both Eyes Workshop: closed
-- PT-106 Tiptoeing Loudly Tutorial: suspended after noise complaint
-
-This lab trains exactly one trade: **laughing without smiling**. Begin a trial, laugh for five seconds with a level face, and
-the Review Board issues your results.
+Jack of Peculiar Trades: master of none, currently studying one. This lab trains exactly one trade: **laughing without
+smiling**. Begin a trial, laugh for five seconds with a level face, and the Review Board issues your results.
 
 It does one simple thing (grade one laugh) in the most complicated way that works, for Inngest's
 **12 Days of Workflows** build-a-thon. All twelve primitives are in it: see [the table](#the-twelve-primitives).
@@ -42,6 +31,15 @@ trial, counts the primitives in the current session, and starts again with each 
 
 A browser can send one rush an hour. No camera? Each step above is what you'd see. The sections below explain
 [every primitive](#the-twelve-primitives) and where it lives in the code.
+
+**Course catalog**
+
+- PT-101 Laughing Without Smiling Laboratory: now enrolling
+- PT-102 Sneezing With Your Eyes Open Seminar: pending ethics review
+- PT-103 Nodding in Disagreement Night School: under dispute
+- PT-104 Imitating a Horse's Neigh Intensive: stable
+- PT-105 Winking With Both Eyes Workshop: closed
+- PT-106 Tiptoeing Loudly Tutorial: suspended: noise complaint
 
 ## Run it locally
 
