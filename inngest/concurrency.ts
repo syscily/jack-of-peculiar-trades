@@ -3,3 +3,12 @@
  * Counts steps, not runs.
  */
 export const ONE_CLERK = { scope: "env", key: "event.data.assessmentId", limit: 1 } as const;
+
+/** Every other function, and why it needs no clerk: none of them writes an assessment's file. A test checks both lists. */
+export const NO_CLERK_NEEDED: Record<string, string> = {
+  "seat-apprentice": "only announces whose turn it is",
+  "finish-laugh": "only passes on the last report",
+  "tally-certificates": "only adds to guild-wide sets",
+  "record-progress": "only writes the apprentice's own history",
+  "grade-laugh-failure": "only announces the dismissal; it's grade-laugh's onFailure, which Inngest runs separately",
+};

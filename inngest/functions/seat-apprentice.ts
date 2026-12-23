@@ -14,7 +14,7 @@ export const seatApprentice = inngest.createFunction(
   {
     id: "seat-apprentice",
     triggers: [assessmentStarted],
-    // Throttling: a full assessment costs ~133 storage commands. 20 starts/min caps a rush at ~2,700 commands/min, so
+    // Throttling: a full assessment costs ~138 storage commands. 20 starts/min caps a rush at ~2,800 commands/min, so
     // even a nonstop flood takes ~3 hours to burn the 500,000 free commands a month, not minutes.
     throttle: { limit: 20, period: "1m", burst: 5 },
     timeouts: { start: `${LONGEST_WAIT_S}s` },

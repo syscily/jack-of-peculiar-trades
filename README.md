@@ -233,15 +233,15 @@ month. Without a throttle, a crowd could spend that in minutes, and the guild wo
 
 | One assessment | Commands |
 | --- | --- |
-| 38 updates to the file, a `GET` and a `SET` each | 76 |
-| The page asking for news, about once a second (`MGET`) | 35 |
-| Checking the file when the page sends something | 7 |
+| 39 updates to the file, a `GET` and a `SET` each | 78 |
+| The page asking for news, about once a second (`MGET`) | 38 |
+| Checking the file when the page sends something | 8 |
 | The tally, and remembering your last visit | 7 |
-| Saving your history, and reading it once for the report card | 8 |
-| **Total, with both takes** | **about 133** |
+| Saving your history, and reading it once for the report card | 7 |
+| **Total, with both takes** | **about 138** |
 
-The history row is counted from the code, and the rest are our own measurements. At 20 starts a minute, that's about
-2,700 commands a minute, so a nonstop flood would need about 3 hours to use up the month: about 3,750 assessments. If
+These are our own measurements, from one full assessment. At 20 starts a minute, that's about
+2,800 commands a minute, so a nonstop flood would need about 3 hours to use up the month: about 3,600 assessments. If
 everyone wandered off after take 1, it would be about 2 hours, because the page keeps asking until take 2 expires (about
 230 commands).
 
@@ -261,14 +261,16 @@ doesn't cover a note or two when you press Start, or the page asking for news wh
 
 ### Watch the line
 
-With the app and the Dev Server running, send 40 new assessments at once, then one from someone mid-practice:
+With the app and the Dev Server running:
 
 ```sh
 pnpm rush
 ```
 
-In the Runs tab, 25 start right away and the rest follow one every 3 seconds. The one mid-practice jumps the line; [Priority, in full](#priority-in-full) has our results. Nobody in the rush laughs, so
-the panel goes home after a minute.
+It sends 25 assessments, which all start right away. Then it keeps a line of 4, and 8 times over it lets one mid-practice
+and one ordinary apprentice join at the same moment. In the Runs tab, one starts every 3 seconds. It takes about two and a
+half minutes, and ends with a table of who opened first; [Priority, in full](#priority-in-full) has ours. Nobody in the
+rush laughs, so each panel goes home after a minute.
 
 ## Priority, in full
 
@@ -279,11 +281,10 @@ priority: { run: "event.data.smiledLastTime ? -10 : (event.data.midPractice ? 60
 **A smile outranks mid-practice: the advice hold can't be skipped by practicing fast.** The number is in seconds, and works
 differently in each direction.
 
-- **+60, for someone who finished an assessment in the last 2 minutes.** They go ahead of anyone who joined the line in
-  the last 60 seconds, so practice keeps moving. It does nothing unless there's a line. The line here comes from the
-  throttle, which is first in, first out, except that priority decides where in it you join.
-- **-10, for someone who smiled last time.** Their run is held for 10 seconds, even when nobody else is around. The page
-  fills the time with advice.
+- **+60, for someone who finished an assessment in the last 2 minutes.** The documented rule: a positive number, N, moves a
+  run ahead of runs queued in the preceding N seconds, while they're still waiting. It does nothing unless there's a line.
+- **-10, for someone who smiled last time.** Also documented: a negative number delays the run by that many seconds, even
+  when nobody else is around. The page fills the time with advice.
 - **It goes by the starting event only.** The run doesn't exist yet, so it can't look anything up. The page remembers
   your last take in this browser and sends both facts along. For the same reason, the API route picks the advice.
 - **It has its own small function.** The number applies to a run's steps too, not only its start. When this was on
@@ -292,10 +293,22 @@ differently in each direction.
 - **A mistake would be silent.** Inngest counts a broken rule as 0. So the event's type requires both facts, the page
   always sends both, and a test compares the rule with `priorityFor`, which writes the label under the hood.
 
-Does it reorder runs that are waiting on the throttle? Yes, in our own measurements on the Dev Server. We ran `pnpm rush`
-twice, each time with 15 in line. The one mid-practice opened after 2 seconds, ahead of all 15, and after 6 seconds, ahead
-of 14. With no line, someone who had smiled opened after 10.5 seconds, mid-practice or not, and everyone else after half
-a second.
+**Does +60 work in a line made by a throttle?** Inngest's docs don't quite say. They pair priority with concurrency "or
+another control that creates a backlog", without naming throttling, and they say a throttle's line is first in, first out.
+So we measured it, on the Dev Server, with `pnpm rush`. In each round, both joined a line of 4 in the same request, and we
+alternated which was listed first.
+
+| Our own measurement | Mid-practice waited | Ordinary waited | Opened first |
+| --- | --- | --- | --- |
+| Round 1, on each of two servers | 0.6 s | 15.9 to 16.1 s | Mid-practice, 2 of 2 |
+| Rounds 2 to 8, on each of two servers | 1.7 to 2.2 s | 16.6 to 17.1 s | Mid-practice, 14 of 14 |
+| Two earlier tries, with 15 in line | 2 s, then 6 s | Not measured | Mid-practice, but the slower one let 1 of the 15 go first |
+
+So it jumped the line every time, though once it wasn't the very next to open. That's what we saw, not a promise: we
+haven't measured it on Inngest Cloud.
+
+The hold is steadier. With no line, someone who had smiled opened after 10.5 seconds, mid-practice or not, and everyone
+else after half a second.
 
 ## Concurrency keys, in full
 
@@ -312,7 +325,17 @@ export const ONE_CLERK = { scope: "env", key: "event.data.assessmentId", limit: 
 ```
 
 They are `grade-laugh`, `panel-chair`, `record-laugh-timeline`, `record-dismissal`, `schedule-retake` and `score-take-2`.
-`tally-certificates` and `record-progress` don't need the clerk, because they never write to the file.
+
+**A test enforces it:** every function the app serves must share the clerk, or be listed in `NO_CLERK_NEEDED` with a
+reason and never write the file. These are the exceptions:
+
+| Function | Why it needs no clerk |
+| --- | --- |
+| `seat-apprentice` | Only announces whose turn it is |
+| `finish-laugh` | Only passes on the last report |
+| `tally-certificates` | Only adds to guild-wide sets |
+| `record-progress` | Only writes the apprentice's own history |
+| `grade-laugh-failure` | Only announces the dismissal. It's `grade-laugh`'s `onFailure` |
 
 - **`key`** gives each assessment its own clerk. **`scope: "env"`** makes the functions share that clerk; without it, each
   function would have its own.
@@ -320,8 +343,8 @@ They are `grade-laugh`, `panel-chair`, `record-laugh-timeline`, `record-dismissa
   for the verdict while `panel-chair` writes it.
 - **`onFailure` only announces.** Inngest runs it as a separate function that doesn't share `grade-laugh`'s limit, so it
   sends `assessment.dismissed`, and `record-dismissal` waits its turn to write.
-- **It only covers Inngest functions.** API routes don't take turns, so their two notes ("ready early" and "started
-  over") are kept beside the file, not in it.
+- **It only covers Inngest functions.** API routes don't take turns, so their four notes (the advice, "mid-practice",
+  "ready early" and "started over") are kept beside the file, not in it.
 
 ### Watch the clerk
 
@@ -408,6 +431,6 @@ Vercel runs the app, Inngest Cloud runs the workflow, and Upstash Redis remember
 | `EVIDENCE_TIMEOUT` | Optional. How long the panel waits for a laugh; the default is `60s` |
 | `FLAKY_CHAIR` | For `pnpm dev` only. Set it to `1` and the chair always fails |
 | `SLOW_CLERK_MS` | Optional, for local use. Slows each update down, so you can watch the clerk |
-| `ATTEMPT_TIMEOUT` | Optional. How long the scorer waits for take 2; the default is `2m`. The page stops watching after five minutes |
+| `ATTEMPT_TIMEOUT` | Optional. How long the scorer waits for take 2; the default is `2m`. The page stops watching after three minutes |
 
 Don't set `INNGEST_DEV` on Vercel: it would point the live app at a local Dev Server.

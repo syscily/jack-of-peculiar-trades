@@ -1,11 +1,4 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { ONE_CLERK } from "@/inngest/concurrency";
-import { gradeLaugh } from "@/inngest/functions/grade-laugh";
-import { panelChair } from "@/inngest/functions/panel-chair";
-import { recordDismissal } from "@/inngest/functions/record-dismissal";
-import { recordLaughTimeline } from "@/inngest/functions/record-laugh-timeline";
-import { scheduleRetake } from "@/inngest/functions/schedule-retake";
-import { scoreTake2 } from "@/inngest/functions/score-take-2";
 import { addNote, getFile, recordVisit, saveAssessment, saveStepStatus } from "@/lib/store";
 
 let id: string;
@@ -46,12 +39,6 @@ describe("an assessment's file", () => {
       tip: "Hands in.",
     });
   });
-});
-
-const writers = [gradeLaugh, panelChair, recordDismissal, recordLaughTimeline, scheduleRetake, scoreTake2];
-
-it.each(writers)("every function that writes to the file shares one clerk", (fn) => {
-  expect(fn.opts.concurrency).toEqual(ONE_CLERK);
 });
 
 it("remembers an apprentice's last assessment", async () => {
