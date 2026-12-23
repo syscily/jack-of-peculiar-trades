@@ -1,9 +1,11 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SpecimenPanels } from "@/components/Specimens";
+import { Rejection } from "@/components/Rejection";
+import { SpecimenPanels, Specimens } from "@/components/Specimens";
 import { isAtRest, mayRecord, type Phase } from "@/lib/phase";
-import { type Clip, ENDING, OPENING, playComparison, type Scene, STAGE } from "@/lib/specimens";
+import { type Clip, ENDING, OPENING, playComparison, type Scene, SPECIMENS, STAGE } from "@/lib/specimens";
+import { explainDismissal, whyUngradeable } from "@/lib/ungradeable";
 
 const TRIAL_PHASES: Phase[] = ["opening", "advised", "in line", "countdown", "laughing", "reviewing", "submitting", "submitted"];
 
@@ -31,42 +33,77 @@ describe("the comparison", () => {
   beforeEach(() => void vi.useFakeTimers());
   afterEach(() => void vi.useRealTimers());
 
-  const clipOf = (play: () => Promise<void> = async () => {}, duration = 4) =>
-    ({ play: vi.fn(play), pause: vi.fn(), duration, currentTime: 0, volume: 1 }) satisfies Clip;
+  const LAUGH = "/reference-specimen-r1.mp3";
+  const SPEECH = "/reference-specimen-r3.mp3";
+  /** The laugh lasts 4 seconds, and the speech 3.5. */
+  const clipOf = (play: () => Promise<void> = async () => {}) => {
+    const played: string[] = [];
+    const clip = {
+      src: `https://lab.example${LAUGH}`, // browsers give the whole address
+      play: vi.fn(() => {
+        played.push(clip.src.replace("https://lab.example", ""));
+        return play();
+      }),
+      pause: vi.fn(),
+      get duration(): number {
+        return clip.src.endsWith(SPEECH) ? 3.5 : 4;
+      },
+      currentTime: 0,
+      volume: 1,
+    } satisfies Clip;
+    return Object.assign(clip, { played });
+  };
   const begin = (clip: Clip) => {
     const scenes: Scene[] = [];
     const stop = playComparison(clip, (scene) => scenes.push(scene));
     return { stop, scenes, now: () => scenes.at(-1) };
   };
 
-  it("plays the clip once for each hyena, for as long as it really lasts", async () => {
+  it("shows R-1, R-3 and R-2 in turn, each for as long as its recording really lasts", async () => {
     const clip = clipOf();
     const { now } = begin(clip);
+    const { waiting, readings, stamped } = STAGE;
     await vi.advanceTimersByTimeAsync(0);
     expect(clip.volume).toBe(0.6);
-    expect(now()).toMatchObject({ turn: "before", before: STAGE.readings, after: STAGE.waiting, isAudible: true, status: "Playing reference audio: hyena." });
+    expect(now()).toEqual({ turn: "r1", stages: { r1: readings, r3: waiting, r2: waiting }, isAudible: true, status: "Playing the reference laugh." });
     await vi.advanceTimersByTimeAsync(3999);
-    expect(now()).toMatchObject({ turn: "before", before: STAGE.stamped });
-    expect(clip.play).toHaveBeenCalledTimes(1);
+    expect(now()).toMatchObject({ turn: "r1", stages: { r1: stamped } });
     await vi.advanceTimersByTimeAsync(1);
-    expect(clip.play).toHaveBeenCalledTimes(2);
-    expect(now()).toMatchObject({ turn: "after", before: STAGE.stamped, after: STAGE.readings, status: "Same hyena, same laugh. Face level." });
+    expect(now()).toMatchObject({ turn: "r3", stages: { r1: stamped, r3: readings, r2: waiting }, status: "Playing: “I AM LAUGHING RIGHT NOW.”" });
+    await vi.advanceTimersByTimeAsync(3499);
+    expect(now()).toMatchObject({ turn: "r3", stages: { r3: stamped } });
+    await vi.advanceTimersByTimeAsync(1);
+    expect(now()).toMatchObject({ turn: "r2", stages: { r1: stamped, r3: stamped, r2: readings }, status: "The reference laugh again. Corners level." });
     await vi.advanceTimersByTimeAsync(4000);
     expect(now()).toEqual(ENDING);
+    expect(clip.played).toEqual([LAUGH, SPEECH, LAUGH]);
+  });
+
+  it("goes from the start again when it's restarted partway", async () => {
+    const clip = clipOf();
+    const first = begin(clip);
+    await vi.advanceTimersByTimeAsync(5000);
+    first.stop();
+    const { now } = begin(clip);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(now()).toMatchObject({ turn: "r1", stages: { r3: STAGE.waiting } });
+    expect(clip.played).toEqual([LAUGH, SPEECH, LAUGH]);
   });
 
   it.each([
     ["is blocked", async () => Promise.reject(new Error("NotAllowedError")), 0],
     ["never starts", () => new Promise<void>(() => {}), 4000],
-  ])("goes on in silence, 3 seconds a half, if the clip %s", async (_name, play, lateMs) => {
+  ])("goes on in silence, 3 seconds each, if the audio %s", async (_name, play, lateMs) => {
     const { now } = begin(clipOf(play));
-    await vi.advanceTimersByTimeAsync(lateMs + 2999);
-    expect(now()).toMatchObject({ turn: "before", before: STAGE.stamped, isAudible: false });
-    await vi.advanceTimersByTimeAsync(1 + lateMs + 3000);
+    for (const turn of SPECIMENS) {
+      await vi.advanceTimersByTimeAsync(lateMs + 2999);
+      expect(now()).toMatchObject({ turn, stages: { [turn]: STAGE.stamped }, isAudible: false });
+      await vi.advanceTimersByTimeAsync(1);
+    }
     expect(now()).toEqual(ENDING);
   });
 
-  it.each([0, 1000, 5000])("stops the sound and every timer when it's closed, %i ms in", async (ms) => {
+  it.each([0, 1000, 5000, 9000])("stops the sound and every timer when it's closed, %i ms in", async (ms) => {
     const clip = clipOf();
     const { stop, scenes } = begin(clip);
     await vi.advanceTimersByTimeAsync(ms);
@@ -101,20 +138,39 @@ describe("the panels", () => {
 
   it("start with nothing read", () => {
     const html = show(OPENING, false);
-    expect(html).not.toMatch(/SMILE DETECTED|FACE HELD|Rejected|Accepted|corners shown/);
-    expect(html.match(/0\.00/g)).toHaveLength(4);
+    expect(html).not.toMatch(/SMILE DETECTED|SPEECH DETECTED|FACE HELD|Rejected|Accepted|callout shown/);
+    expect(html.match(/0\.00/g)).toHaveLength(6);
   });
 
-  it("dim the one whose turn it isn't", () => {
-    expect(show({ ...ENDING, turn: "before", after: STAGE.waiting }, false)).toMatch(/specimen after dim/);
-    expect(show({ ...ENDING, turn: "after" }, false)).toMatch(/specimen before dim/);
+  it.each(SPECIMENS)("dim all but %s when it's its turn", (turn) => {
+    const dimmed = [...show({ ...ENDING, turn }, false).matchAll(/specimen (r\d) dim/g)].map(([, name]) => name);
+    expect(dimmed).toEqual(SPECIMENS.filter((name) => name !== turn));
     expect(show(ENDING, false)).not.toContain("dim");
   });
 
   it("are already as they end up for someone who prefers less motion, whatever is playing", () => {
     const html = show(OPENING, true);
     expect(html).toBe(show(ENDING, false));
-    for (const words of ["0.94", "0.06", "SMILE DETECTED AT 0.4 s", "FACE HELD · 5.0 s", "Rejected", "Accepted"]) expect(html).toContain(words);
-    expect(show({ ...OPENING, turn: "before", isAudible: true }, true)).toBe(html);
+    for (const words of ["0.94", "0.03", "0.05", "0.06", "SMILE DETECTED AT 0.4 s", "FACE HELD · 5.0 s", "Accepted"]) expect(html).toContain(words);
+    expect(html.match(/Rejected/g)).toHaveLength(2);
+    expect(show({ ...OPENING, turn: "r1", isAudible: true }, true)).toBe(html);
   });
+
+  it("reject R-3 for what the Lab really says about speech", () => {
+    const smileTimeline = Array.from({ length: 50 }, (_, i) => ({ atMs: i * 100, smile: 0.05 }));
+    const laugh = { durationMs: 3000, loudDb: -15, peakDb: -3, pitchHz: 200, laughConfidence: 0, heardInstead: "Speech" };
+    const reason = explainDismissal(whyUngradeable({ laugh, smile: { maxSmile: 0.05, smileTimeline } }) ?? "");
+    expect(reason).toBe("Sample rejected: contaminated with speech.");
+    expect(renderToStaticMarkup(createElement(Rejection, { reason, isNew: false }))).toContain("contaminated with speech · Not retried");
+    expect(show(ENDING, false)).toContain("SPEECH DETECTED · NOT RETRIED");
+  });
+});
+
+it("says what the specimens are for, before and after", () => {
+  vi.stubGlobal("window", { matchMedia: () => ({ matches: false }) });
+  const html = renderToStaticMarkup(createElement(Specimens, { onClose: () => {} }));
+  vi.unstubAllGlobals();
+  expect(html).toContain("Three specimens. Two ways to fail, one way to pass.");
+  expect(html).toContain("Each specimen plays its own recording.");
+  expect(ENDING.status).toBe("Laugh like you mean it. Look like you don’t.");
 });

@@ -587,6 +587,11 @@ code {
   color: var(--ink-soft);
 }
 
+/* Takes no space, but it's still there, so screen readers announce the next message. */
+.status:empty {
+  position: absolute;
+}
+
 .error {
   padding: 0.75rem 1rem;
   scroll-margin: 1rem;
@@ -1443,7 +1448,7 @@ code {
 /* --- The reference specimens --- */
 
 .specimens {
-  width: min(53.75rem, 100% - 1.5rem);
+  width: min(68.75rem, 100% - 1.5rem);
   max-width: none;
   max-height: calc(100dvh - 1.5rem);
   padding: 0;
@@ -1502,7 +1507,7 @@ code {
   outline-color: var(--glow);
 }
 
-.specimen-pair {
+.specimen-panels {
   display: grid;
   gap: 1rem;
   padding: 1.25rem;
@@ -1537,11 +1542,12 @@ code {
   font-size: 0.8125rem;
 }
 
-.before :is(.specimen-tag, .specimen-finding) {
+/* Here, and only here, red also means "don't do this". */
+:is(.r1, .r3) :is(.specimen-tag, .specimen-finding) {
   color: var(--signal);
 }
 
-.after :is(.specimen-tag, .specimen-finding) {
+.r2 :is(.specimen-tag, .specimen-finding) {
   color: var(--laugh);
 }
 
@@ -1561,26 +1567,31 @@ code {
   height: 10.625rem;
 }
 
-.corners {
+.specimen-callout {
   font: 9px var(--mono);
   opacity: 0;
 }
 
-.corners.shown {
+.specimen-callout.shown {
   opacity: 1;
 }
 
-.before .corners {
+.r1 .specimen-callout {
   fill: var(--signal);
   stroke: var(--signal);
 }
 
-.after .corners {
+.r3 .specimen-callout {
+  fill: var(--ink);
+  stroke: var(--ink);
+}
+
+.r2 .specimen-callout {
   fill: var(--laugh);
   stroke: var(--laugh);
 }
 
-.corners :is(circle, text) {
+.specimen-callout :is(circle, text) {
   stroke: none;
 }
 
@@ -1614,7 +1625,7 @@ code {
   background: var(--ink-soft);
 }
 
-.before .smile .specimen-bar i {
+.r1 .smile .specimen-bar i {
   background: var(--signal);
 }
 
@@ -1690,13 +1701,13 @@ code {
   background: var(--laugh);
 }
 
-/* Small enough that both hyenas fit on most phones. */
+/* Small enough that two of them fit on most phones. */
 @media (max-width: 40rem) {
   .specimens-head {
     padding: 0.5rem 0.75rem;
   }
 
-  .specimen-pair {
+  .specimen-panels {
     gap: 0.5rem;
     padding: 0.75rem;
   }
@@ -1719,6 +1730,11 @@ code {
     padding: 0 0.75rem 0.75rem;
   }
 
+  /* Room for two lines, so a longer one doesn't cover the panels. */
+  .specimens-foot [role="status"] {
+    min-height: 3em;
+  }
+
   .specimens-foot .button {
     width: 100%;
     min-height: 2.75rem;
@@ -1726,8 +1742,8 @@ code {
 }
 
 @media (min-width: 40.01rem) {
-  .specimen-pair {
-    grid-template-columns: 1fr 1fr;
+  .specimen-panels {
+    grid-template-columns: repeat(auto-fit, minmax(16.25rem, 1fr));
   }
 }
 
@@ -2045,6 +2061,11 @@ code {
   .readings {
     order: 1;
   }
+
+  /* Before a trial, the camera and its start button come first. */
+  .privacy {
+    order: 2;
+  }
 }
 
 @media (min-width: 56rem) {
@@ -2189,7 +2210,7 @@ code {
 
   /* The reference specimens. */
   .specimen,
-  .corners {
+  .specimen-callout {
     transition: opacity 0.3s;
   }
 

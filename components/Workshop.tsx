@@ -481,7 +481,7 @@ export function Workshop() {
             {isInLine && line && <IntakeDisplay {...line} outcome={outcome} />}
             {isSampling && <SampleIntake received={samples} timeline={assessment?.timeline} />}
             {take === 1 && !isInLine && (
-              <div className={isSampling ? "card instructions beside-display" : "card instructions"}>
+              <div className={`card instructions ${isNewcomer ? "privacy" : ""} ${isSampling ? "beside-display" : ""}`}>
                 {/* The steps above already give the instructions, until the trial begins and they go. */}
                 <h3>{isNewcomer ? "Privacy" : "Instructions"}</h3>
                 <p>
@@ -564,7 +564,7 @@ const nudgeIntoView = (element: HTMLElement | null) => element?.scrollIntoView({
 const ABSENT = "The Lab notes your absence.";
 
 const STATUS: Record<Phase, string> = {
-  idle: "The Lab is ready when you are.",
+  idle: "", // the start button says it
   opening: "Preparing the instruments…",
   advised: "You smiled last time, so the Lab is recalibrating.",
   "in line": "The lab is at capacity. Please remain in the waiting area.",

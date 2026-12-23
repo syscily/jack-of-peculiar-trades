@@ -1,10 +1,8 @@
 import { type MouseEvent, useEffect, useRef, useState } from "react";
 import { prefersStill } from "@/lib/motion";
-import { ENDING, OPENING, playComparison, type Scene, type Stage, STAGE, type Turn } from "@/lib/specimens";
+import { ENDING, OPENING, playComparison, RECORDINGS, type Scene, type Specimen, SPECIMENS, type Stage, STAGE } from "@/lib/specimens";
 
-const CLIP = "/reference-specimen-r1.mp3";
-
-/** A pop-out with the same laugh twice: the hyena fails, then passes after training. It never touches the camera or microphone. */
+/** A pop-out with two ways to fail, smiling and not laughing, and one to pass. It never touches the camera or microphone. */
 export function Specimens({ onClose }: { onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const clip = useRef<HTMLAudioElement>(null);
@@ -47,7 +45,7 @@ export function Specimens({ onClose }: { onClose: () => void }) {
         <div className="specimens-head">
           <div>
             <h2 id="specimens-heading">Reference specimens</h2>
-            <p>Same hyena, same laugh. One of them passes.</p>
+            <p>Three specimens. Two ways to fail, one way to pass.</p>
           </div>
           <button type="button" aria-label="Close" onClick={close}>
             ✕
@@ -70,45 +68,69 @@ export function Specimens({ onClose }: { onClose: () => void }) {
             ▶ Play comparison
           </button>
         </div>
-        <audio ref={clip} src={CLIP} preload="auto" />
+        <audio ref={clip} src={RECORDINGS.r1} preload="auto" />
       </div>
     </dialog>
   );
 }
 
-/** Anyone who prefers less motion gets both panels as they end up, from the start. */
+/** Anyone who prefers less motion gets the panels as they end up, from the start. */
 export function SpecimenPanels({ scene, isStill }: { scene: Scene; isStill: boolean }) {
-  const { turn, before, after } = isStill ? ENDING : scene;
+  const { turn, stages } = isStill ? ENDING : scene;
   return (
-    <div className="specimen-pair">
-      <Specimen name="before" stage={before} turn={turn} />
-      <Specimen name="after" stage={after} turn={turn} />
+    <div className="specimen-panels">
+      {SPECIMENS.map((name) => (
+        <SpecimenPanel key={name} name={name} stage={stages[name]} turn={turn} />
+      ))}
     </div>
   );
 }
 
-const COPY = {
-  before: { tag: "DON’T · SPECIMEN R-1", title: "Hyena, before training", smile: 0.94, finding: "SMILE DETECTED AT 0.4 s", stamp: "Rejected" },
-  after: { tag: "DO · SPECIMEN R-1, RETRAINED", title: "Hyena, after training", smile: 0.06, finding: "FACE HELD · 5.0 s", stamp: "Accepted" },
+/** Fixed, for illustration. R-3's finding is what the Lab says when it hears speech: see explainDismissal and Rejection. */
+const COPY: Record<Specimen, { tag: string; title: string; laughter: number; smile: number; finding: string; stamp: string }> = {
+  r1: {
+    tag: "DON’T · SPECIMEN R-1",
+    title: "Laughing, smiling",
+    laughter: 0.88,
+    smile: 0.94,
+    finding: "SMILE DETECTED AT 0.4 s",
+    stamp: "Rejected",
+  },
+  r3: {
+    tag: "DON’T · SPECIMEN R-3",
+    title: "Not laughing, not smiling",
+    laughter: 0.03,
+    smile: 0.05,
+    finding: "SPEECH DETECTED · NOT RETRIED",
+    stamp: "Rejected",
+  },
+  r2: {
+    tag: "DO · SPECIMEN R-2",
+    title: "Laughing, not smiling",
+    laughter: 0.88,
+    smile: 0.06,
+    finding: "FACE HELD · 5.0 s",
+    stamp: "Accepted",
+  },
 };
-const LAUGHTER = 0.88;
 
-function Specimen({ name, stage, turn }: { name: Turn; stage: Stage; turn: Turn | null }) {
-  const { tag, title, smile, finding, stamp } = COPY[name];
+function SpecimenPanel({ name, stage, turn }: { name: Specimen; stage: Stage; turn: Specimen | null }) {
+  const { tag, title, laughter, smile, finding, stamp } = COPY[name];
   const panel = useRef<HTMLElement>(null);
   const isOn = turn === name;
   useEffect(() => {
-    if (isOn) panel.current?.scrollIntoView({ block: "nearest" }); // on a small phone, only one may fit
+    if (isOn) panel.current?.scrollIntoView({ block: "nearest" }); // on a phone, they don't all fit
   }, [isOn]);
+  const hasReadings = stage >= STAGE.readings;
   return (
     <section className={`specimen ${name} ${turn && !isOn ? "dim" : ""}`} aria-label={title} ref={panel}>
       <p className="specimen-tag">{tag}</p>
       <h3>{title}</h3>
       <div className="specimen-art">
-        <Hyena isTrained={name === "after"} showsCorners={stage >= STAGE.corners} />
+        <Face name={name} showsCallout={stage >= STAGE.corners} />
       </div>
-      <Reading label="Laughter" level={stage >= STAGE.readings ? LAUGHTER : 0} />
-      <Reading label="Smile" level={stage >= STAGE.readings ? smile : 0} hasThreshold />
+      <Reading label="Laughter" level={hasReadings ? laughter : 0} />
+      <Reading label="Smile" level={hasReadings ? smile : 0} hasThreshold />
       <p className="specimen-finding">{stage >= STAGE.finding && finding}</p>
       {stage >= STAGE.stamped && <p className="specimen-stamp">{stamp}</p>}
     </section>
@@ -130,49 +152,119 @@ function Reading({ label, level, hasThreshold }: { label: string; level: number;
 
 const INK = "#111417";
 
-/** The same hyena both times. Only its brows, eyes and mouth change. */
-function Hyena({ isTrained, showsCorners }: { isTrained: boolean; showsCorners: boolean }) {
+const FACES: Record<Specimen, string> = {
+  r1: "A face laughing with a smile: eyes crinkled, cheeks raised, mouth corners pulled up",
+  r3: "The same face, mid-sentence, with a small open mouth and no laughter",
+  r2: "The same face laughing without a smile: mouth open, teeth showing, corners level",
+};
+
+/** The same face every time. Only its brows, eyes, cheeks and mouth change. */
+function Face({ name, showsCallout }: { name: Specimen; showsCallout: boolean }) {
   return (
     <svg
       viewBox="0 0 220 170"
       role="img"
-      aria-label={isTrained ? "The same hyena, laughing with a level mouth" : "A grinning hyena with its mouth corners raised"}
+      aria-label={FACES[name]}
     >
-      <g stroke={INK} strokeWidth="2.5">
-        <ellipse cx="62" cy="40" rx="14" ry="20" transform="rotate(-25 62 40)" fill="#CBB99A" />
-        <ellipse cx="138" cy="40" rx="14" ry="20" transform="rotate(25 138 40)" fill="#CBB99A" />
-        <ellipse cx="100" cy="82" rx="52" ry="46" fill="#D8C7A6" />
-      </g>
-      <g fill="#7A6A52">
-        <circle cx="70" cy="66" r="4" />
-        <circle cx="132" cy="62" r="3.5" />
-        <circle cx="62" cy="92" r="3" />
-        <circle cx="140" cy="90" r="4" />
-        <circle cx="84" cy="52" r="3" />
-        <circle cx="118" cy="50" r="3" />
-      </g>
-      <ellipse cx="100" cy="112" rx="32" ry="22" fill="#E8DCC4" stroke={INK} strokeWidth="2.5" />
-      <ellipse cx="100" cy="98" rx="10" ry="6" fill={INK} />
-      {isTrained ? (
+      <ellipse cx="62" cy="92" rx="7" ry="12" fill="#DCE1E5" stroke={INK} strokeWidth="2" />
+      <ellipse cx="158" cy="92" rx="7" ry="12" fill="#DCE1E5" stroke={INK} strokeWidth="2" />
+      <ellipse cx="110" cy="90" rx="48" ry="58" fill="#DCE1E5" stroke={INK} strokeWidth="2.5" />
+      <path
+        d="M63 90 Q60 150 110 162 Q160 150 157 90 Q152 106 142 108 Q128 102 110 103 Q92 102 78 108 Q68 106 63 90 Z"
+        fill="#4A535C"
+        stroke={INK}
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+      <path d="M86 108 Q110 96 134 108 Q110 104 86 108 Z" fill="#4A535C" stroke={INK} strokeWidth="1.5" />
+      <path d="M110 86 Q106 100 103 104 Q110 108 117 104" fill="none" stroke={INK} strokeWidth="2" strokeLinecap="round" />
+      <path d="M64 50 Q64 8 110 8 Q156 8 156 50 Z" fill="#17212A" stroke={INK} strokeWidth="2" />
+      <path d="M110 9 V50" stroke="#2E3B47" strokeWidth="1.5" />
+      <path
+        d="M54 51 Q110 41 166 51 Q168 58 156 58 Q110 50 64 58 Q52 58 54 51 Z"
+        fill="#2D5B8A"
+        stroke={INK}
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+      <circle cx="110" cy="9" r="3" fill="#2D5B8A" />
+      {name === "r1" && (
         <>
-          <path d="M78 68 h16 M106 68 h16 M80 116 H120" stroke={INK} strokeWidth="3" strokeLinecap="round" />
-          <circle cx="86" cy="76" r="3.5" fill={INK} />
-          <circle cx="114" cy="76" r="3.5" fill={INK} />
-        </>
-      ) : (
-        <>
-          <path d="M80 74 q6 -6 12 0 M108 74 q6 -6 12 0" fill="none" stroke={INK} strokeWidth="3" strokeLinecap="round" />
-          <path d="M72 110 Q100 140 128 110 Q100 124 72 110 Z" fill="#fff" stroke={INK} strokeWidth="2.5" strokeLinejoin="round" />
-          <path d="M84 115 v6 M92 118 v7 M100 119 v7 M108 118 v7 M116 115 v6" stroke={INK} strokeWidth="1.5" />
+          <path d="M84 64 Q94 57 104 63 M116 63 Q126 57 136 64" fill="none" stroke={INK} strokeWidth="3" strokeLinecap="round" />
+          <path d="M86 79 Q94 71 102 79 M118 79 Q126 71 134 79" fill="none" stroke={INK} strokeWidth="3" strokeLinecap="round" />
+          <path d="M78 98 Q84 103 90 100 M142 98 Q136 103 130 100" fill="none" stroke={INK} strokeWidth="1.8" strokeLinecap="round" />
+          <path
+            d="M82 110 Q110 124 138 110 Q133 142 110 144 Q87 142 82 110 Z"
+            fill="#3A2A26"
+            stroke={INK}
+            strokeWidth="2.5"
+            strokeLinejoin="round"
+          />
+          <path d="M86 113 Q110 125 134 113 L132 119 Q110 130 88 119 Z" fill="#fff" />
+          <ellipse cx="110" cy="137" rx="12" ry="4" fill="#C8665A" />
         </>
       )}
-      <g className={showsCorners ? "corners shown" : "corners"}>
-        <circle cx={isTrained ? 80 : 72} cy={isTrained ? 116 : 110} r="4" />
-        <circle cx={isTrained ? 120 : 128} cy={isTrained ? 116 : 110} r="4" />
-        <line x1={isTrained ? 124 : 132} y1={isTrained ? 118 : 112} x2="172" y2={isTrained ? 142 : 140} />
-        <text x="216" y={isTrained ? 156 : 154} textAnchor="end">
-          {isTrained ? "CORNERS: LEVEL" : "CORNERS: RAISED"}
-        </text>
+      {name === "r3" && (
+        <>
+          <path d="M85 65 H104 M116 65 H135" stroke={INK} strokeWidth="3" strokeLinecap="round" />
+          <circle cx="95" cy="78" r="3.5" fill={INK} />
+          <circle cx="125" cy="78" r="3.5" fill={INK} />
+          <ellipse cx="110" cy="124" rx="12" ry="11" fill="#3A2A26" stroke={INK} strokeWidth="2.5" />
+          <path d="M101 118 Q110 111 119 118 Q110 121 101 118 Z" fill="#fff" />
+          <ellipse cx="110" cy="130" rx="6" ry="2.5" fill="#C8665A" />
+        </>
+      )}
+      {name === "r2" && (
+        <>
+          <path d="M85 62 L104 68 M116 68 L135 62" fill="none" stroke={INK} strokeWidth="3.2" strokeLinecap="round" />
+          <path d="M108 63 v6 M112 63 v6" stroke={INK} strokeWidth="1.3" strokeLinecap="round" />
+          <circle cx="95" cy="78" r="3.5" fill={INK} />
+          <circle cx="125" cy="78" r="3.5" fill={INK} />
+          <path
+            d="M86 114 H134 V128 Q134 131 131 131 H89 Q86 131 86 128 Z"
+            fill="#3A2A26"
+            stroke={INK}
+            strokeWidth="2.5"
+            strokeLinejoin="round"
+          />
+          <path d="M88 115 H132 V121 H88 Z" fill="#fff" />
+          <path d="M88 125 H132 V128 Q132 129 131 129 H89 Q88 129 88 128 Z" fill="#fff" />
+          <path d="M86 114 H134" stroke={INK} strokeWidth="2.5" strokeLinecap="round" />
+        </>
+      )}
+      <g className={showsCallout ? "specimen-callout shown" : "specimen-callout"}>
+        {name === "r1" && (
+          <>
+            <circle cx="82" cy="110" r="4" />
+            <circle cx="138" cy="110" r="4" />
+            <line x1="142" y1="112" x2="174" y2="140" />
+            <text x="216" y="154" textAnchor="end">
+              CORNERS: RAISED
+            </text>
+          </>
+        )}
+        {name === "r3" && (
+          <>
+            <line x1="124" y1="126" x2="174" y2="134" />
+            <text x="216" y="146" textAnchor="end">
+              SPEECH,
+              <tspan x="216" dy="11">
+                {" "}
+                NOT LAUGHTER
+              </tspan>
+            </text>
+          </>
+        )}
+        {name === "r2" && (
+          <>
+            <circle cx="86" cy="114" r="4" />
+            <circle cx="134" cy="114" r="4" />
+            <line x1="138" y1="116" x2="174" y2="142" />
+            <text x="216" y="156" textAnchor="end">
+              CORNERS: LEVEL
+            </text>
+          </>
+        )}
       </g>
     </svg>
   );

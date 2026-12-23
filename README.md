@@ -521,8 +521,8 @@ It's split this way because:
 | `lib/audio.ts`, `lib/face.ts`, `lib/smile.ts` | Measuring the laugh and the smile |
 | `lib/reports.ts` | The report sent each second, and what the panel gets from the last one |
 | `lib/ears.ts`, `lib/laughter.ts` | Deciding whether it was a laugh at all |
-| `components/Specimens.tsx`, `lib/specimens.ts` | The reference specimens: two hyenas, one laugh, and what happens when |
-| `public/reference-specimen-r1.mp3` | Reference laugh recorded by the author |
+| `components/Specimens.tsx`, `lib/specimens.ts` | The reference specimens: three faces, two recordings, and what happens when |
+| `public/reference-specimen-r1.mp3`, `public/reference-specimen-r3.mp3` | Reference recordings by the author. |
 | `public/models/yamnet.tflite` | The sound classifier, by Google (Apache 2.0) |
 | `lib/ungradeable.ts` | What can never be graded, and how the guild puts it |
 | `lib/scoring.ts`, `lib/verdict.ts` | Take 1's marks and the panel's words |
