@@ -1,3 +1,4 @@
+import { CourseCatalog } from "@/components/CourseCatalog";
 import { Workshop } from "@/components/Workshop";
 
 export default function Home() {
@@ -6,7 +7,7 @@ export default function Home() {
       <header className="top-bar">
         <div>
           <h1>Laughing Without Smiling Laboratory</h1>
-          <p>A Jack of Peculiar Trades facility</p>
+          <p className="trade-code">Peculiar Trades - 101</p>
         </div>
         <p className="code">Trades offered: one (1)</p>
       </header>
@@ -15,7 +16,7 @@ export default function Home() {
         <Workshop />
       </main>
 
-      <footer>More trades coming never.</footer>
+      <CourseCatalog />
     </>
   );
 }

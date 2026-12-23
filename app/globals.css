@@ -29,6 +29,9 @@
 }
 
 body {
+  display: grid;
+  grid-template: auto 1fr auto / minmax(0, 1fr); /* keeps the footer at the bottom of a tall window */
+  min-height: 100vh;
   margin: 0;
   background: var(--ground);
   color: var(--ink);
@@ -36,16 +39,11 @@ body {
   overflow-anchor: none; /* or the page follows the results down when a trial begins, away from the camera */
 }
 
-main,
-footer {
+main {
+  width: 100%;
   max-width: 79rem;
   margin: 0 auto;
   padding: 1.75rem 1rem;
-}
-
-footer {
-  text-align: center;
-  color: var(--ink-soft);
 }
 
 h1,
@@ -137,6 +135,104 @@ code {
 
 .top-bar p {
   color: var(--bar-label);
+}
+
+/* --- The footer: the course catalog --- */
+
+.catalog {
+  padding: 2.5rem 1rem;
+  color: var(--bar-label);
+  background: var(--scope);
+  border-top: 3px solid var(--laugh);
+}
+
+.catalog h2 {
+  margin-bottom: 1.25rem;
+  padding-bottom: 0.75rem;
+  font: 0.75rem/1.5 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: inherit;
+  border-bottom: 1px solid #2e3b47;
+}
+
+.catalog ul {
+  display: grid;
+  gap: 1.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.catalog li {
+  display: grid;
+  align-content: start; /* beside a title that wraps, a shorter one keeps its status close */
+  gap: 0.25rem;
+}
+
+.top-bar .trade-code,
+.catalog .trade-code {
+  font: 0.75rem/1.3 var(--mono);
+  letter-spacing: 0.04em;
+  color: var(--glow);
+}
+
+.catalog .trade-title {
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--scope-bright);
+}
+
+.trade-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  margin-top: 0.25rem;
+  font: 0.625rem/1.5 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #7e8e9c;
+}
+
+.trade-status .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  font-size: 0.6875rem;
+  letter-spacing: 0.04em;
+  color: var(--bar-label);
+  border: 1px solid #3a4752;
+  border-radius: 999px;
+}
+
+/* The chip's lamp: a hollow ring until the trade opens. */
+.trade-status .chip::before {
+  content: "";
+  flex: none;
+  box-sizing: border-box;
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+}
+
+.trade-status .lit {
+  color: var(--scope-bright);
+  border-color: var(--laugh);
+}
+
+.trade-status .lit::before {
+  background: var(--glow);
+  border: 0;
+  box-shadow: 0 0 6px var(--glow);
+}
+
+@media (min-width: 40rem) {
+  .catalog ul {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
 
 /* --- The trial --- */
@@ -1491,8 +1587,13 @@ code {
     padding-inline: 2rem;
   }
 
-  .top-bar {
-    padding-inline: max(2rem, calc((100vw - 75rem) / 2));
+  .catalog ul {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .top-bar,
+  .catalog {
+    padding-inline: max(2rem, calc((100% - 75rem) / 2));
   }
 
   .viewport {
