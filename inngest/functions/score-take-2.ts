@@ -7,7 +7,7 @@ import { inngest } from "../client";
 import { ONE_CLERK } from "../concurrency";
 import { assignmentAttempted } from "../events";
 
-/** Agent evals, part 3: grade-laugh defers this scorer, which waits for take 2 and credits the coaching strategy. */
+/** Agent evals, part 3: grade-laugh defers this scorer, which waits for take 2 and credits the halftime tip. */
 export const scoreTake2 = createScorer(
   inngest,
   {
@@ -15,9 +15,18 @@ export const scoreTake2 = createScorer(
     schema: staticSchema<{ assessmentId: string; assignment: Assignment }>(),
     concurrency: ONE_CLERK,
   },
-  async ({ event, step, attempt: attemptNumber, maxAttempts }) => {
+  async ({ event, step, parents, attempt: attemptNumber, maxAttempts }) => {
     const { assessmentId, assignment } = event.data;
     const tries = { attempt: attemptNumber, maxAttempts };
+
+    // Credits take 1's run, and the kind of tip it was given.
+    const { runId, experiment } = parents[0];
+    const writeScores = (scores: Record<string, boolean>) =>
+      step.run("write-scores", async () => {
+        for (const [name, value] of Object.entries(scores)) {
+          if (experiment) await inngest.score.experiment({ name, value, experiment, runId });
+        }
+      });
 
     // The page offers take 2 only once it sees this: an event sent before the wait starts is missed.
     await step.run("open-assignment", () => saveStepStatus(assessmentId, "wait-for-attempt", "waiting"));
@@ -28,13 +37,14 @@ export const scoreTake2 = createScorer(
       timeout: process.env.ATTEMPT_TIMEOUT ?? "2m",
     });
 
-    // No take 2 means we don't know if the coaching worked, so write no score rather than a zero.
+    // No take 2 means we don't know if the tip worked, so the other three scores stay empty rather than false.
     if (!attempt) {
       await step.run("note-absence", () => saveStepStatus(assessmentId, "wait-for-attempt", "timed out"));
+      await writeScores({ "took-take-2": false });
       return null;
     }
 
-    const { hit } = await step.run("grade-attempt", async () => {
+    const { reached, smiledAtMs, hit } = await step.run("grade-attempt", async () => {
       await saveStepStatus(assessmentId, "wait-for-attempt", "completed");
       return showStep(assessmentId, "grade-attempt", tries, async () => {
         const result = gradeAttempt(assignment, attempt.data.laugh, attempt.data.smile);
@@ -43,7 +53,12 @@ export const scoreTake2 = createScorer(
       });
     });
 
-    // Inngest credits this to take 1's run, and to the coaching strategy it was given.
-    return { name: "hit-target", value: hit };
+    await writeScores({
+      "took-take-2": true,
+      "reached-target": reached,
+      "kept-straight-face": smiledAtMs === null,
+      "hit-target": hit,
+    });
+    return null;
   },
 );

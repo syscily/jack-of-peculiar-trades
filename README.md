@@ -45,7 +45,7 @@ numbers, every second ───▶  /api/assessments/[id]/evidence ──▶ lau
                                                                  measure-smile
                                                                  score-deadpan → step.score
                                                                  ask-panel-chair ──▶ panel-chair: write-verdict
-                                                                 choose-coaching → choose-assignment
+                                                                 choose-assignment → halftime-tip
                                                                  issue-certificate
 polls every second ◀──────  /api/assessments/[id] ◀── store      announce-certificate ──▶ certificate.issued
                                                                  defer(…)
@@ -97,14 +97,13 @@ A master can laugh any way on command. So the guild finds the most extreme thing
 pitch) and asks you to change it, still without smiling.
 
 - Every assignment has a target: 6 dB louder or quieter, which is easy to hear, twice or half as long, half as high
-  again or a third lower. Only a trait with that much room both ways is picked, so both coaching strategies ask for
-  equally big changes. If none has room, both ask for a loudness closer to ordinary.
+  again or a third lower. It's always back towards ordinary, and never a loudness the microphone can't tell.
 - Loudness is that of your loudest second in total. An average would undercount a louder laugh, because more of each
   "ha" fading away would be counted too.
 - Take 2 is a **hit** if it reaches the target, or goes past it, with a straight face. Anything else is a **miss**, and
   the report says why: "Missed by 4 dB." A smile is always a miss, even on target.
-- If a take can't be graded (silence, no face), you may try it again. If you never try, no score is written: the guild
-  doesn't know whether its coaching worked, which isn't the same as knowing it failed.
+- If a take can't be graded (silence, no face), you may try it again. If you never try, the only score written is
+  `took-take-2`, as false: the guild doesn't know whether its tip worked, which isn't the same as knowing it failed.
 
 ## The twelve primitives
 
@@ -116,7 +115,7 @@ Each one does a job for the one laugh being graded. The functions are in `innges
 | Wait for event | The run pauses until your laugh arrives, or 60 seconds pass and the panel goes home | `wait-for-evidence` in `grade-laugh.ts` |
 | Fail fast | `NonRetriableError` stops a take that can never be graded: a sound that isn't laughter, silence, no face for most of it, or missing or broken data. `onFailure` then announces why, and `record-dismissal` writes it down | `check-evidence` in `grade-laugh.ts`; `record-dismissal.ts`; the rules are in `lib/ungradeable.ts`; see [Fail fast, in full](#fail-fast-in-full) |
 | Invoke | `grade-laugh` hands the verdict to `panel-chair`, a function of its own, and waits up to 30 seconds for the answer. If the chair fails or takes too long, the marks stand without it | `ask-panel-chair` in `grade-laugh.ts`; `panel-chair.ts`; see [Invoke, in full](#invoke-in-full) |
-| Agent evals | Scores each take, and tests which of two coaching strategies gets more hits in take 2 | `step.score` and `choose-coaching` in `grade-laugh.ts`; the deferred scorer in `score-take-2.ts`; see [Agent evals, in full](#agent-evals-in-full) |
+| Agent evals | Scores each take, and tests whether a halftime tip made for your assignment beats a generic one | `step.score` and `halftime-tip` in `grade-laugh.ts`; the deferred scorer in `score-take-2.ts`; see [Agent evals, in full](#agent-evals-in-full) |
 | Throttling | About 20 new assessments a minute may start, so a rush can't burn through the month's free storage commands. In a rush, people wait in line for up to a minute | `throttle` and `timeouts` in `seat-apprentice.ts`; see [Throttling, in full](#throttling-in-full) |
 | Priority | Smiled last time? Your next run is held for 10 seconds while the page shows some advice (`-10`). Practicing? You go ahead of the line when the panel is busy (`+60`). It's worked out from the event that starts the run | `priority` in `seat-apprentice.ts`; see [Priority, in full](#priority-in-full) |
 | Debounce | The panel waits until you've finished laughing. The page reports every second, and each report restarts a clock. After 2 quiet seconds (`period`), or once 15 seconds are up (`timeout`), the function runs with the last report only. That's why every report covers the whole laugh so far. Each assessment has its own clock (`key`). If you close the tab mid-laugh, your last report is still judged | `debounce` in `finish-laugh.ts`; the reports are in `lib/reports.ts` |
@@ -142,10 +141,10 @@ the size of the set.
 | `save-progress` | History is kept by assessment id, and the first entry for an id stays |
 | Saving to the assessment file (every step that shows its progress) | Sets fields to a value, and never adds to one |
 | `save-timeline` | The timeline remembers which runs it has saved, and skips a repeat |
-| `note-wake-time`, `pick-halftime-speech` | The time and the speech may change, but the last one saved is the one that's used |
+| `note-wake-time`, `pick-tailored-tip`, `pick-generic-tip` | The time and the tip may change, but the last one saved is the one that's used |
 | `open-the-door`, `announce-certificate`, `announce-dismissal` | The events have an `id`, and Inngest ignores one it has already seen in the last 24 hours |
 | `submit-final-take` | The panel waits for one such event, and nothing is listening for a second |
-| `step.score`, and the scorer's `hit-target` | A score is set by name, so a repeat replaces it with the same value |
+| `step.score`, and the scorer's `write-scores` | A score is set by name, so a repeat replaces it with the same value |
 | `defer` | Inngest keeps one per name in each run |
 | `ask-panel-chair` | The chair only writes a verdict, and the same marks always get the same one |
 
@@ -196,16 +195,36 @@ stand." This only works in `pnpm dev`: production builds ignore it.
 
 ## Agent evals, in full
 
-The thing being evaluated is the guild's coaching. Which advice hits the target more often: do the **opposite** of your
-most extreme trait, or **more** of the same?
+"We changed the prompt. Is it actually better?" Here the prompt is the coach's tip at halftime, and you're the model.
+Does a tip made for your assignment help more than one that would suit anybody?
+
+- **Tailored:** "Laugh like a disappointed bear", if you were asked to go lower. Each direction has two of its own.
+- **Generic:** "Hands in, everyone. It's just you. Still, hands in." There are six, and none hints at a direction.
 
 1. **Score now.** `step.score` records take 1's `real-laugh`, `laugh-certainty`, `deadpan-score` and
-   `no-smile-detected`, and whether the apprentice was given advice first (`absurd-advice`).
-2. **Experiment.** `group.experiment` gives each run one of the two strategies at random, and it keeps it on retries.
-3. **Score later.** Nobody knows yet whether the coaching worked, so `grade-laugh` defers a scorer and ends. The scorer
-   waits for take 2, then returns one yes or no, `hit-target`. Inngest credits it to take 1's run and to its strategy.
+   `no-smile-detected`. If you were held for advice first, `face-held-after-advice` says whether you then kept from
+   smiling.
+2. **Experiment.** `group.experiment` gives each run one kind of tip at random, 50/50 (`experiment.weighted`), and it
+   keeps it on retries. Everything else is the same for everyone, the assignment rule included.
+3. **Score later.** Nobody knows yet whether the tip worked, so `grade-laugh` defers a scorer and ends. The scorer waits
+   for take 2, then credits its scores to take 1's run and to the kind of tip it was given:
 
-Inngest Cloud shows the hit rate for each strategy. With few attempts, a lead is mostly luck.
+| Score | True when |
+| --- | --- |
+| `reached-target` | Take 2 reached the target, smiling or not. **This is the main one:** it's what a tip can change |
+| `kept-straight-face` | No smile was detected in take 2 |
+| `hit-target` | Both of the above |
+| `took-take-2` | There was a take 2. If not, this is false and the other three aren't written |
+
+**An honest note.** An earlier version compared two kinds of assignment: do the opposite of your most extreme trait, or
+more of it. That was biased. An extreme reading tends to be less extreme the second time anyway (regression to the mean),
+so "opposite" could win without any coaching. Now the assignment rule is the same for everyone, so that drift helps both
+kinds of tip equally, and a difference that lasts reflects the tip. With few visitors, any lead is mostly luck. It's
+ongoing research.
+
+Someone who presses "I'm ready now" may barely see their tip. They're counted anyway, because they were given it: leaving
+them out could tilt the comparison. And `face-held-after-advice` has nothing to compare with, so it can't show that the
+advice works, only how often the face held.
 
 ## Throttling, in full
 
@@ -284,8 +303,8 @@ a second.
 assessments run in parallel.**
 
 Everything about an assessment is in one file. To change it, a function reads the whole file and writes it all back, so
-two at once could erase each other's work. That's a real risk after the certificate: `schedule-retake` (the countdown and
-the speech) and `score-take-2` (opening take 2) start at the same moment. So every function that writes to the file
+two at once could erase each other's work. That's a real risk after the certificate: `schedule-retake` (the
+countdown) and `score-take-2` (opening take 2) start at the same moment. So every function that writes to the file
 shares one constant, from `inngest/concurrency.ts`:
 
 ```ts
@@ -363,7 +382,7 @@ It's split this way because:
 | `lib/scoring.ts`, `lib/verdict.ts` | Take 1's marks and the panel's words |
 | `lib/report-card.ts`, `components/Certificate.tsx` | The letter grades, the progress since last time, and the card itself |
 | `lib/assignment.ts` | Choosing the assignment, and grading take 2 |
-| `lib/halftime.ts`, `lib/progress.ts` | The coach's speeches and the countdown; what "Under the hood" says about each function |
+| `lib/halftime.ts`, `lib/progress.ts` | The coach's tips and the countdown; what "Under the hood" says about each function |
 | `lib/practice.ts`, `lib/priority.ts`, `lib/advice.ts` | What this browser remembers about your last take, what that does to your place in line, and the advice after a smile |
 | `lib/queue.ts` | Whether a new assessment is starting, in line or expired |
 | `lib/timeline.ts`, `components/LaughTimeline.tsx` | The second-by-second readings, and the chart on the certificate |

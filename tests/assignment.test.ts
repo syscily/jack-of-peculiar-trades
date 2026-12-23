@@ -15,49 +15,34 @@ const ordinary: Laugh = { durationMs: 1500, loudDb: -30, peakDb: -15, pitchHz: 3
 const face = (smile: number): Smile => ({ maxSmile: smile, smileTimeline: [0, 1, 2].map((i) => ({ atMs: i * 100, smile })) });
 
 describe("chooseAssignment", () => {
-  it("asks for the opposite of the most extreme trait, or for more of it", () => {
-    const loud = { ...ordinary, loudDb: -16 };
-    expect(chooseAssignment("opposite", loud)).toEqual({ strategy: "opposite", trait: "loudness", before: -16, target: -22 });
-    expect(chooseAssignment("more", loud).target).toBe(-10);
-
-    const short = { ...ordinary, durationMs: 800 };
-    expect(directionOf(chooseAssignment("opposite", short))).toBe("longer");
-    expect(directionOf(chooseAssignment("more", short))).toBe("shorter");
-
-    const high = { ...ordinary, pitchHz: 500 };
-    expect(directionOf(chooseAssignment("opposite", high))).toBe("lower");
-    expect(directionOf(chooseAssignment("more", high))).toBe("higher");
-  });
-
-  it("only picks a trait with a whole step of room both ways", () => {
-    const long = (durationMs: number) => chooseAssignment("more", { ...ordinary, durationMs });
-    expect(long(2500)).toMatchObject({ trait: "length", target: 5000 });
-    expect(long(2600).trait).not.toBe("length");
-    expect(chooseAssignment("opposite", { ...ordinary, durationMs: 500 }).trait).not.toBe("length");
-    expect(chooseAssignment("more", { ...ordinary, pitchHz: 700 }).trait).not.toBe("pitch");
+  it("asks for the reverse of the most extreme trait", () => {
+    expect(chooseAssignment({ ...ordinary, loudDb: -16 })).toEqual({ trait: "loudness", before: -16, target: -22 });
+    const direction = (changes: Partial<Laugh>) => directionOf(chooseAssignment({ ...ordinary, ...changes }));
+    expect(direction({ loudDb: -16 })).toBe("quieter");
+    expect(direction({ loudDb: -44 })).toBe("louder");
+    expect(direction({ durationMs: 5000 })).toBe("shorter");
+    expect(direction({ durationMs: 800 })).toBe("longer");
+    expect(direction({ pitchHz: 500 })).toBe("lower");
+    expect(direction({ pitchHz: 160 })).toBe("higher");
   });
 
   it("copes without a clear note", () => {
-    expect(chooseAssignment("opposite", { ...ordinary, durationMs: 5000, pitchHz: null }).trait).toBe("loudness");
+    expect(chooseAssignment({ ...ordinary, loudDb: -16, pitchHz: null }).trait).toBe("loudness");
   });
 
-  it("never asks for a loudness the microphone can't tell", () => {
+  it("always finds something to ask for, and never a loudness the microphone can't tell", () => {
     for (let loudDb = -50; loudDb <= 0; loudDb++) {
-      for (const strategy of ["opposite", "more"] as const) {
-        // With no other trait to pick, it has to be loudness.
-        const { trait, target } = chooseAssignment(strategy, { ...ordinary, loudDb, durationMs: 5000, pitchHz: null });
-        expect(trait).toBe("loudness");
-        expect(Math.abs(target - loudDb)).toBe(6);
-        if (loudDb < -39) expect(target).toBeGreaterThan(loudDb);
-        else if (loudDb > -16) expect(target).toBeLessThan(loudDb);
-        else expect(target >= -45 && target <= -10).toBe(true);
+      for (const durationMs of [200, 1500, 5000]) {
+        const { trait, before, target } = chooseAssignment({ ...ordinary, loudDb, durationMs, pitchHz: null });
+        expect(target).not.toBe(before);
+        if (trait === "loudness") expect(target >= -45 && target <= -10).toBe(true);
       }
     }
   });
 });
 
 describe("gradeAttempt", () => {
-  const louder = { strategy: "opposite", trait: "loudness", before: -36, target: -26 } as const;
+  const louder = { trait: "loudness", before: -36, target: -26 } as const;
   const report = (assignment: Assignment, laugh: Partial<Laugh>, smile = face(0.1)) => {
     const attempt = gradeAttempt(assignment, { ...ordinary, ...laugh }, smile);
     return [attempt.hit ? "HIT" : "MISS", explain(assignment, attempt)];
@@ -94,7 +79,7 @@ describe("gradeAttempt", () => {
 
 describe("changeSince", () => {
   it("says what changed since take 1", () => {
-    const from = (trait: Trait, before: number) => ({ strategy: "more", trait, before, target: 0 }) as const;
+    const from = (trait: Trait, before: number) => ({ trait, before, target: 0 }) as const;
     expect(changeSince(from("loudness", -36), -30)).toBe("6 dB louder");
     expect(changeSince(from("length", 1200), 800)).toBe("0.4 s shorter");
     expect(changeSince(from("pitch", 300), 400)).toBe("5 semitones higher");

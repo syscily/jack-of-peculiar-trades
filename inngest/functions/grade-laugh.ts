@@ -1,5 +1,6 @@
 import { experiment, NonRetriableError } from "inngest";
-import { chooseAssignment, directionOf, type Strategy } from "@/lib/assignment";
+import { chooseAssignment, directionOf } from "@/lib/assignment";
+import { GENERIC_TIPS, pickTip, TAILORED_TIPS } from "@/lib/halftime";
 import { isLaughter } from "@/lib/laughter";
 import { deadpanScore, facePoints, laughCertainty, laughPoints } from "@/lib/scoring";
 import { showStep } from "@/lib/show-step";
@@ -115,7 +116,10 @@ export const gradeLaugh = inngest.createFunction(
     await step.score("record-laugh-certainty", { name: "laugh-certainty", value: strength });
     await step.score("record-deadpan-score", { name: "deadpan-score", value: score });
     await step.score("record-straight-face", { name: "no-smile-detected", value: maxSmile < SMILE_THRESHOLD });
-    await step.score("record-absurd-advice", { name: "absurd-advice", value: event.data.smiledLastTime === true });
+    // Only for someone who was held for advice before this take: did the face hold?
+    if (event.data.smiledLastTime) {
+      await step.score("record-face-after-advice", { name: "face-held-after-advice", value: maxSmile < SMILE_THRESHOLD });
+    }
 
     // Invoke: calls another function like a colleague, and pauses here until it returns the verdict.
     let verdict = CHAIR_UNAVAILABLE;
@@ -130,21 +134,29 @@ export const gradeLaugh = inngest.createFunction(
     }
     const chairStatus = verdict === CHAIR_UNAVAILABLE ? "unavailable" : "completed";
 
-    const assignBy = (strategy: Strategy) =>
-      step.run("choose-assignment", async () => {
-        await saveStepStatus(assessmentId, "ask-panel-chair", chairStatus);
-        await saveStepStatus(assessmentId, "choose-coaching", "completed");
-        return showStep(assessmentId, "choose-assignment", tries, async () => {
-          const result = chooseAssignment(strategy, laugh);
-          await saveAssessment(assessmentId, { assignment: result });
-          return result;
-        });
+    const assignment = await step.run("choose-assignment", async () => {
+      await saveStepStatus(assessmentId, "ask-panel-chair", chairStatus);
+      return showStep(assessmentId, "choose-assignment", tries, async () => {
+        const result = chooseAssignment(laugh);
+        await saveAssessment(assessmentId, { assignment: result });
+        return result;
+      });
+    });
+
+    const pickFrom = (tips: string[]) =>
+      showStep(assessmentId, "halftime-tip", tries, async () => {
+        const result = pickTip(tips);
+        await saveAssessment(assessmentId, { tip: result });
+        return result;
       });
 
-    // Agent evals, part 2: an experiment. Each run gets one coaching strategy at random, and keeps it on retries.
-    const { result: assignment, experimentRef } = await group.experiment("choose-coaching", {
-      variants: { opposite: () => assignBy("opposite"), more: () => assignBy("more") },
-      select: experiment.weighted({ opposite: 50, more: 50 }),
+    // Agent evals, part 2: an experiment. Each run gets one kind of tip at random, and keeps it on retries.
+    const { result: tip, experimentRef } = await group.experiment("halftime-tip", {
+      variants: {
+        tailored: () => step.run("pick-tailored-tip", () => pickFrom(TAILORED_TIPS[directionOf(assignment)])),
+        generic: () => step.run("pick-generic-tip", () => pickFrom(GENERIC_TIPS)),
+      },
+      select: experiment.weighted({ tailored: 50, generic: 50 }),
     });
 
     await step.run("issue-certificate", () =>
@@ -163,14 +175,14 @@ export const gradeLaugh = inngest.createFunction(
           laughterPoints: laughPoints(strength),
           verdict,
           keptStraightFace: maxSmile < SMILE_THRESHOLD,
-          direction: directionOf(assignment),
+          tip,
         },
         // Same certificate, same id: duplicates are ignored for 24 hours.
         { id: `certificate-${assessmentId}` },
       ),
     );
 
-    // Starts when this run ends. Its score is credited to this run and to the strategy it was given.
+    // Starts when this run ends. Its scores are credited to this run and to the tip it was given.
     defer("score-take-2", {
       function: scoreTake2,
       data: { assessmentId, assignment },

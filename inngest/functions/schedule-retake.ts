@@ -1,4 +1,4 @@
-import { HALFTIME_MS, pickSpeech } from "@/lib/halftime";
+import { HALFTIME_MS } from "@/lib/halftime";
 import { reportListener } from "@/lib/listeners";
 import { saveAssessment } from "@/lib/store";
 import type { Assessment } from "@/lib/types";
@@ -6,7 +6,7 @@ import { inngest } from "../client";
 import { ONE_CLERK } from "../concurrency";
 import { assessmentStarted, certificateIssued, retakeStartedEarly } from "../events";
 
-/** Halftime: gives the apprentice ten seconds and a speech, then opens take 2. */
+/** Halftime: gives the apprentice ten seconds with the coach's tip, then opens take 2. */
 export const scheduleRetake = inngest.createFunction(
   {
     id: "schedule-retake",
@@ -19,7 +19,7 @@ export const scheduleRetake = inngest.createFunction(
     ],
   },
   async ({ event, step, attempt, maxAttempts }) => {
-    const { assessmentId, direction } = event.data;
+    const { assessmentId } = event.data;
     const save = (fields: Partial<Assessment>) =>
       reportListener("schedule-retake", assessmentId, { attempt, maxAttempts }, () => saveAssessment(assessmentId, fields));
 
@@ -27,12 +27,6 @@ export const scheduleRetake = inngest.createFunction(
       const time = new Date(Date.now() + HALFTIME_MS).toISOString();
       await save({ wakeAt: time });
       return time;
-    });
-
-    await step.run("pick-halftime-speech", async () => {
-      const speech = pickSpeech(direction);
-      await save({ speech });
-      return speech;
     });
 
     // Sleep: the run pauses until the exact time the page is counting down to, using no compute.

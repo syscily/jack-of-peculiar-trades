@@ -220,7 +220,7 @@ export function Workshop() {
               {inUnits(assignment.trait, assignment.target)}.
             </p>
             {isHalftime && assessment?.wakeAt && (
-              <Halftime wakeAt={assessment.wakeAt} speech={assessment.speech} onReady={startTake2Early} />
+              <Halftime wakeAt={assessment.wakeAt} tip={assessment.tip} onReady={startTake2Early} />
             )}
             {assessment?.take2 === "started early" && !attempt && (
               <p className="halftime-note">Countdown cancelled: you were ready.</p>

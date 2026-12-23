@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { pickSpeech, secondsLeft, SPEECHES } from "@/lib/halftime";
+import { GENERIC_TIPS, pickTip, secondsLeft, TAILORED_TIPS } from "@/lib/halftime";
 import { retakeStatus, tallyStatus, wasReplaced } from "@/lib/progress";
 import type { Assessment, ListenerReports } from "@/lib/types";
 
-const DIRECTIONS = ["louder", "quieter", "longer", "shorter", "higher", "lower"];
 const wakeAt = "2026-12-23T12:00:10.000Z";
 const start = Date.parse("2026-12-23T12:00:00.000Z");
 const progress = (fields: Partial<Assessment>, listeners: ListenerReports = {}) => ({
@@ -12,12 +11,19 @@ const progress = (fields: Partial<Assessment>, listeners: ListenerReports = {}) 
 });
 const status = (fields: Partial<Assessment>) => retakeStatus(progress(fields), () => "12:00:10");
 
-describe("pickSpeech", () => {
-  it.each(DIRECTIONS)("only picks lines that suit %s", (direction) => {
-    const picked = new Set(Array.from({ length: 50 }, (_, i) => pickSpeech(direction, () => i / 50)));
-    const suitable = SPEECHES.filter((s) => !s.direction || s.direction === direction).map((s) => s.line);
-    expect([...picked].sort()).toEqual([...suitable].sort());
-    expect(SPEECHES.some((s) => s.direction === direction)).toBe(true);
+describe("the coach's tips", () => {
+  it.each(Object.entries(TAILORED_TIPS))("has two or three of its own for %s", (_direction, tips) => {
+    expect(tips.length === 2 || tips.length === 3).toBe(true);
+    for (const tip of tips) expect(GENERIC_TIPS).not.toContain(tip);
+  });
+
+  it("never hints at a direction in a generic one", () => {
+    for (const tip of GENERIC_TIPS) expect(tip).not.toMatch(/loud|quiet|long|short|high|low|deep|burst|pace/i);
+  });
+
+  it("picks any of the tips it's given, and nothing else", () => {
+    const picked = Array.from({ length: 60 }, (_, i) => pickTip(GENERIC_TIPS, () => i / 60));
+    expect(new Set(picked)).toEqual(new Set(GENERIC_TIPS));
   });
 });
 

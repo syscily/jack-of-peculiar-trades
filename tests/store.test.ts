@@ -30,20 +30,20 @@ describe("an assessment's file", () => {
   });
 
   it("loses a change when two writers don't take turns, which is why there's one clerk", async () => {
-    await Promise.all([saveAssessment(id, { speech: "Hands in." }), saveStepStatus(id, "wait-for-attempt", "waiting")]);
+    await Promise.all([saveAssessment(id, { tip: "Hands in." }), saveStepStatus(id, "wait-for-attempt", "waiting")]);
     const { assessment, steps } = await getFile(id);
-    expect([assessment?.speech, steps["wait-for-attempt"]].filter(Boolean)).toHaveLength(1);
+    expect([assessment?.tip, steps["wait-for-attempt"]].filter(Boolean)).toHaveLength(1);
   });
 
   it("can't lose the page's notes, which are kept beside it", async () => {
     await saveAssessment(id, { status: "issued", take2: "opened" });
-    await Promise.all([addNote(id, { take2: "started early" }), saveAssessment(id, { speech: "Hands in." })]);
+    await Promise.all([addNote(id, { take2: "started early" }), saveAssessment(id, { tip: "Hands in." })]);
     await addNote(id, { replaced: true });
     expect((await getFile(id)).assessment).toEqual({
       status: "issued",
       take2: "started early",
       replaced: true,
-      speech: "Hands in.",
+      tip: "Hands in.",
     });
   });
 });

@@ -29,8 +29,8 @@ const GRADE_LAUGH: Step[] = [
     about: "Calls a second function, and waits up to 30 seconds for its verdict.",
     invokes: { name: "panel-chair", steps: PANEL_CHAIR },
   },
-  { id: "choose-coaching", primitive: "Agent evals", about: "An experiment: ask for the opposite, or for more?" },
-  { id: "choose-assignment", primitive: "Durable step", about: "Finds your most extreme trait and sets take 2." },
+  { id: "choose-assignment", primitive: "Durable step", about: "Finds your most extreme trait, and asks for the reverse." },
+  { id: "halftime-tip", primitive: "Agent evals", about: "An experiment: a tip for your assignment, or one for anybody?" },
   { id: "issue-certificate", primitive: "Durable step", about: "Signs and seals the result." },
   { id: "announce-certificate", primitive: "Fan-out", about: "certificate.issued → schedule-retake, tally-certificates, record-progress." },
 ];
@@ -38,7 +38,7 @@ const GRADE_LAUGH: Step[] = [
 /** And of inngest/functions/score-take-2.ts. */
 const SCORE_TAKE_2: Step[] = [
   { id: "wait-for-attempt", primitive: "Wait for event", about: "Pauses until take 2 arrives, or gives up on it." },
-  { id: "grade-attempt", primitive: "Agent evals", about: "A hit or a miss? Credits the coaching either way." },
+  { id: "grade-attempt", primitive: "Agent evals", about: "A hit or a miss? Credits the halftime tip either way." },
 ];
 
 /** Shows each step of the workflow as Inngest runs it. */

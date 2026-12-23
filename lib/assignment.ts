@@ -1,17 +1,17 @@
 import { biggestSmile, SMILE_THRESHOLD } from "./smile";
 import type { Laugh, Smile } from "./types";
 
-export type Strategy = "opposite" | "more";
 export type Trait = "loudness" | "length" | "pitch";
 
 /** Homework after take 1: change one thing about the laugh. */
-export type Assignment = { strategy: Strategy; trait: Trait; before: number; target: number };
+export type Assignment = { trait: Trait; before: number; target: number };
 
 /** How take 2 went. A hit reaches the target with a straight face; anything else is a miss. */
 export type Attempt = { after: number; reached: boolean; smiledAtMs: number | null; hit: boolean };
 
 type Ruler = {
   typical: number;
+  /** The lowest and highest targets worth setting. */
   min: number;
   max: number;
   /** How big a change to ask for. */
@@ -31,33 +31,18 @@ const RULERS: Record<Trait, Ruler> = {
   pitch: { typical: 300, min: 100, max: 900, step: 1, toScale: (hz) => Math.log(hz) / Math.log(1.5), fromScale: (s) => 1.5 ** s },
 };
 
-/**
- * Finds the most extreme thing about a laugh, and asks for the opposite, or for even more of it.
- * Only traits with a whole step of room both ways are considered, so either way is equally hard.
- */
-export function chooseAssignment(strategy: Strategy, laugh: Laugh): Assignment {
-  const [mostExtreme] = (Object.keys(RULERS) as Trait[])
-    .flatMap((trait) => {
-      const before = valueOf(trait, laugh);
-      const { typical, min, max, step, toScale } = RULERS[trait];
-      if (before === null) return [];
-      const room = Math.min(toScale(before) - toScale(min), toScale(max) - toScale(before));
-      return room >= step ? [{ trait, before, lean: toScale(before) - toScale(typical) }] : [];
-    })
-    .sort((a, b) => Math.abs(b.lean) - Math.abs(a.lean));
-
-  // Nothing has room both ways? Then it's loudness, back towards ordinary, whatever the strategy.
-  if (!mostExtreme) return { strategy, ...change("loudness", laugh.loudDb, laugh.loudDb < RULERS.loudness.typical ? 1 : -1) };
-
-  const { trait, before, lean } = mostExtreme;
-  const goesUp = (strategy === "more") === lean >= 0;
-  return { strategy, ...change(trait, before, goesUp ? 1 : -1) };
-}
-
-/** One step up or down from where the trait was. */
-function change(trait: Trait, before: number, direction: 1 | -1) {
-  const { step, toScale, fromScale } = RULERS[trait];
-  return { trait, before, target: Math.round(fromScale(toScale(before) + direction * step)) };
+/** Finds the most extreme thing about a laugh, and asks for one step the other way. */
+export function chooseAssignment(laugh: Laugh): Assignment {
+  const choices = (Object.keys(RULERS) as Trait[]).flatMap((trait) => {
+    const before = valueOf(trait, laugh);
+    if (before === null) return [];
+    const { typical, min, max, step, toScale, fromScale } = RULERS[trait];
+    const lean = toScale(before) - toScale(typical);
+    const target = Math.round(fromScale(toScale(before) + (lean < 0 ? step : -step)));
+    return target >= min && target <= max ? [{ extreme: Math.abs(lean), assignment: { trait, before, target } }] : [];
+  });
+  // Never empty: a laugh always has a length, and there's always room to change it.
+  return choices.reduce((most, next) => (next.extreme > most.extreme ? next : most)).assignment;
 }
 
 /** Grades take 2 against the assignment. */
@@ -91,14 +76,16 @@ export function valueOf(trait: Trait, laugh: Laugh): number | null {
   return { loudness: laugh.loudDb, length: laugh.durationMs, pitch: laugh.pitchHz }[trait];
 }
 
-const COMPARATIVES: Record<Trait, { up: string; down: string }> = {
+const COMPARATIVES = {
   loudness: { up: "louder", down: "quieter" },
   length: { up: "longer", down: "shorter" },
   pitch: { up: "higher", down: "lower" },
-};
+} as const;
+
+export type Direction = "louder" | "quieter" | "longer" | "shorter" | "higher" | "lower";
 
 /** "quieter", "longer" and so on. */
-export function directionOf({ trait, before, target }: Assignment): string {
+export function directionOf({ trait, before, target }: Assignment): Direction {
   return COMPARATIVES[trait][target > before ? "up" : "down"];
 }
 

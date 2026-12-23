@@ -72,7 +72,7 @@ export type Assessment = {
   /** When halftime ends, as an ISO time. */
   wakeAt?: string;
   /** What the coach says at halftime. */
-  speech?: string;
+  tip?: string;
   /** How take 2 was opened: by the countdown, or by an apprentice who couldn't wait. */
   take2?: "opened" | "started early";
   /** The same apprentice has since started another assessment. */

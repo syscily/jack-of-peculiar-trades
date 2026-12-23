@@ -86,8 +86,8 @@ type CertificateIssued = {
   laughterPoints: number;
   verdict: string;
   keptStraightFace: boolean;
-  /** What take 2 asks for, such as "louder". */
-  direction: string;
+  /** What the coach says at halftime. */
+  tip: string;
 };
 
 /** Sent when the panel has reached its verdict. Carries all that its listeners need. */

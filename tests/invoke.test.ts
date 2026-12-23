@@ -23,7 +23,7 @@ async function grade(invoke: Invoke) {
   const sendEvent = vi.fn();
   const step = { run, invoke, sendEvent, score: async () => {}, waitForEvent: async () => ({ data: evidence }) };
   const group = {
-    experiment: async (_: string, { variants }: { variants: { opposite: () => Promise<unknown> } }) => ({ result: await variants.opposite() }),
+    experiment: async (_: string, { variants }: { variants: { generic: () => Promise<unknown> } }) => ({ result: await variants.generic() }),
   };
   const event = { data: { assessmentId, apprenticeId: "jack" } };
   const outcome = await (gradeLaugh as unknown as Handler).fn({ event, step, group, defer: () => {}, attempt: 0, maxAttempts: 5 });
@@ -63,7 +63,7 @@ describe.each([
   it("the marks stand, and everything but the verdict is the same", async () => {
     const normal = await grade(answers);
     const without = await grade(fails);
-    expect(without.certificate).toEqual({ ...normal.certificate, verdict: CHAIR_UNAVAILABLE });
+    expect(without.certificate).toEqual({ ...normal.certificate, verdict: CHAIR_UNAVAILABLE, tip: expect.any(String) });
     expect(without.certificate).toMatchObject({ status: "issued", deadpanScore: normal.certificate.deadpanScore });
     expect(without.outcome).toMatchObject({ outcome: "certificate issued" });
     expect(without.announcement.data.verdict).toBe(CHAIR_UNAVAILABLE);
