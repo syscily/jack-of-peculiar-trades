@@ -30,15 +30,15 @@ const GRADE_LAUGH: Step[] = [
     invokes: { name: "panel-chair", steps: PANEL_CHAIR },
   },
   { id: "choose-assignment", primitive: "Durable step", about: "Finds your most extreme trait, and adjusts the protocol to reverse it." },
-  { id: "halftime-tip", primitive: "Agent evals", about: "An experiment: a technician’s note for your protocol, or one for anybody?" },
+  { id: "halftime-tip", primitive: "Agent evals", about: "An experiment with two kinds of technician’s note. The note you’re issued is what’s being scored." },
   { id: "issue-certificate", primitive: "Durable step", about: "Signs and stamps the results." },
-  { id: "announce-certificate", primitive: "Fan-out", about: "certificate.issued → schedule-retake, tally-certificates, record-progress." },
+  { id: "announce-certificate", primitive: "Fan-out", about: "certificate.issued → schedule-retake, tally-certificates (the Lab’s tally) and record-progress." },
 ];
 
 /** And of inngest/functions/score-take-2.ts. */
 const SCORE_TAKE_2: Step[] = [
   { id: "wait-for-attempt", primitive: "Wait for event", about: "Pauses until Trial 2 arrives, or gives up on it." },
-  { id: "grade-attempt", primitive: "Agent evals", about: "Target met, or not? Credits the technician’s note either way." },
+  { id: "grade-attempt", primitive: "Agent evals", about: "Target met, or not? Either way, it scores the technician’s note you were issued." },
 ];
 
 /** Shows each step of the workflow as Inngest runs it. */
