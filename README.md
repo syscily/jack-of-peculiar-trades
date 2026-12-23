@@ -293,21 +293,26 @@ everyone wandered off after take 1, it would be about 1 hour, because the page k
 In our own test of a rush, 44 started in the first minute: the 25 together, then 19 more, one every 3 seconds, as places
 came free. In the next minute it was 20.
 
-The throttle is at the front door, `seat-apprentice`, because nearly every command follows from someone being let in. It
+The throttle is at intake, `seat-apprentice`, because nearly every command follows from someone being let in. It
 doesn't cover a note or two when you press Start, or the page asking for news while you're in line.
 
 ### Send a rush
 
-An ordinary visitor never sees the throttle, so the Instrument log has a button for it. "Send a rush" sends 29 empty test
-sessions, then a real one of yours, all into a lane of their own.
+An ordinary visitor never sees the throttle, so the Instrument log has a button for it. "Send a rush" sends 29 decoy
+trainees, then a real session of yours, all into a lane of their own. The page shows how many decoys are still ahead.
 
-- **They go through the real throttle.** Then `seat-apprentice` returns at once: no steps, no case and nothing stored. A
-  rush costs 29 extra Inngest runs, and 5 storage commands to keep count.
+- **They go through the real throttle.** Once let in, a decoy is counted in one step, `count-decoy`, and leaves. It opens no
+  case and gets no grade.
+- **The count is measured.** It's a set of decoy ids, so a step that runs twice counts its decoy once. The page asks for it
+  twice a second. When you're let in, `count-decoys-ahead` records it, and that's the number in the log: "Admitted after 29
+  decoys, 14.4 s in line (measured)."
 - **Why 29.** A fresh lane lets in 25 together, then one every 3 seconds. Yours is 30th: 5 turns of 3 seconds, less a
-  second's pause after the tests are sent. We measured 14.5 to 14.8 seconds, or about 24 if you smiled last time.
-- **The pause and the priority keep the order.** Without the pause, your session could start before the tests lined up. And
-  the tests copy your priority, or practicing would move you past them. Even so, the order isn't guaranteed, so the log says
-  how many were "sent ahead of you", not that you were behind them.
+  second's pause after the decoys are sent. That's about 14 seconds, or 24 if you smiled last time. It's also why the
+  display starts near 4.
+- **The pause and the priority keep the order.** Without the pause, you could be let in before the decoys lined up. And the
+  decoys copy your priority: when we gave `+60` to the trainee alone, they were let in after 25 decoys and 2.4 seconds. Even
+  so, the order isn't guaranteed. In one of our rushes, only 27 went first, and the log says so when that happens.
+- **What it costs:** about 59 extra Inngest executions, and about 95 storage commands.
 - **Limits:** one an hour for each browser, and 3 a minute and 30 a day for everyone.
 
 In our own test, a session in the public lane started as usual during a rush. The lanes share one thing: the number of steps
@@ -461,7 +466,7 @@ It's split this way because:
 | `lib/report-card.ts`, `components/Certificate.tsx` | The letter grades, the progress since last time, and the card itself |
 | `lib/assignment.ts` | Choosing the assignment, and grading take 2 |
 | `lib/instrument-log.ts`, `lib/note-in-log.ts` | Every line the Instrument log can say, and writing one down |
-| `lib/rush.ts` | "Send a rush": its size, its limits and its test sessions |
+| `lib/rush.ts` | "Send a rush": its size, its limits and its decoys |
 | `lib/protocol-copy.ts` | The only place that puts the assignment into words |
 | `lib/halftime.ts`, `lib/progress.ts` | The coach's tips and the countdown; whether a newer session replaced this one |
 | `lib/practice.ts`, `lib/priority.ts`, `lib/advice.ts` | What this browser remembers about your last take, what that does to your place in line, and the advice after a smile |
