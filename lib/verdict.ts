@@ -8,7 +8,7 @@ export const CHAIR_UNAVAILABLE = "The Review Board was unavailable. The marks st
 /** What the Board may observe. <t> is when the biggest smile was measured, in seconds. */
 export const OBSERVATIONS: Record<Situation, string[]> = {
   "held, strong laugh": [
-    "Laughter detected on an unmoved face. Joy not detected. The Review Board has no further notes, which it finds irritating.",
+    "Laughter detected on an unmoved face. Joy not detected. The Review Board has no further notes. It checked twice.",
     "Laughter confirmed. The corners of the mouth did not participate. The Board approves of their restraint.",
     "The Board looked for joy and found only paperwork. Well done.",
     "Five seconds of laughter, and nothing to show for it on the face. Exemplary.",
