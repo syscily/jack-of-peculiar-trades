@@ -97,7 +97,7 @@ Each one does a job for the one laugh being graded. The functions are in `innges
 | --- | --- | --- |
 | Durable steps | A finished step's result is saved, so a retry skips it and resumes at the first unfinished one. A step can run more than once, so every side effect is safe to repeat | `step.run` and `retries` in `grade-laugh.ts`; see [Durable steps, in full](#durable-steps-in-full) |
 | Wait for event | The run pauses until your laugh arrives, or 60 seconds pass and the panel goes home | `wait-for-evidence` in `grade-laugh.ts` |
-| Fail fast | `NonRetriableError` stops a take that can never be graded: a sound that isn't laughter, silence, no face for most of it, or missing or broken data. Retrying would only hear the same music again. `onFailure` then tells you why | `check-evidence` in `grade-laugh.ts`; the rules are in `lib/scoring.ts` |
+| Fail fast | `NonRetriableError` stops a take that can never be graded: a sound that isn't laughter, silence, no face for most of it, or missing or broken data. `onFailure` then tells you why | `check-evidence` in `grade-laugh.ts`; the rules are in `lib/ungradeable.ts`; see [Fail fast, in full](#fail-fast-in-full) |
 | Invoke | `grade-laugh` calls `panel-chair` for the verdict and waits for the answer. The chair has its own retries, so a stumble never regrades the laugh | `ask-panel-chair` in `grade-laugh.ts` |
 | Agent evals | Scores each take, and tests which of two coaching strategies gets more hits in take 2 | `step.score` and `choose-coaching` in `grade-laugh.ts`; the deferred scorer in `score-take-2.ts`; see [Agent evals, in full](#agent-evals-in-full) |
 | Throttling | About 20 new assessments a minute may start, which caps how fast the app writes to storage. In a rush, people wait in line for up to a minute | `throttle` and `timeouts` in `seat-apprentice.ts`; see [Throttling, in full](#throttling-in-full) |
@@ -130,6 +130,25 @@ the size of the set.
 | `step.score`, and the scorer's `hit-target` | A score is set by name, so a repeat replaces it with the same value |
 | `defer` | Inngest keeps one per name in each run |
 | `ask-panel-chair` | The chair only writes a verdict, and the same marks always get the same one |
+
+## Fail fast, in full
+
+A flaky save is worth retrying. A recording of music is not. So there are two kinds of failure:
+
+| What went wrong | Kind | What happens |
+| --- | --- | --- |
+| It wasn't laughter: music, a dog, silence | Can never pass | `NonRetriableError`: 1 attempt, no retries |
+| A face in view for less than half the take | Can never pass | The same |
+| Missing or broken data | Can never pass | The same, and the error's `cause` names the field that was wrong |
+| Storage or the network stumbled | Might pass next time | An ordinary error: `grade-laugh` gives each step up to 5 attempts, waiting between them |
+
+- **One function decides.** `whyUngradeable` returns a short reason, or null. Nothing else throws `NonRetriableError`.
+- **You never see a raw error.** `onFailure` puts the reason in the guild's words. Anything unexpected gets a kind,
+  general message, and the details stay in Inngest.
+- **"Under the hood" shows the difference.** A step that fails fast says "1 attempt, no retries". One that stumbles says
+  which attempt it's on.
+
+Never laughing at all isn't a failure. The wait times out, and the run ends normally.
 
 ## Agent evals, in full
 
@@ -255,7 +274,8 @@ It's split this way because:
 | `lib/reports.ts` | The report sent each second, and what the panel gets from the last one |
 | `lib/ears.ts`, `lib/laughter.ts` | Deciding whether it was a laugh at all |
 | `public/models/yamnet.tflite` | The sound classifier, by Google (Apache 2.0) |
-| `lib/scoring.ts`, `lib/verdict.ts` | What can be graded, take 1's marks and the panel's words |
+| `lib/ungradeable.ts` | What can never be graded, and how the guild puts it |
+| `lib/scoring.ts`, `lib/verdict.ts` | Take 1's marks and the panel's words |
 | `lib/assignment.ts` | Choosing the assignment, and grading take 2 |
 | `lib/halftime.ts`, `lib/progress.ts` | The coach's speeches and the countdown; what "Under the hood" says about each function |
 | `lib/practice.ts`, `lib/advice.ts` | What this browser remembers about your last take, and the advice after a smile |

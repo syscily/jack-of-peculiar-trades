@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Frame } from "@/lib/audio";
 import { debounceStatus } from "@/lib/progress";
 import { finalTake, measureTake, reportEverySecond, reportSoFar } from "@/lib/reports";
-import { inspectEvidence } from "@/lib/scoring";
 import type { Take } from "@/lib/senses";
+import { whyUngradeable } from "@/lib/ungradeable";
 
 const frame = (rmsDb: number): Frame => ({ rmsDb, peakDb: rmsDb + 6, pitchHz: 300 });
 const room = [frame(-60)];
@@ -46,25 +46,25 @@ describe("finalTake", () => {
   it("makes valid evidence from a last report that isn't final", () => {
     const payload = finalTake({ ...ids, ...reportSoFar(takeOf(4), room, 4000) });
     expect(Object.keys(payload).sort()).toEqual(["apprenticeId", "assessmentId", "laugh", "smile"]);
-    expect(inspectEvidence(payload).reason).toBeNull();
+    expect(whyUngradeable(payload)).toBeNull();
   });
 
   it("restores what debounce drops: a laugh with no clear pitch is still a laugh", () => {
     const { pitchHz: _, laughConfidence: __, heardInstead: ___, ...laugh } = reportSoFar(takeOf(4), room, 4000).laugh;
     const payload = finalTake({ ...ids, laugh, smile: reportSoFar(takeOf(4), room, 4000).smile });
     expect(payload.laugh).toMatchObject({ pitchHz: null, laughConfidence: null, heardInstead: null });
-    expect(inspectEvidence(payload).reason).toBeNull();
+    expect(whyUngradeable(payload)).toBeNull();
   });
 
   it("doesn't hide a missing laugh or missing measurements", () => {
-    expect(inspectEvidence(finalTake({ ...ids, laugh: undefined, smile: undefined })).reason).toMatch("went missing");
+    expect(whyUngradeable(finalTake({ ...ids, laugh: undefined, smile: undefined }))).toMatch("missing or broken");
     const { smile } = reportSoFar(takeOf(4), room, 4000);
-    expect(inspectEvidence(finalTake({ ...ids, laugh: { loudDb: -20 }, smile })).reason).toMatch("went missing");
+    expect(whyUngradeable(finalTake({ ...ids, laugh: { loudDb: -20 }, smile }))).toMatch("missing or broken");
   });
 
   it("leaves it to the panel to reject a take that stopped too soon", () => {
     const payload = finalTake({ ...ids, ...reportSoFar(takeOf(1), room, 1000) });
-    expect(inspectEvidence(payload).reason).toMatch("keep your face in view");
+    expect(whyUngradeable(payload)).toMatch("no face in view");
   });
 });
 

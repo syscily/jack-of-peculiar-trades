@@ -11,7 +11,7 @@ beforeEach(() => void (id = crypto.randomUUID()));
 
 describe("an assessment's file", () => {
   it("doesn't exist until something is written", async () => {
-    expect(await getFile(id)).toEqual({ assessment: null, steps: {}, listeners: {} });
+    expect(await getFile(id)).toEqual({ assessment: null, steps: {}, attempts: {}, listeners: {} });
   });
 
   it("keeps what earlier writes said, when they take turns", async () => {
@@ -22,6 +22,7 @@ describe("an assessment's file", () => {
     expect(await getFile(id)).toEqual({
       assessment: { status: "waiting", deadpanScore: 0.96 },
       steps: { "open-assessment": "completed", "check-evidence": "running" },
+      attempts: {},
       listeners: {},
     });
   });

@@ -458,6 +458,7 @@ code {
 }
 
 [data-status="failed"] .step-status,
+[data-status="failed fast"] .step-status,
 [data-status="timed out"] .step-status {
   color: var(--oxblood);
   font-weight: 700;

@@ -7,6 +7,7 @@ import type {
   ListenerReport,
   ListenerReports,
   Reading,
+  StepAttempts,
   StepStatus,
   StepStatuses,
   Tally,
@@ -22,7 +23,7 @@ import type {
  * file" in the README.
  */
 
-type AssessmentFile = { assessment: Partial<Assessment>; steps: StepStatuses };
+type AssessmentFile = { assessment: Partial<Assessment>; steps: StepStatuses; attempts?: StepAttempts };
 
 const ONE_DAY = 60 * 60 * 24;
 
@@ -56,10 +57,11 @@ const listenerKey = (assessmentId: string, listener: Listener) => `${listener}:$
 async function updateFile(id: string, change: (file: AssessmentFile) => Partial<AssessmentFile>): Promise<void> {
   const file = (await read<AssessmentFile>(fileKey(id))) ?? { assessment: {}, steps: {} };
   if (SLOW_CLERK_MS) await new Promise((resolve) => setTimeout(resolve, SLOW_CLERK_MS));
-  const { assessment, steps } = change(file);
+  const { assessment, steps, attempts } = change(file);
   await write(fileKey(id), {
     assessment: { ...file.assessment, ...assessment },
     steps: { ...file.steps, ...steps },
+    attempts: { ...file.attempts, ...attempts },
   });
 }
 
@@ -69,8 +71,8 @@ export async function saveAssessment(assessmentId: string, fields: Partial<Asses
 }
 
 /** For Inngest functions only: they take turns. */
-export async function saveStepStatus(assessmentId: string, stepId: string, status: StepStatus): Promise<void> {
-  await updateFile(assessmentId, () => ({ steps: { [stepId]: status } }));
+export async function saveStepStatus(id: string, stepId: string, status: StepStatus, attempts?: number): Promise<void> {
+  await updateFile(id, () => ({ steps: { [stepId]: status }, ...(attempts && { attempts: { [stepId]: attempts } }) }));
 }
 
 /** For Inngest functions only: they take turns. Adds a whole batch in one write. */
@@ -90,7 +92,7 @@ export async function saveListenerReport(listener: Listener, id: string, report:
   await write(listenerKey(id, listener), report);
 }
 
-type FileAndNotes = { assessment: Assessment | null; steps: StepStatuses; listeners: ListenerReports };
+type FileAndNotes = { assessment: Assessment | null; steps: StepStatuses; attempts: StepAttempts; listeners: ListenerReports };
 
 /** The file and everything kept beside it, or a null assessment if there's no such file. */
 export async function getFile(assessmentId: string): Promise<FileAndNotes> {
@@ -107,6 +109,7 @@ export async function getFile(assessmentId: string): Promise<FileAndNotes> {
   return {
     assessment: file || notes ? ({ ...file?.assessment, ...notes } as Assessment) : null,
     steps: file?.steps ?? {},
+    attempts: file?.attempts ?? {},
     listeners: { ...(retake && { "schedule-retake": retake }), ...(tally && { "tally-certificates": tally }) },
   };
 }

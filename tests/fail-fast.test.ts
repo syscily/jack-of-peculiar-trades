@@ -1,0 +1,130 @@
+import { NonRetriableError } from "inngest";
+import { describe, expect, it, vi } from "vitest";
+import { gradeLaugh } from "@/inngest/functions/grade-laugh";
+import { attemptsNote } from "@/lib/progress";
+import { showStep } from "@/lib/show-step";
+import { getFile } from "@/lib/store";
+import type { Laugh, Smile } from "@/lib/types";
+import { explainDismissal, whyUngradeable } from "@/lib/ungradeable";
+
+const laugh: Laugh = { durationMs: 4000, loudDb: -15, peakDb: -3, pitchHz: 300, laughConfidence: 0.9, heardInstead: "Speech" };
+const readings = Array.from({ length: 50 }, (_, i) => ({ atMs: i * 100, smile: 0.1 }));
+const smile: Smile = { maxSmile: 0.1, smileTimeline: readings };
+const music = { ...laugh, laughConfidence: 0.01, heardInstead: "Music" };
+const facingUntil = (ms: number) => ({ ...smile, smileTimeline: readings.filter(({ atMs }) => atMs <= ms) });
+const { laughConfidence: _, ...unclassified } = laugh;
+
+const BROKEN = ["missing or broken data", "Part of that take went missing. The guild can't grade what never arrived."];
+const SILENCE = ["silence", "Silence is not a laugh."];
+const NO_FACE = ["no face in view", "We need to see you not smiling. Please keep your face in view."];
+const ungradeable = [
+  ["music", { laugh: music, smile }, "sounded like music", "That sounded like music. The guild only grades laughter."],
+  ["music that never stops", { laugh: { ...music, durationMs: 0 }, smile }, "sounded like music", "That sounded like music. The guild only grades laughter."],
+  ["an unnamed sound", { laugh: { ...music, heardInstead: null }, smile }, "not laughter", "That didn't sound like a laugh. The guild only grades laughter."],
+  ["silence", { laugh: { ...laugh, durationMs: 0, loudDb: -100, peakDb: -100 }, smile }, ...SILENCE],
+  ["a take too short to be a laugh", { laugh: { ...laugh, durationMs: 150 }, smile }, ...SILENCE],
+  ["no face", { laugh, smile: { maxSmile: 0, smileTimeline: [] } }, ...NO_FACE],
+  ["a face for less than half of it", { laugh, smile: facingUntil(2000) }, ...NO_FACE],
+  ["no laugh", { laugh: null, smile }, ...BROKEN],
+  ["no smile", { laugh, smile: null }, ...BROKEN],
+  ["a missing measurement", { laugh: unclassified, smile }, ...BROKEN],
+] as [string, { laugh: unknown; smile: unknown }, string, string][];
+
+const gradeable: [string, { laugh: unknown; smile: unknown }][] = [
+  ["a laugh with a face", { laugh, smile }],
+  ["a laugh it's barely sure of", { laugh: { ...music, laughConfidence: 0.02 }, smile }],
+  ["anything that sounded like speech", { laugh: { ...laugh, laughConfidence: 0 }, smile }],
+  ["a sound that couldn't be classified", { laugh: { ...laugh, laughConfidence: null, heardInstead: null }, smile }],
+  ["a face for just over half of it", { laugh, smile: facingUntil(3000) }],
+];
+
+/** Runs the real grade-laugh as far as check-evidence, with the evidence already in. */
+async function gradeUntilChecked(evidence: { laugh: unknown; smile: unknown }) {
+  const assessmentId = crypto.randomUUID();
+  const reachedMeasuring = new Error("reached measure-laugh");
+  const step = {
+    run: (id: string, work: () => unknown) => {
+      if (id === "measure-laugh") throw reachedMeasuring;
+      return work();
+    },
+    waitForEvent: async () => ({ data: evidence }),
+    score: async () => {},
+  };
+  const { fn } = gradeLaugh as unknown as { fn: (context: object) => Promise<unknown> };
+  const event = { data: { assessmentId, apprenticeId: "jack" } };
+  const error = await fn({ event, step, attempt: 0, maxAttempts: 5 }).catch((thrown: Error) => thrown);
+  return { assessmentId, error: error as Error, passed: error === reachedMeasuring };
+}
+
+async function dismiss(message: string) {
+  const assessmentId = crypto.randomUUID();
+  const onFailure = gradeLaugh.opts.onFailure as unknown as (context: object) => Promise<void>;
+  await onFailure({
+    event: { data: { event: { data: { assessmentId } } } },
+    error: new Error(message),
+    step: { run: (_: string, work: () => unknown) => work() },
+  });
+  return (await getFile(assessmentId)).assessment;
+}
+
+describe.each(ungradeable)("%s", (_name, evidence, reason, wording) => {
+  it("has a reason it can't be graded", () => expect(whyUngradeable(evidence)).toBe(reason));
+
+  it("fails fast at check-evidence", async () => {
+    const { error, assessmentId } = await gradeUntilChecked(evidence);
+    expect(error).toBeInstanceOf(NonRetriableError);
+    expect(error.message).toBe(reason);
+    const { steps, attempts } = await getFile(assessmentId);
+    expect([steps["check-evidence"], attempts["check-evidence"]]).toEqual(["failed fast", 1]);
+  });
+
+  it("is explained in the guild's words", async () => {
+    expect(await dismiss(reason)).toEqual({ status: "dismissed", dismissal: wording });
+  });
+});
+
+it.each(gradeable)("%s can be graded", async (_name, evidence) => {
+  expect(whyUngradeable(evidence)).toBeNull();
+  expect((await gradeUntilChecked(evidence)).passed).toBe(true);
+});
+
+it("keeps the original error for broken data, and only for that", async () => {
+  const broken = await gradeUntilChecked({ laugh: { ...laugh, loudDb: 12 }, smile });
+  expect(broken.error.cause).toEqual(new Error("laugh.loudDb is missing or impossible"));
+  expect((await gradeUntilChecked({ laugh: music, smile })).error.cause).toBeUndefined();
+});
+
+it("never shows an unexpected error to the apprentice", async () => {
+  const raw = 'ERR max requests limit exceeded, command was: ["set","file:123"]';
+  expect((await dismiss(raw))?.dismissal).toBe("The guild has mislaid your file. That was our doing, not yours.");
+  expect(explainDismissal("")).not.toBe("");
+});
+
+describe("showStep", () => {
+  const flaky = vi.fn(async () => {
+    throw new Error("storage blinked");
+  });
+  const statusAfter = async (attempt: number, work: () => Promise<unknown>) => {
+    const id = crypto.randomUUID();
+    await showStep(id, "s", { attempt, maxAttempts: 5 }, work).catch(() => {});
+    const { steps, attempts } = await getFile(id);
+    return [steps.s, attempts.s];
+  };
+
+  it("tells a stumble from giving up", async () => {
+    expect(await statusAfter(0, flaky)).toEqual(["retrying", 1]);
+    expect(await statusAfter(1, async () => {})).toEqual(["completed", 2]);
+    expect(await statusAfter(4, flaky)).toEqual(["failed", 5]);
+  });
+});
+
+it("says how many attempts a step took, unless it simply worked", () => {
+  expect(attemptsNote("failed fast", 1)).toBe("Failed fast: 1 attempt, no retries.");
+  expect(attemptsNote("failed fast", 2)).toBe("Failed fast: 2 attempts, no more retries.");
+  expect(attemptsNote("retrying", 1)).toBe("Stumbled on attempt 1, so it's trying again.");
+  expect(attemptsNote("running", 2)).toBe("On attempt 2.");
+  expect(attemptsNote("completed", 2)).toBe("Took 2 attempts.");
+  expect(attemptsNote("failed", 5)).toBe("Gave up after 5 attempts.");
+  expect(attemptsNote("completed", 1)).toBeNull();
+  expect(attemptsNote(undefined)).toBeNull();
+});

@@ -1,11 +1,12 @@
 import { experiment, NonRetriableError } from "inngest";
 import { chooseAssignment, directionOf, type Strategy } from "@/lib/assignment";
 import { isLaughter } from "@/lib/laughter";
-import { deadpanScore, inspectEvidence, laughCertainty } from "@/lib/scoring";
+import { deadpanScore, laughCertainty } from "@/lib/scoring";
 import { showStep } from "@/lib/show-step";
 import { biggestSmile, SMILE_THRESHOLD, smileTime } from "@/lib/smile";
 import { saveAssessment, saveStepStatus } from "@/lib/store";
-import { readEvidence } from "@/lib/validate";
+import { explainDismissal, whyUngradeable } from "@/lib/ungradeable";
+import { faultIn, parseEvidence, readEvidence } from "@/lib/validate";
 import { inngest } from "../client";
 import { assessmentOpened, assessmentStarted, certificateIssued, evidenceSubmitted } from "../events";
 import { panelChair } from "./panel-chair";
@@ -28,16 +29,17 @@ export const gradeLaugh = inngest.createFunction(
     onFailure: async ({ event, error, step }) => {
       const { assessmentId } = event.data.event.data;
       await step.run("dismiss-assessment", () =>
-        saveAssessment(assessmentId, { status: "dismissed", dismissal: error.message }),
+        saveAssessment(assessmentId, { status: "dismissed", dismissal: explainDismissal(error.message) }),
       );
     },
   },
-  async ({ event, step, group, defer }) => {
+  async ({ event, step, group, defer, attempt, maxAttempts }) => {
     const { assessmentId, apprenticeId } = event.data;
+    const tries = { attempt, maxAttempts };
 
     // Durable step: once this succeeds its result is saved, and retries skip past it.
     await step.run("open-assessment", () =>
-      showStep(assessmentId, "open-assessment", async () => {
+      showStep(assessmentId, "open-assessment", tries, async () => {
         await saveAssessment(assessmentId, { assessmentId, apprenticeId, status: "waiting" });
         await saveStepStatus(assessmentId, "wait-for-evidence", "waiting");
       }),
@@ -70,17 +72,18 @@ export const gradeLaugh = inngest.createFunction(
 
     const { laugh, smile } = await step.run("check-evidence", async () => {
       await saveStepStatus(assessmentId, "wait-for-evidence", "completed");
-      return showStep(assessmentId, "check-evidence", async () => {
-        const { evidence, reason } = inspectEvidence(submitted.data);
-        // Fail fast: music, silence or an empty chair will be the same on the fourth try, so don't retry.
-        if (!evidence) throw new NonRetriableError(reason);
+      return showStep(assessmentId, "check-evidence", tries, async () => {
+        const reason = whyUngradeable(submitted.data);
+        // Without this, Inngest would retry 4 more times (5 attempts in total), and the music would still be music.
+        if (reason) throw new NonRetriableError(reason, { cause: faultIn(submitted.data) });
+        const evidence = parseEvidence(submitted.data);
         await saveAssessment(assessmentId, { status: "grading", laugh: evidence.laugh });
         return evidence;
       });
     });
 
     const strength = await step.run("measure-laugh", () =>
-      showStep(assessmentId, "measure-laugh", async () => {
+      showStep(assessmentId, "measure-laugh", tries, async () => {
         const result = laughCertainty(laugh);
         await saveAssessment(assessmentId, { laughCertainty: result });
         return result;
@@ -88,7 +91,7 @@ export const gradeLaugh = inngest.createFunction(
     );
 
     const { maxSmile } = await step.run("measure-smile", () =>
-      showStep(assessmentId, "measure-smile", async () => {
+      showStep(assessmentId, "measure-smile", tries, async () => {
         const { smile: maxSmile, atMs: maxSmileAtMs } = biggestSmile(smile.smileTimeline);
         await saveAssessment(assessmentId, { maxSmile, maxSmileAtMs, smileTimeMs: smileTime(smile.smileTimeline) });
         return { maxSmile, maxSmileAtMs };
@@ -96,7 +99,7 @@ export const gradeLaugh = inngest.createFunction(
     );
 
     const score = await step.run("score-deadpan", async () => {
-      const result = await showStep(assessmentId, "score-deadpan", async () => {
+      const result = await showStep(assessmentId, "score-deadpan", tries, async () => {
         const points = deadpanScore(strength, maxSmile);
         await saveAssessment(assessmentId, { deadpanScore: points });
         return points;
@@ -120,7 +123,7 @@ export const gradeLaugh = inngest.createFunction(
       step.run("choose-assignment", async () => {
         await saveStepStatus(assessmentId, "ask-panel-chair", "completed");
         await saveStepStatus(assessmentId, "choose-coaching", "completed");
-        return showStep(assessmentId, "choose-assignment", async () => {
+        return showStep(assessmentId, "choose-assignment", tries, async () => {
           const result = chooseAssignment(strategy, laugh);
           await saveAssessment(assessmentId, { assignment: result });
           return result;
@@ -134,7 +137,7 @@ export const gradeLaugh = inngest.createFunction(
     });
 
     await step.run("issue-certificate", () =>
-      showStep(assessmentId, "issue-certificate", () => saveAssessment(assessmentId, { verdict, status: "issued" })),
+      showStep(assessmentId, "issue-certificate", tries, () => saveAssessment(assessmentId, { verdict, status: "issued" })),
     );
 
     // Fan-out: this one event starts both schedule-retake and tally-certificates.

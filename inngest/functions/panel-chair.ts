@@ -14,10 +14,11 @@ export const panelChair = inngest.createFunction(
     // Its own retries: if the chair stumbles, only the verdict is tried again, not the grading.
     retries: 2,
   },
-  async ({ event, step }) => {
+  async ({ event, step, attempt, maxAttempts }) => {
     const { assessmentId, laughCertainty, maxSmile } = event.data;
+    const tries = { attempt, maxAttempts };
     return step.run("write-verdict", () =>
-      showStep(assessmentId, "write-verdict", async () => writeVerdict({ laughCertainty, maxSmile })),
+      showStep(assessmentId, "write-verdict", tries, async () => writeVerdict({ laughCertainty, maxSmile })),
     );
   },
 );

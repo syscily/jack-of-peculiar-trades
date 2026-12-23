@@ -1,4 +1,4 @@
-import { debounceStatus, priorityStatus, retakeStatus, tallyStatus, timelineStatus, wasReplaced } from "@/lib/progress";
+import { attemptsNote, debounceStatus, priorityStatus, retakeStatus, tallyStatus, timelineStatus, wasReplaced } from "@/lib/progress";
 import type { AssessmentResponse } from "@/lib/types";
 
 type Step = { id: string; primitive: string; about: string };
@@ -127,6 +127,8 @@ function StepList({ steps, progress }: { steps: Step[]; progress: AssessmentResp
       {steps.map(({ id, primitive, about }) => {
         const saved = progress?.steps[id] ?? announced(id, progress) ?? (isOver ? "skipped" : "not started");
         const status = replaced && (saved === "waiting" || saved === "running") ? "cancelled" : saved;
+        const note = attemptsNote(progress?.steps[id], progress?.attempts[id]);
+        const isFailure = status === "failed" || status === "failed fast";
         return (
           <li key={id} data-status={status}>
             <div>
@@ -134,8 +136,10 @@ function StepList({ steps, progress }: { steps: Step[]; progress: AssessmentResp
               <p>
                 {primitive}. {about}
               </p>
-              {status === "failed" && progress?.assessment?.dismissal && (
-                <p className="failure">Stopped without retrying: {progress.assessment.dismissal}</p>
+              {note && (
+                <p className={isFailure ? "failure" : undefined}>
+                  {note} {isFailure && progress?.assessment?.dismissal}
+                </p>
               )}
             </div>
             <span className="step-status">{status}</span>

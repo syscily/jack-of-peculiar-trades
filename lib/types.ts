@@ -51,7 +51,7 @@ export type Timeline = {
 
 export type AssessmentStatus = "waiting" | "grading" | "issued" | "dismissed";
 
-export type StepStatus = "running" | "waiting" | "completed" | "failed" | "timed out";
+export type StepStatus = "running" | "waiting" | "completed" | "retrying" | "failed" | "failed fast" | "timed out";
 
 /** Everything the guild has written down about one assessment. */
 export type Assessment = {
@@ -91,6 +91,12 @@ export type AssessmentNotes = { take2?: "started early"; replaced?: true; advice
 
 export type StepStatuses = Record<string, StepStatus>;
 
+/** How many attempts each step has had so far. */
+export type StepAttempts = Record<string, number>;
+
+/** Inngest's own count: attempt is 0 the first time. */
+export type Tries = { attempt: number; maxAttempts?: number };
+
 /** The functions that certificate.issued starts. */
 export type Listener = "schedule-retake" | "tally-certificates";
 
@@ -108,5 +114,6 @@ export type ListenerReports = Partial<Record<Listener, ListenerReport>>;
 export type AssessmentResponse = {
   assessment: Omit<Assessment, "apprenticeId"> | null;
   steps: StepStatuses;
+  attempts: StepAttempts;
   listeners: ListenerReports;
 };

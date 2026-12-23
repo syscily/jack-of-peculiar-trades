@@ -1,8 +1,9 @@
 import { inngest } from "@/inngest/client";
 import { assignmentAttempted } from "@/inngest/events";
 import { valueOf } from "@/lib/assignment";
-import { inspectEvidence } from "@/lib/scoring";
 import { getFile } from "@/lib/store";
+import { explainDismissal, whyUngradeable } from "@/lib/ungradeable";
+import { parseEvidence } from "@/lib/validate";
 
 /** Take 2 has been measured: hand the numbers to the waiting scorer. */
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -17,8 +18,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
 
   // Nothing to grade isn't a poor grade. Say so, and leave the scorer waiting for another go.
-  const { evidence, reason } = inspectEvidence(body);
-  if (!evidence) return Response.json({ error: `${reason} You may try take 2 again.` }, { status: 422 });
+  const reason = whyUngradeable(body);
+  if (reason) return Response.json({ error: `${explainDismissal(reason)} You may try take 2 again.` }, { status: 422 });
+  const evidence = parseEvidence(body);
   if (valueOf(assessment.assignment.trait, evidence.laugh) === null) {
     return Response.json({ error: "The panel couldn't make out a note in that. You may try take 2 again." }, { status: 422 });
   }

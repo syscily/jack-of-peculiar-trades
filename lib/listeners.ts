@@ -1,7 +1,5 @@
 import { saveListenerReport } from "./store";
-import type { Listener } from "./types";
-
-type Tries = { attempt: number; maxAttempts?: number };
+import type { Listener, Tries } from "./types";
 
 /** Does a listener's work. If it stumbles, notes that for this listener only: the other one never hears about it. */
 export async function reportListener<T>(listener: Listener, assessmentId: string, tries: Tries, work: () => Promise<T>): Promise<T> {

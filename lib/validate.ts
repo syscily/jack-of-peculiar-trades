@@ -6,16 +6,25 @@ export function isUuid(value: unknown): value is string {
   return typeof value === "string" && UUID.test(value);
 }
 
-/** The laugh and smile the browser sent, or null if anything is missing or malformed. */
-export function readEvidence(sent: { laugh?: unknown; smile?: unknown } | null): Evidence | null {
-  if (!isLaugh(sent?.laugh) || !isSmile(sent.smile)) return null;
-  const { durationMs, loudDb, peakDb, pitchHz, laughConfidence, heardInstead } = sent.laugh;
-  const { maxSmile, smileTimeline } = sent.smile;
-  // Copied field by field, so nothing extra rides along.
-  return {
-    laugh: { durationMs, loudDb, peakDb, pitchHz, laughConfidence, heardInstead },
-    smile: { maxSmile, smileTimeline: smileTimeline.map(({ atMs, smile }) => ({ atMs, smile })) },
-  };
+export type SentEvidence = { laugh?: unknown; smile?: unknown } | null;
+
+/** The laugh and smile the browser sent. Throws an error naming the first thing that's missing or malformed. */
+export function parseEvidence(sent: SentEvidence): Evidence {
+  return { laugh: parseLaugh(sent?.laugh), smile: parseSmile(sent?.smile) };
+}
+
+/** The same, or null if anything is wrong with it. */
+export function readEvidence(sent: SentEvidence): Evidence | null {
+  return faultIn(sent) ? null : parseEvidence(sent);
+}
+
+/** What's wrong with what the browser sent, if anything. */
+export function faultIn(sent: SentEvidence): unknown {
+  try {
+    parseEvidence(sent);
+  } catch (error) {
+    return error;
+  }
 }
 
 /** One point for the timeline, or null if it's malformed. */
@@ -31,29 +40,39 @@ export function readReading(sent: unknown): Reading | null {
   };
 }
 
-/** Checks that numbers from the browser are ones a microphone could have measured. */
-function isLaugh(value: unknown): value is Laugh {
-  if (typeof value !== "object" || value === null) return false;
-  const { durationMs, loudDb, peakDb, pitchHz, laughConfidence, heardInstead } = value as Record<string, unknown>;
-  return (
-    isBetween(durationMs, 0, 10_000) &&
-    isBetween(loudDb, -100, 0) &&
-    isBetween(peakDb, -100, 0) &&
-    (pitchHz === null || isBetween(pitchHz, 50, 2000)) &&
-    (laughConfidence === null || isBetween(laughConfidence, 0, 1)) &&
-    (heardInstead === null || (typeof heardInstead === "string" && heardInstead.length <= 80))
-  );
+/** Checks that these are numbers a microphone could have measured. Copies field by field, so nothing extra rides along. */
+function parseLaugh(value: unknown): Laugh {
+  const { durationMs, loudDb, peakDb, pitchHz, laughConfidence, heardInstead } = fieldsOf(value, "laugh");
+  check(isBetween(durationMs, 0, 10_000), "laugh.durationMs");
+  check(isBetween(loudDb, -100, 0), "laugh.loudDb");
+  check(isBetween(peakDb, -100, 0), "laugh.peakDb");
+  check(pitchHz === null || isBetween(pitchHz, 50, 2000), "laugh.pitchHz");
+  check(laughConfidence === null || isBetween(laughConfidence, 0, 1), "laugh.laughConfidence");
+  check(heardInstead === null || (typeof heardInstead === "string" && heardInstead.length <= 80), "laugh.heardInstead");
+  return { durationMs, loudDb, peakDb, pitchHz, laughConfidence, heardInstead };
 }
 
-function isSmile(value: unknown): value is Smile {
-  if (typeof value !== "object" || value === null) return false;
-  const { maxSmile, smileTimeline } = value as Record<string, unknown>;
-  return (
-    isBetween(maxSmile, 0, 1) &&
-    Array.isArray(smileTimeline) &&
-    smileTimeline.length <= 200 &&
-    smileTimeline.every((reading) => isBetween(reading?.atMs, 0, 10_000) && isBetween(reading?.smile, 0, 1))
-  );
+function parseSmile(value: unknown): Smile {
+  const { maxSmile, smileTimeline } = fieldsOf(value, "smile");
+  check(isBetween(maxSmile, 0, 1), "smile.maxSmile");
+  check(Array.isArray(smileTimeline) && smileTimeline.length <= 200, "smile.smileTimeline");
+  return {
+    maxSmile,
+    smileTimeline: smileTimeline.map((reading, i) => {
+      const { atMs, smile } = fieldsOf(reading, `smile.smileTimeline[${i}]`);
+      check(isBetween(atMs, 0, 10_000) && isBetween(smile, 0, 1), `smile.smileTimeline[${i}]`);
+      return { atMs, smile };
+    }),
+  };
+}
+
+function fieldsOf(value: unknown, name: string): Record<string, unknown> {
+  check(typeof value === "object" && value !== null, name);
+  return value as Record<string, unknown>;
+}
+
+function check(isValid: boolean, name: string): asserts isValid {
+  if (!isValid) throw new Error(`${name} is missing or impossible`);
 }
 
 function isBetween(value: unknown, min: number, max: number): value is number {
