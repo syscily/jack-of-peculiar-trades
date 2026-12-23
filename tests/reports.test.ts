@@ -55,6 +55,11 @@ describe("finalTake", () => {
     expect(whyUngradeable(payload)).toBeNull();
   });
 
+  it("restores an empty timeline, so a take nobody was in says so", () => {
+    const { laugh } = reportSoFar(takeOf(4), room, 4000);
+    expect(whyUngradeable(finalTake({ ...ids, laugh, smile: { maxSmile: 0 } }))).toBe("no face in view");
+  });
+
   it("doesn't hide a missing laugh or missing measurements", () => {
     expect(whyUngradeable(finalTake({ ...ids, laugh: undefined, smile: undefined }))).toMatch("missing or broken");
     const { smile } = reportSoFar(takeOf(4), room, 4000);

@@ -213,7 +213,10 @@ describe("what the log says", () => {
     expect(throttle).toBe(
       "Admitted after 27 of 29 decoys. The order isn’t guaranteed. MEASURED 8.2 s in line RULE about 20 trainees a minute",
     );
-    expect(priority).toContain("Your decoys had the same priority.");
+    expect(priority).toContain(
+      "You’re mid-session, so you rank ahead of newcomers. Your decoys have the same rank, so you waited your turn. MEASURED",
+    );
+    expect(lines({ lane, smiledLastTime: true }, 18_200)[0]).toContain("calibration period before your session started. Your decoys had the same priority.");
     expect(lines({ lane, decoysAdmitted: 25 }, 900).join()).not.toMatch(/cut|priority/);
   });
 
@@ -222,7 +225,7 @@ describe("what the log says", () => {
       "You’re mid-session, so you’d be seen ahead of newcomers if there were a line. There wasn’t. MEASURED started after 0.3 s RULE active sessions: seen first",
     ]);
     expect(lines({ midPractice: true }, 2_400)[0]).toContain("if there were a line. MEASURED started after 2.4 s");
-    expect(lines({ midPractice: true }, 3_400)[0]).toContain("if there were a line. There was, and you were. MEASURED started after 3.4 s");
+    expect(lines({ midPractice: true }, 3_400)[0]).toContain("if there were a line. You waited, but the Lab can’t tell why. MEASURED started after 3.4 s");
     expect(lines({ smiledLastTime: true }, 10_200)).toEqual([
       "You smiled last time, so the Lab held a 10-second calibration period before your session started. MEASURED started after 10.2 s RULE smiled last time: 10 s calibration",
     ]);

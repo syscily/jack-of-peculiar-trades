@@ -1,5 +1,6 @@
 import { NonRetriableError } from "inngest";
 import { describe, expect, it, vi } from "vitest";
+import { GET } from "@/app/api/assessments/[id]/route";
 import { assessmentDismissed } from "@/inngest/events";
 import { gradeLaugh } from "@/inngest/functions/grade-laugh";
 import { recordDismissal } from "@/inngest/functions/record-dismissal";
@@ -93,6 +94,12 @@ describe.each(ungradeable)("%s", (_name, evidence, reason, wording) => {
     expect([steps["check-evidence"], attempts["check-evidence"]]).toEqual(["failed fast", 1]);
   });
 
+  it("is dismissed on the page before onFailure runs", async () => {
+    const { assessmentId } = await gradeUntilChecked(evidence);
+    const response = await GET(new Request("http://lab"), { params: Promise.resolve({ id: assessmentId }) });
+    expect((await response.json()).assessment).toMatchObject({ status: "dismissed", dismissal: wording });
+  });
+
   it("is explained in the guild's words", async () => {
     expect(await dismiss(reason)).toEqual({ status: "dismissed", dismissal: wording });
   });
@@ -118,6 +125,13 @@ it("onFailure only announces the dismissal, and leaves the file alone", async ()
   });
   expect((await getFile(assessmentId)).assessment).toBeNull();
   expect(recordDismissal.opts.triggers).toEqual([assessmentDismissed]);
+});
+
+it("record-dismissal leaves a dismissal that's already written down", async () => {
+  const { assessmentId } = await gradeUntilChecked({ laugh: music, smile });
+  const step = { run: (_: string, work: () => unknown) => work() };
+  await (recordDismissal as unknown as Handler).fn({ event: { data: { assessmentId, reason: "Something else." } }, step });
+  expect((await getFile(assessmentId)).assessment?.dismissal).toBe("Sample rejected: contaminated with music.");
 });
 
 it("never shows an unexpected error to the apprentice", async () => {

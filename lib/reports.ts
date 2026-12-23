@@ -53,8 +53,10 @@ type Submission = { assessmentId: string; apprenticeId: string; laugh: unknown; 
 
 /** What the panel gets from the last report, final or not. It decides for itself whether that can be graded. */
 export function finalTake({ assessmentId, apprenticeId, laugh, smile }: Submission): Submission {
-  return { assessmentId, apprenticeId, laugh: laugh ? { ...UNKNOWN, ...laugh } : null, smile: smile ?? null };
+  return { assessmentId, apprenticeId, laugh: laugh ? { ...UNKNOWN, ...laugh } : null, smile: smile ? { ...NO_FACE, ...smile } : null };
 }
 
 /** Debounce drops fields that are null, so "no clear pitch" would arrive looking like missing data. */
 const UNKNOWN = { pitchHz: null, ...UNVERIFIED };
+/** The same goes for a timeline with nothing in it: no face was ever in view. */
+const NO_FACE = { smileTimeline: [] };

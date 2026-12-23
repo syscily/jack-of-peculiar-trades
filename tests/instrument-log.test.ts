@@ -66,15 +66,23 @@ describe("each primitive's line", () => {
     expect(inFull(finding)).toContain(words);
   });
 
-  it("claims a priority only if it isn't 0, and a throttle only for a wait the hold doesn't explain", () => {
+  it("claims a priority only if it isn't 0, and never blames the throttle for a slow start", () => {
     const seen = (practice: typeof NEW, ms: number | null) => say.intake(practice, ms).map(({ primitive }) => primitive);
     expect(seen(NEW, 600)).toEqual([]);
     expect(seen(NEW, null)).toEqual([]);
-    expect(seen(NEW, 8_400)).toEqual(["Throttling"]);
+    expect(seen(NEW, 8_400)).toEqual([]);
     expect(seen({ ...NEW, smiledLastTime: true }, 10_500)).toEqual(["Priority"]);
-    expect(seen({ ...NEW, smiledLastTime: true }, 18_000)).toEqual(["Priority", "Throttling"]);
+    expect(seen({ ...NEW, smiledLastTime: true }, 18_000)).toEqual(["Priority"]);
+    expect(seen({ ...NEW, midPractice: true }, 8_400)).toEqual(["Priority"]);
     expect(seen({ ...NEW, midPractice: true }, 600)).toEqual(["Priority"]);
-    expect(inFull(say.intake(NEW, 8_400)[0])).toBe("Admitted after a wait at intake. MEASURED 8.4 s at intake RULE about 20 trainees a minute");
+  });
+
+  it("says a mid-session trainee waited, but not why", () => {
+    const line = (ms: number) => say.intake({ ...NEW, midPractice: true }, ms)[0].line;
+    const start = "You’re mid-session, so you’d be seen ahead of newcomers if there were a line.";
+    expect(line(600)).toBe(`${start} There wasn’t.`);
+    expect(line(2_000)).toBe(start);
+    expect(line(8_400)).toBe(`${start} You waited, but the Lab can’t tell why.`);
   });
 
   it("leaves out a time it doesn't have", () => {

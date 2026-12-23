@@ -61,7 +61,7 @@ const seconds = (ms: number) => `${(Math.max(0, ms) / 1000).toFixed(1)} s`;
 export const between = (from: number | undefined, to: number | undefined) =>
   from === undefined || to === undefined ? null : to - from;
 
-/** An ordinary start takes about a second, so a longer wait than this is worth logging. */
+/** An ordinary start takes about a second, so a longer wait than this is worth a mention. */
 const ORDINARY_START_MS = 3_000;
 /** Quicker than this, and the log says there was no line. */
 const NO_LINE_MS = 1_000;
@@ -77,16 +77,18 @@ type Arrival = Practice & { lane?: string; decoysAdmitted?: number };
 export function intake(arrival: Arrival, waitedMs: number | null): Finding[] {
   const { seconds: priority } = priorityFor(arrival);
   const isRush = Boolean(arrival.lane);
-  const holdMs = Math.max(0, -priority * 1000);
   const findings: Finding[] = [];
   const detail = "seat-apprentice · open-the-door";
   if (priority !== 0) {
     const isHeld = priority < 0;
     const effect = isHeld
       ? `You smiled last time, so the Lab held a ${-priority}-second calibration period before your session started.`
-      : "You’re mid-session, so you’d be seen ahead of newcomers if there were a line.";
+      : isRush
+        ? "You’re mid-session, so you rank ahead of newcomers."
+        : "You’re mid-session, so you’d be seen ahead of newcomers if there were a line.";
     // Everyone in a rush has the same priority, so nobody in it was seen ahead of anybody.
-    const outcome = isRush ? " Your decoys had the same priority." : isHeld ? "" : wasThereALine(waitedMs);
+    const inRush = isHeld ? " Your decoys had the same priority." : " Your decoys have the same rank, so you waited your turn.";
+    const outcome = isRush ? inRush : isHeld ? "" : wasThereALine(waitedMs);
     findings.push({
       primitive: "Priority",
       detail,
@@ -95,19 +97,19 @@ export function intake(arrival: Arrival, waitedMs: number | null): Finding[] {
       rule: isHeld ? `smiled last time: ${-priority} s calibration` : "active sessions: seen first",
     });
   }
-  if (waitedMs !== null && (isRush || waitedMs - holdMs > ORDINARY_START_MS)) {
-    const line = isRush ? admittedAfter(arrival.decoysAdmitted) : "Admitted after a wait at intake.";
-    const measured = `${seconds(waitedMs)} ${isRush ? "in line" : "at intake"}`;
-    findings.push({ primitive: "Throttling", detail, line, measured, rule: INTAKE_RULE });
+  // Only a rush is sure to have met the throttle. Any other slow start could be slow for another reason.
+  if (waitedMs !== null && isRush) {
+    const measured = `${seconds(waitedMs)} in line`;
+    findings.push({ primitive: "Throttling", detail, line: admittedAfter(arrival.decoysAdmitted), measured, rule: INTAKE_RULE });
   }
   return findings;
 }
 
-/** In between, it could have been a line or only a slow start, so the log doesn't say. */
+/** Any longer than this could have been a line or only a slow start, so the log never says there was one. */
 function wasThereALine(waitedMs: number | null): string {
   if (waitedMs === null) return "";
   if (waitedMs < NO_LINE_MS) return " There wasn’t.";
-  return waitedMs > ORDINARY_START_MS ? " There was, and you were." : "";
+  return waitedMs > ORDINARY_START_MS ? " You waited, but the Lab can’t tell why." : "";
 }
 
 /** How a rush went. Everyone in it has the same priority, so a low count is only the line's own doing. */

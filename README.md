@@ -164,10 +164,10 @@ Each one does a job for the one laugh being graded. The functions are in `innges
 | --- | --- | --- |
 | Durable steps | A finished step's result is saved, so a retry skips it and resumes at the first unfinished one. A step can run more than once, so every side effect is safe to repeat | `step.run` and `retries` in `grade-laugh.ts`; see [Durable steps, in full](#durable-steps-in-full) |
 | Wait for event | The run pauses until your laugh arrives, or 60 seconds pass and the Review Board goes home: "No sample received." Trial 2 gets 2 minutes. If nothing usable arrives, its card says "Specimen not found." | `wait-for-evidence` in `grade-laugh.ts`; `wait-for-attempt` in `score-take-2.ts` for Trial 2 |
-| Fail fast | `NonRetriableError` stops a sample that can never be graded: a sound that isn't laughter, silence, no face for most of it, or missing or broken data. `onFailure` then announces why, and `record-dismissal` writes it down. A Trial 2 like that is turned away too, but may be repeated | `check-evidence` in `grade-laugh.ts`; `record-dismissal.ts`; `reject-attempt.ts` for Trial 2; the rules are in `lib/ungradeable.ts`; see [Fail fast, in full](#fail-fast-in-full) |
+| Fail fast | `NonRetriableError` stops a sample that can never be graded: a sound that isn't laughter, silence, no face for most of it, or missing or broken data. The same step first writes down why, so the page shows the rejection at once. If something unexpected ends the run instead, `onFailure` announces it and `record-dismissal` writes it down. A Trial 2 like that is turned away too, but may be repeated | `check-evidence` in `grade-laugh.ts`; `record-dismissal.ts`; `reject-attempt.ts` for Trial 2; the rules are in `lib/ungradeable.ts`; see [Fail fast, in full](#fail-fast-in-full) |
 | Invoke | `grade-laugh` asks `panel-chair` (the Review Board), a function of its own, for its note, and waits up to 30 seconds for the answer. If the Board fails or is too slow, the marks stand without it | `ask-panel-chair` in `grade-laugh.ts`; `panel-chair.ts`; see [Invoke, in full](#invoke-in-full) |
 | Agent evals | Scores each trial, and tests whether a Technician's note made for your protocol adjustment beats a generic one | `step.score` and `halftime-tip` in `grade-laugh.ts`; the deferred scorer in `score-take-2.ts`; see [Agent evals, in full](#agent-evals-in-full) |
-| Throttling | About 20 new sessions a minute may start, so a rush can't burn through the month's free storage commands. In a rush, people wait in line for up to a minute | `throttle` and `timeouts` in `seat-apprentice.ts`; see [Throttling, in full](#throttling-in-full) |
+| Throttling | About 20 new sessions a minute may start, so a rush can't burn through the month's free Inngest executions. In a rush, people wait in line for up to a minute | `throttle` and `timeouts` in `seat-apprentice.ts`; see [Throttling, in full](#throttling-in-full) |
 | Priority | Smiled last time? Your next session is held for 10 seconds while the page shows some advice (`-10`). Finished a trial in the last 2 minutes? You go ahead of the line when the Lab is busy (`+60`). It's worked out from the event that starts the run | `priority` in `seat-apprentice.ts`; see [Priority, in full](#priority-in-full) |
 | Debounce | The Lab waits until you've finished laughing. The page reports every second, and each report restarts a clock. After 2 quiet seconds (`period`), or once 15 seconds are up (`timeout`), the function runs with the last report only. That's why every report covers the whole laugh so far. Each session has its own clock (`key`). If you close the tab mid-laugh, your last report is still judged | `debounce` in `finish-laugh.ts`; the reports are in `lib/reports.ts` |
 | Batching | Records how the laugh went, second by second, for the Readout in your Results. The page's reports are saved 5 at a time (`maxSize`), or after 5 seconds (`timeout`), in one write per batch. Each session has its own batch (`key`). It's a separate function from debounce because the two can't be combined, and they want opposite things: debounce keeps only the last report, and batching keeps them all | `batchEvents` in `record-laugh-timeline.ts`; merging is in `lib/timeline.ts` |
@@ -191,8 +191,8 @@ way to see it. Failing fast in Trial 1 ends the session. In Trial 2 it doesn't, 
 
 | Entry | What it goes by |
 | --- | --- |
-| Throttling | The time from your start to your turn. It appears if you waited more than 3 seconds beyond any priority hold, and always in a rush. It gives the wait, not the cause |
-| Priority | The facts the rule was given, if they moved you. Whether there was a line to jump is judged from how long you waited |
+| Throttling | The time from your start to your turn, in a rush only. Any other slow start could have another cause, so it isn't logged as throttling |
+| Priority | The facts the rule was given, if they moved you. If you waited more than 3 seconds, it says so, and that the Lab can't tell why |
 | Debounce | The time from your last report to the handover |
 | Batching | How many reports came in one batch |
 | Concurrency keys | Only that the rule applies. Inngest doesn't tell our code whether a step had to queue |
@@ -262,7 +262,9 @@ A flaky save is worth retrying. A recording of music is not. So there are two ki
   needs readings of whatever it was asked to change. Nothing else leads to a `NonRetriableError`.
 - **Trial 2 fails in a run of its own.** The page is told at once, and `attempt.rejected` starts `reject-attempt`, which
   checks the sample again and fails fast. `score-take-2` goes on waiting, so you may repeat the trial.
-- **You never see a raw error.** `onFailure` puts the reason in the Lab's words. Anything unexpected gets a kind,
+- **The page doesn't wait for `onFailure`.** `check-evidence` saves the rejection just before it throws. `onFailure` still
+  runs, and `record-dismissal` leaves a session alone if it's already dismissed.
+- **You never see a raw error.** The reason is put in the Lab's words. Anything unexpected gets a kind,
   general message, and the details stay in Inngest.
 - **The Instrument log shows the difference.** A step that fails fast gets one entry, "marked not to be retried". One that
   stumbles gets an entry for each stumble, and another when it succeeds.
@@ -332,8 +334,13 @@ advice works, only how often the face held.
 
 ## Throttling, in full
 
-What a rush could wear out is storage. [Upstash's free plan](https://upstash.com/pricing/redis) allows 500,000 commands a
-month. Without a throttle, a crowd could spend that in minutes, and the Lab would be shut until the month ends.
+What a rush could wear out first is the month's Inngest executions. [Inngest's free plan](https://www.inngest.com/pricing)
+includes 50,000 a month, and counts one for each function run and one for each step in it. One full session uses about 40:
+9 runs and 30 steps, by our own count. So the month covers about 1,250 sessions. At 20 starts a minute, a nonstop flood
+would need about an hour to use it up. Without a throttle, a crowd could do that in minutes, and the Lab would be shut until
+the month ends.
+
+Storage comes second. [Upstash's free plan](https://upstash.com/pricing/redis) allows 500,000 commands a month:
 
 | One session | Commands |
 | --- | --- |
@@ -345,10 +352,9 @@ month. Without a throttle, a crowd could spend that in minutes, and the Lab woul
 | The tally, and remembering your last visit | 7 |
 | **Total, with both trials** | **215** |
 
-This is our own count of one full session, with the countdown left to run out. At 20 starts a minute, that's about 4,300
-commands a minute, so a nonstop flood would need about 2 hours to use up the month: about 2,300 sessions. If everyone
-wandered off after Trial 1, it would be about 1 hour, because the page keeps asking until Trial 2 expires (about 400
-commands each, worked out rather than counted).
+This is our own count of one full session, with the countdown left to run out. It makes about 2,300 sessions a month, or
+about 2 hours of nonstop flood. If everyone wandered off after Trial 1, it would be about 1 hour, because the page keeps
+asking until Trial 2 expires (about 400 commands each, worked out rather than counted).
 
 - **`limit: 20`, `period: "1m"`** let in 20 a minute, spread out: one every 3 seconds.
 - **`burst: 5`** adds a little extra room, so a small crowd doesn't have to line up. After a quiet spell, 25 can start
@@ -362,8 +368,8 @@ commands each, worked out rather than counted).
 With a long enough line, 44 start in the first minute: the 25 together, then 19 more, one every 3 seconds, as places
 come free. In the next minute it's 20.
 
-The throttle is at intake, `seat-apprentice`, because nearly every command follows from someone being let in. It
-doesn't cover a note or two when you press Start, or the page asking for news while you're in line.
+The throttle is at intake, `seat-apprentice`, because nearly everything follows from someone being let in. It
+doesn't cover a storage note or two when you press Start, or the page asking for news while you're in line.
 
 ### Send a rush
 

@@ -48,7 +48,8 @@ export const gradeLaugh = inngest.createFunction(
         if: "event.data.apprenticeId == async.data.apprenticeId && event.data.assessmentId != async.data.assessmentId",
       },
     ],
-    // Runs once if grading fails for good. It's a function of its own, without the clerk, so it only announces why.
+    // Runs once if grading fails for good. It's a function of its own, without the clerk, so it only announces why. For
+    // a sample that failed fast, check-evidence has written that down already.
     onFailure: async ({ event, error, step }) => {
       const { assessmentId, apprenticeId } = event.data.event.data;
       const reason = explainDismissal(error.message);
@@ -111,7 +112,11 @@ export const gradeLaugh = inngest.createFunction(
           ...(reason ? [failedFast(explainDismissal(reason), attempt)] : []),
         );
         // Without this, Inngest would retry 4 more times (5 attempts in total), and the music would still be music.
-        if (reason) throw new NonRetriableError(reason, { cause: faultIn(submitted.data) });
+        if (reason) {
+          // Written down here, while this step has the clerk, so the page hears at once. onFailure comes a while later.
+          await saveAssessment(assessmentId, { status: "dismissed", dismissal: explainDismissal(reason) });
+          throw new NonRetriableError(reason, { cause: faultIn(submitted.data) });
+        }
         const evidence = parseEvidence(submitted.data);
         await saveAssessment(assessmentId, { status: "grading", laugh: evidence.laugh });
         return evidence;
