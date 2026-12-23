@@ -1,19 +1,26 @@
 :root {
-  --ground: #f4f5f4;
-  --panel: #ffffff;
-  --rule: #d8dcdf;
-  --track: #e9ecee;
-  --tint: #f7f8f8;
+  --ground: #e4e8eb;
+  --panel: #f9fafb;
+  --rule: #cdd3d8;
+  --track: #dfe4e7;
+  --tint: #eef1f3;
   --ink: #111417;
   --ink-soft: #59616a;
   --laugh: #2d5b8a;
   --signal: #e0442b; /* the smile and its threshold, and nothing else */
-  --scope: #0e1418; /* the Lab's dark display */
-  --scope-tile: #1a232b;
+  --scope: #17212a; /* the Lab's dark display, and its top bar */
+  --scope-veil: rgb(23 33 42 / 0.92); /* the same, over the video: labels must read over a bright room */
+  --scope-tile: #141c22;
+  --scope-grid: #26323c;
+  --scope-bright: #e9ecee;
   --scope-ink: #c9d6e2;
   --scope-label: #8fa3b5;
+  --bar-label: #9fb0bf;
   --glow: #8fc1f0; /* its lamps and digits */
   --radius: 6px;
+  --bezel-width: 7px;
+  --bezel-inset: inset 0 2px 10px rgb(0 0 0 / 0.45);
+  --bezel: 0 0 0 6px #c3cad0, 0 0 0 var(--bezel-width) #aeb6bd, var(--bezel-inset);
   --mono: var(--font-plex-mono), ui-monospace, Menlo, monospace;
 }
 
@@ -106,8 +113,9 @@ code {
   justify-content: space-between;
   gap: 0.25rem 1.5rem;
   padding: 0.875rem 1rem;
-  background: var(--panel);
-  border-bottom: 1px solid var(--rule);
+  color: var(--scope-bright);
+  background: var(--scope);
+  border-bottom: 3px solid var(--laugh);
 }
 
 .top-bar > div {
@@ -125,7 +133,10 @@ code {
 
 .top-bar div p {
   font-size: 0.875rem;
-  color: var(--ink-soft);
+}
+
+.top-bar p {
+  color: var(--bar-label);
 }
 
 /* --- The trial --- */
@@ -193,6 +204,24 @@ code {
   border-radius: var(--radius);
 }
 
+/* Every dark instrument sits in a metal bezel. The margin is the bezel's own room, so its edge lines up with the cards. */
+.viewport,
+.display,
+.ticker {
+  margin: var(--bezel-width);
+  box-shadow: var(--bezel);
+}
+
+/* The video covers the panel's own inner shadow, so it's drawn again on top. */
+.viewport:has(.mirror:not([hidden]))::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: var(--bezel-inset);
+  pointer-events: none;
+}
+
 .viewport .code {
   color: var(--scope-label);
 }
@@ -217,7 +246,7 @@ code {
 /* Over the video, out of the way of the face, on a ground dark enough to read. */
 .mirror:not([hidden]) ~ p {
   position: absolute;
-  background: rgb(14 20 24 / 0.85);
+  background: var(--scope-veil);
   border-radius: var(--radius);
 }
 
@@ -237,7 +266,7 @@ code {
   padding: 0.125rem 0.5rem;
   font-family: var(--mono);
   font-size: 0.8125rem;
-  color: #e8ecef;
+  color: var(--scope-bright);
 }
 
 .recording {
@@ -269,7 +298,7 @@ code {
 
 .recorded div {
   height: 100%;
-  background: #e8ecef;
+  background: var(--scope-bright);
   border-radius: 2px;
 }
 
@@ -514,8 +543,8 @@ code {
 
 .callout text {
   font: 500 0.6875rem var(--mono);
-  fill: #e8ecef;
-  stroke: rgb(14 20 24 / 0.85); /* so it reads over a bright room */
+  fill: var(--scope-bright);
+  stroke: var(--scope-veil); /* so it reads over a bright room */
   stroke-width: 5px;
   stroke-linejoin: round;
   paint-order: stroke;
@@ -532,9 +561,9 @@ code {
   width: 44%;
   height: 4.25rem;
   background:
-    repeating-linear-gradient(90deg, transparent 0 23px, #1b252d 23px 24px),
-    repeating-linear-gradient(0deg, transparent 0 21px, #1b252d 21px 22px),
-    rgb(14 20 24 / 0.85);
+    repeating-linear-gradient(90deg, transparent 0 23px, var(--scope-grid) 23px 24px),
+    repeating-linear-gradient(0deg, transparent 0 21px, var(--scope-grid) 21px 22px),
+    var(--scope-veil);
   border: 1px solid #2e3a44;
   border-radius: 4px;
 }
@@ -841,7 +870,6 @@ code {
 
 .countdown .meter {
   height: 4px;
-  background: #e2e5e7;
 }
 
 .countdown .button {
@@ -854,7 +882,7 @@ code {
 }
 
 .halftime-count .tile {
-  color: #e9ecee;
+  color: var(--scope-bright);
   background: linear-gradient(transparent 49%, #000000 49% 51%, transparent 51%) var(--scope);
   border-radius: 6px;
 }
@@ -1145,7 +1173,7 @@ code {
 .remark {
   padding: 0.875rem 1rem;
   background: var(--tint);
-  border: 1px solid #e2e5e7;
+  border: 1px solid var(--rule);
   border-radius: var(--radius);
 }
 
@@ -1293,6 +1321,7 @@ code {
 }
 
 .lab-records {
+  display: flow-root; /* or its margin swallows the bezel's */
   margin-top: 1.25rem;
 }
 
