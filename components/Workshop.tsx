@@ -245,12 +245,15 @@ export function Workshop() {
         )}
 
         {assignment && awaitsTake2 && (
-          <>
+          <div className="between-trials">
+            <p className="code">Trial 1 recorded · {smiled ? "Smile detected" : "Face held"} · Next: Trial 2</p>
             <div className="protocol">
               <div className="adjustment">
-                <p className="eyebrow">Protocol adjustment · your instruction for Trial 2</p>
-                <h2 id="stage-heading">{instructionFor(assignment)}</h2>
-                <p className="assignment">Keep the corners of your mouth level.</p>
+                <div className="instruction">
+                  <p className="eyebrow">Protocol adjustment · your instruction for Trial 2</p>
+                  <h2 id="stage-heading">{instructionFor(assignment)}</h2>
+                  <p>Keep the corners of your mouth level.</p>
+                </div>
                 <Targets assignment={assignment} />
                 <div className={assignment.target > assignment.before ? "gauge" : "gauge lowers"} aria-hidden="true">
                   <span className="from">Trial 1</span>
@@ -277,14 +280,17 @@ export function Workshop() {
             </div>
             <div className="trial-1-summary">
               <p>
-                Trial 1 · Classification <strong>{letterGrade(trial1Score)}</strong>{" "}
-                <span className="readout">{trial1Score}/100</span> · Full results after Trial 2.
+                <strong>Trial 1</strong>
+                <span>
+                  Classification <strong>{letterGrade(trial1Score)}</strong> <span className="readout">{trial1Score}/100</span>
+                </span>
+                <span className="quiet">Full results after Trial 2.</span>
               </p>
               <button className="text-button" type="button" onClick={() => record(1)}>
                 Start over with a new session
               </button>
             </div>
-          </>
+          </div>
         )}
 
         <div className={awaitsTake2 ? "bench at-rest" : "bench"}>
@@ -386,12 +392,16 @@ export function Workshop() {
 
 function Targets({ assignment: { trait, before, target } }: { assignment: Assignment }) {
   return (
-    <p className="targets">
-      <span className="target">
-        Target <strong>{inUnits(trait, target)}</strong>
-      </span>
-      <span>Trial 1: {inUnits(trait, before)}</span>
-    </p>
+    <div className="targets">
+      <div>
+        <p className="eyebrow">Target</p>
+        <p className="target">{inUnits(trait, target)}</p>
+      </div>
+      <div>
+        <p className="eyebrow">Trial 1</p>
+        <p>{inUnits(trait, before)}</p>
+      </div>
+    </div>
   );
 }
 
