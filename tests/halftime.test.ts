@@ -66,7 +66,7 @@ describe("the certificate's two listeners", () => {
     const done = { status: "done", laughs: 41, straightFaces: 12 } as const;
     expect(both({ "tally-certificates": done })).toEqual(["sleeping", "done"]);
     expect(tallyStatus(progress({}, { "tally-certificates": done }))?.about).toBe(
-      "Trials conducted: 41. Straight faces recorded: 12.",
+      "Added your session to the Lab records.",
     );
   });
 

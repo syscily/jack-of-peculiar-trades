@@ -211,6 +211,7 @@ export function Workshop() {
     return take1IsOver ? "The Review Board has finished." : STATUS.idle;
   }
 
+  const tally = progress?.listeners["tally-certificates"];
   const take2Problem = missedTake2 ? ABSENT : take === 2 ? error : null;
 
   return (
@@ -287,7 +288,7 @@ export function Workshop() {
               )}
               {isReviewing && <p className="big-number reviewing">Hm.</p>}
             </div>
-            <p className="privacy">{PRIVACY}</p>
+            <p className="privacy">Audio and video stay on this device. Only measurements are transmitted.</p>
           </div>
 
           <div className="controls">
@@ -346,19 +347,28 @@ export function Workshop() {
           }
         >
           {assignment && (attempt || take2Problem) && (
-            <AssignmentReport assignment={assignment} attempt={attempt} message={take2Problem ?? undefined} />
+            <AssignmentReport
+              assignment={assignment}
+              attempt={attempt}
+              message={take2Problem ?? undefined}
+              tip={assessment.tip}
+            />
           )}
         </Certificate>
       )}
       {assessment?.status === "dismissed" && <Dismissal reason={assessment.dismissal} />}
 
       <UnderTheHood progress={progress} isReporting={isReporting} advice={advice} />
-      {isComplete && <p className="privacy">{PRIVACY}</p>}
+      {isComplete && tally?.status === "done" && (
+        <p className="lab-records">
+          LAB RECORDS · Trials conducted: {tally.laughs} · Straight faces recorded: {tally.straightFaces} · Updated with
+          your session
+        </p>
+      )}
     </>
   );
 }
 
-const PRIVACY = "Audio and video stay on this device. Only measurements are transmitted.";
 const ABSENT = "The Lab notes your absence.";
 
 const STATUS: Record<Phase, string> = {

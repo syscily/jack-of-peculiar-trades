@@ -39,6 +39,7 @@ footer {
 h1,
 h2,
 h3,
+h4,
 p {
   margin: 0;
 }
@@ -51,6 +52,7 @@ h2 {
 }
 
 h3,
+h4,
 .eyebrow {
   font-size: 0.8125rem;
   font-weight: 600;
@@ -536,7 +538,7 @@ code {
   border-radius: var(--radius);
 }
 
-.technician h3 {
+.technician :is(h3, h4) {
   color: var(--laugh);
 }
 
@@ -677,11 +679,15 @@ code {
 }
 
 .trial {
-  display: grid;
-  align-content: start;
+  display: flex;
+  flex-direction: column;
   gap: 1.25rem;
   min-width: 0;
   padding: 1.75rem;
+}
+
+.trial .technician {
+  margin-top: auto;
 }
 
 .trial-head {
@@ -918,8 +924,13 @@ code {
   padding: 1.5rem 1.75rem;
 }
 
-.panel + .privacy {
+.lab-records {
   margin-top: 1.25rem;
+  padding-top: 0.875rem;
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+  color: var(--ink-soft);
+  border-top: 1px solid var(--rule);
 }
 
 .dismissal {

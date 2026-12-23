@@ -1,9 +1,9 @@
 import { type Assignment, type Attempt, changeSince, explain, inUnits, protocolFor } from "@/lib/assignment";
 
-type Props = { assignment: Assignment; attempt?: Attempt; message?: string };
+type Props = { assignment: Assignment; attempt?: Attempt; message?: string; tip?: string };
 
 /** Take 2's card: a hit, a miss, or a message saying why there's neither. */
-export function AssignmentReport({ assignment, attempt, message }: Props) {
+export function AssignmentReport({ assignment, attempt, message, tip }: Props) {
   return (
     <section className="trial" aria-labelledby="report-heading">
       <div className="trial-head">
@@ -11,6 +11,12 @@ export function AssignmentReport({ assignment, attempt, message }: Props) {
         <p className="code">Protocol: {protocolFor(assignment)}</p>
       </div>
       {attempt ? <Outcome assignment={assignment} attempt={attempt} /> : <p className="remark">{message}</p>}
+      {tip && (
+        <div className="technician">
+          <h4>Technician’s note issued before Trial 2</h4>
+          <p>{tip}</p>
+        </div>
+      )}
     </section>
   );
 }

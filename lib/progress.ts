@@ -38,10 +38,7 @@ export function retakeStatus({ assessment, listeners }: Progress, showTime: (iso
 /** Where tally-certificates is. */
 export function tallyStatus({ assessment, listeners }: Progress): ListenerStatus | null {
   const report = listeners["tally-certificates"];
-  if (report?.status === "done") {
-    const { laughs, straightFaces } = report;
-    return { status: "done", about: `Trials conducted: ${laughs}. Straight faces recorded: ${straightFaces}.` };
-  }
+  if (report?.status === "done") return { status: "done", about: "Added your session to the Lab records." };
   if (assessment?.status !== "issued") return null;
   return trouble(report) ?? { status: "running", about: "Counting your results." };
 }
