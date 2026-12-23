@@ -89,14 +89,21 @@ const PROTOCOLS: Record<Direction, string> = {
   quieter: "reduce volume",
   longer: "extend duration",
   shorter: "shorten duration",
-  higher: "raise pitch",
+  higher: "increase pitch",
   lower: "lower pitch",
 };
 
-/** The assignment in the Lab's words, such as "raise pitch". */
+/** The assignment in the Lab's words, such as "increase pitch". */
 export function protocolFor(assignment: Assignment): string {
   return PROTOCOLS[directionOf(assignment)];
 }
+
+/** What each trait is called on the protocol card, and what it's measured in. */
+export const MEASURES: Record<Trait, { name: string; unit: string }> = {
+  loudness: { name: "Volume", unit: "dB" },
+  length: { name: "Duration", unit: "s" },
+  pitch: { name: "Pitch", unit: "Hz" },
+};
 
 /** "quieter", "longer" and so on. */
 export function directionOf({ trait, before, target }: Assignment): Direction {
