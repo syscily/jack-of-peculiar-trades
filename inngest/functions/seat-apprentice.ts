@@ -1,4 +1,4 @@
-import { LONGEST_WAIT_S } from "@/lib/queue";
+import { INTAKE_PER_MINUTE, LONGEST_WAIT_S } from "@/lib/queue";
 import { countAdmitted, countDecoy } from "@/lib/store";
 import { inngest } from "../client";
 import { assessmentOpened, assessmentStarted } from "../events";
@@ -20,7 +20,7 @@ export const seatApprentice = inngest.createFunction(
     triggers: [assessmentStarted],
     // Throttling: a full assessment costs ~200 storage commands. 20 starts/min caps a rush at ~4,000 commands/min, so
     // even a nonstop flood takes ~2 hours to burn the 500,000 free commands a month, not minutes.
-    throttle: { limit: 20, period: "1m", burst: 5, key: LANE_RULE },
+    throttle: { limit: INTAKE_PER_MINUTE, period: "1m", burst: 5, key: LANE_RULE },
     timeouts: { start: `${LONGEST_WAIT_S}s` },
     priority: { run: PRIORITY_RULE },
     // Cancel: starting again gives up the old place in line.

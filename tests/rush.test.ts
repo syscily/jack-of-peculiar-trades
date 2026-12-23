@@ -199,27 +199,31 @@ describe("the limits", () => {
 
 describe("what the log says", () => {
   const lines = (arrival: object, ms: number) =>
-    intake({ smiledLastTime: false, midPractice: false, ...arrival }, ms).map(({ line }) => line);
+    intake({ smiledLastTime: false, midPractice: false, ...arrival }, ms).map(({ line, measured, rule }) => `${line} MEASURED ${measured} RULE ${rule}`);
   const lane = laneOf("a");
 
   it("gives the measured count and wait", () => {
-    expect(lines({ lane, decoysAdmitted: 29 }, 14_400)).toEqual(["Admitted after 29 decoys, 14.4 s in line (measured)."]);
-    expect(lines({ lane }, 14_400)).toEqual(["Admitted after 14.4 s in line (measured)."]);
+    expect(lines({ lane, decoysAdmitted: 29 }, 14_400)).toEqual(["Admitted after 29 decoys. MEASURED 14.4 s in line RULE about 20 trainees a minute"]);
+    expect(lines({ lane }, 14_400)).toEqual(["Admitted after a wait in line. MEASURED 14.4 s in line RULE about 20 trainees a minute"]);
   });
 
   it("never credits priority for a low count, since the decoys have the same", () => {
     const [priority, throttle] = lines({ lane, decoysAdmitted: 27, midPractice: true }, 8_200);
-    expect(throttle).toBe("Admitted after 27 of 29 decoys, 8.2 s in line (measured). The order isn’t guaranteed.");
+    expect(throttle).toBe(
+      "Admitted after 27 of 29 decoys. The order isn’t guaranteed. MEASURED 8.2 s in line RULE about 20 trainees a minute",
+    );
     expect(priority).toContain("Your decoys had the same priority.");
     expect(lines({ lane, decoysAdmitted: 25 }, 900).join()).not.toMatch(/cut|priority/);
   });
 
   it("puts priority in plain words", () => {
     expect(lines({ midPractice: true }, 300)).toEqual([
-      "You’re in an active session, so you’d be seen up to 60 s ahead of newcomers in a line (configured). Your case opened after 0.3 s (measured).",
+      "You’re mid-session, so you’d be seen ahead of newcomers if there were a line. There wasn’t. MEASURED started after 0.3 s RULE active sessions: seen first",
     ]);
+    expect(lines({ midPractice: true }, 2_400)[0]).toContain("if there were a line. MEASURED started after 2.4 s");
+    expect(lines({ midPractice: true }, 3_400)[0]).toContain("if there were a line. There was, and you were. MEASURED started after 3.4 s");
     expect(lines({ smiledLastTime: true }, 10_200)).toEqual([
-      "You smiled last time, so the Lab added a 10 s calibration period before your case opened (configured). Your case opened after 10.2 s (measured).",
+      "You smiled last time, so the Lab held a 10-second calibration period before your session started. MEASURED started after 10.2 s RULE smiled last time: 10 s calibration",
     ]);
   });
 

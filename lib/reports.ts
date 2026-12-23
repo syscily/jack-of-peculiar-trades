@@ -8,6 +8,9 @@ import type { Evidence, LaughReport } from "./types";
 
 const REPORT_MS = 1000;
 
+/** This long without a report means the laugh is over. finish-laugh's debounce, and what the log says of it. */
+export const QUIET_S = 2;
+
 /** Measures a take, or as much of it as has happened. */
 export function measureTake({ frames, smileTimeline }: Take, room: Frame[], ms: number, hearing: Hearing): Evidence {
   return {

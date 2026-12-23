@@ -1371,6 +1371,19 @@ code {
   font-size: 0.9375rem;
 }
 
+/* What was measured, and what's only a setting. */
+.log .basis {
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+}
+
+.basis span {
+  font-size: 0.6875rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
 .pill {
   justify-self: start;
   padding: 0.125rem 0.625rem;

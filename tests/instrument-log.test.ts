@@ -25,6 +25,8 @@ const step = (sent: { data: object }[] = []) => ({
   sleepUntil: async () => {},
   sendEvent: async (_: string, event: { data: object }) => void sent.push(event),
 });
+const inFull = ({ line, measured, rule }: say.Finding) =>
+  [line, measured && `MEASURED ${measured}`, rule && `RULE ${rule}`].filter(Boolean).join(" ");
 const newId = () => crypto.randomUUID();
 const lines = async (id: string) => (await store.getLog(id)).map(({ line }) => line);
 
@@ -34,14 +36,14 @@ describe("each primitive's line", () => {
   const NEW = { smiledLastTime: false, midPractice: false };
 
   it.each([
-    [say.oneClerk(), "Concurrency keys", "One clerk per case file. Only one task works on your file at a time, so nothing gets written over. (configured)"],
-    [say.settled(2_100), "Debounce", "2.1 s after it was sent (measured). The rule is 2 s of quiet (configured)"],
+    [say.oneClerk(), "Concurrency keys", "nothing gets written over. RULE one task per file at a time"],
+    [say.settled(2_100), "Debounce", "quiet for 2 seconds. Only your final report counts. MEASURED filed 2.1 s after your last report RULE 2 s of quiet"],
     [say.batched(5), "Batching", "Filed 5 readings in one write."],
     [say.batched(1), "Batching", "Filed 1 reading in one write."],
-    [say.laughArrived(9_340), "Wait for event", "9.3 s after your case opened (measured)"],
-    [say.trial2Arrived(12_000), "Wait for event", "after a wait of 12.0 s (measured)"],
-    [say.nothingArrived("laugh", 60_100), "Wait for event", "No laugh arrived in 60.1 s (measured)"],
-    [say.nothingArrived("Trial 2", 120_000), "Wait for event", "No Trial 2 arrived in 120.0 s"],
+    [say.laughArrived(9_340), "Wait for event", "Your laugh arrived. MEASURED 9.3 s after your session started"],
+    [say.trial2Arrived(12_000), "Wait for event", "Trial 2 arrived. MEASURED after a wait of 12.0 s"],
+    [say.nothingArrived("laugh", 60_100), "Wait for event", "No laugh arrived. The Lab stopped waiting. MEASURED waited 60.1 s"],
+    [say.nothingArrived("Trial 2", 120_000), "Wait for event", "No Trial 2 arrived. The Lab stopped waiting. MEASURED waited 120.0 s"],
     [say.failedFast("Sample rejected: contaminated with music.", 0), "Fail fast", "contaminated with music. Turned away on attempt 1"],
     [say.measuredLaugh(0.9), "Durable steps", "90 out of 100"],
     [say.measuredSmile(0.04, 1_200), "Durable steps", "4 out of 100, 1.2 s into the trial"],
@@ -53,13 +55,13 @@ describe("each primitive's line", () => {
     [say.drewNote(), "Agent evals", "drawn at random"],
     [say.scoredTrial2({ "took-take-2": true, "hit-target": false }), "Agent evals", "target not met"],
     [say.scoredTrial2({ "took-take-2": false }), "Agent evals", "Trial 2 was not taken"],
-    [say.startedByCertificate("record-progress · save-progress", 300), "Fan-out", "started record-progress 0.3 s after it was sent"],
-    [say.fellAsleep(), "Sleep and cancel", "for 10 s (configured)"],
-    [say.wokeUp(10_120), "Sleep and cancel", "woke after 10.1 s (measured)"],
-    [say.sentCancel(6_300), "Sleep and cancel", "with 6.3 s left (measured)"],
-  ])("%o", ({ primitive, line }, expected, words) => {
-    expect(primitive).toBe(expected);
-    expect(line).toContain(words);
+    [say.startedByCertificate("record-progress · save-progress", 300), "Fan-out", "started record-progress. MEASURED 0.3 s after it was sent"],
+    [say.fellAsleep(), "Sleep and cancel", "went to sleep. RULE 10 s of sleep"],
+    [say.wokeUp(10_120), "Sleep and cancel", "opened Trial 2. MEASURED woke after 10.1 s"],
+    [say.sentCancel(6_300), "Sleep and cancel", "its cancellation. MEASURED sent with 6.3 s left"],
+  ])("%o", (finding, expected, words) => {
+    expect(finding.primitive).toBe(expected);
+    expect(inFull(finding)).toContain(words);
   });
 
   it("claims a priority only if it isn't 0, and a throttle only for a wait the hold doesn't explain", () => {
@@ -70,12 +72,12 @@ describe("each primitive's line", () => {
     expect(seen({ ...NEW, smiledLastTime: true }, 10_500)).toEqual(["Priority"]);
     expect(seen({ ...NEW, smiledLastTime: true }, 18_000)).toEqual(["Priority", "Throttling"]);
     expect(seen({ ...NEW, midPractice: true }, 600)).toEqual(["Priority"]);
-    expect(say.intake(NEW, 8_400)[0].line).toContain("Admitted after 8.4 s at intake (measured)");
+    expect(inFull(say.intake(NEW, 8_400)[0])).toBe("Admitted after a wait at intake. MEASURED 8.4 s at intake RULE about 20 trainees a minute");
   });
 
   it("leaves out a time it doesn't have", () => {
     expect(say.between(undefined, 5)).toBeNull();
-    for (const { line } of [say.settled(null), say.laughArrived(null), say.trial2Arrived(null)]) expect(line).not.toMatch(/\d s|NaN|null/);
+    for (const finding of [say.settled(null), say.laughArrived(null), say.trial2Arrived(null)]) expect(inFull(finding)).not.toMatch(/MEASURED|NaN|null/);
   });
 });
 
@@ -146,7 +148,7 @@ describe("the functions", () => {
   it("log a graded laugh, without saying which kind of note it got", async () => {
     const { log, primitives } = await grade({});
     expect(primitives).toEqual(new Set(["Concurrency keys", "Wait for event", "Debounce", "Agent evals", "Durable steps", "Invoke"]));
-    expect(log.map(({ line }) => line).join()).toContain("2.1 s after it was sent (measured)");
+    expect(log.map(inFull).join()).toContain("MEASURED filed 2.1 s after your last report");
     expect(JSON.stringify(log)).not.toMatch(/tailored|generic/i);
   });
 

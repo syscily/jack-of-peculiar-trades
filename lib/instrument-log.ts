@@ -3,6 +3,8 @@ import { HALFTIME_MS } from "./halftime";
 import { priorityFor } from "./priority";
 import type { Practice } from "./practice";
 import { describeProtocol } from "./protocol-copy";
+import { INTAKE_PER_MINUTE } from "./queue";
+import { QUIET_S } from "./reports";
 import { DECOYS } from "./rush";
 
 /** The twelve, and an honest way to see each one. */
@@ -12,11 +14,11 @@ export const PRIMITIVES = {
   "Fail fast": "Play music instead of laughing. In Trial 2, you may try again afterwards.",
   Invoke: "Finish Trial 1 with a laugh. The Review Board is a second function.",
   "Agent evals": "Give the Lab a sample. Each one is scored.",
-  Throttling: "Arrive in a rush. Intake admits about 20 trainees a minute.",
+  Throttling: `Arrive in a rush. Intake admits about ${INTAKE_PER_MINUTE} trainees a minute.`,
   Priority: "Begin another session within 2 minutes of finishing one, or after a trial in which you smiled.",
-  Debounce: "Finish laughing. The Lab waits for 2 quiet seconds.",
+  Debounce: `Finish laughing. The Lab waits for ${QUIET_S} quiet seconds.`,
   Batching: "Laugh for 5 seconds. Your readings are filed together.",
-  "Concurrency keys": "Begin a session. One clerk per case file. Only one task works on your file at a time, so nothing gets written over.",
+  "Concurrency keys": "Begin a session. One clerk per file. Tasks on your file take turns, so nothing gets written over.",
   "Fan-out": "Finish Trial 1 with a laugh. One announcement starts three functions.",
   "Sleep and cancel": "Finish Trial 1. Then wait out the countdown, or begin Trial 2 early.",
 } as const;
@@ -26,8 +28,12 @@ export type Primitive = keyof typeof PRIMITIVES;
 /** Something that happened. Never something that would have. */
 export type Finding = {
   primitive: Primitive;
-  /** One sentence or two, with real numbers. Says which were measured, and which are only settings. */
+  /** A sentence or two. */
   line: string;
+  /** What a clock or a count said, if anything did. */
+  measured?: string;
+  /** What the settings say, if one applies. Never passed off as a measurement. */
+  rule?: string;
   /** The function and step it happened in. */
   detail: string;
 };
@@ -57,6 +63,10 @@ export const between = (from: number | undefined, to: number | undefined) =>
 
 /** An ordinary start takes about a second, so a longer wait than this is worth logging. */
 const ORDINARY_START_MS = 3_000;
+/** Quicker than this, and the log says there was no line. */
+const NO_LINE_MS = 1_000;
+
+const INTAKE_RULE = `about ${INTAKE_PER_MINUTE} trainees a minute`;
 
 type Arrival = Practice & { lane?: string; decoysAdmitted?: number };
 
@@ -71,44 +81,54 @@ export function intake(arrival: Arrival, waitedMs: number | null): Finding[] {
   const findings: Finding[] = [];
   const detail = "seat-apprentice · open-the-door";
   if (priority !== 0) {
-    const effect =
-      priority < 0
-        ? `You smiled last time, so the Lab added a ${-priority} s calibration period before your case opened (configured).`
-        : `You’re in an active session, so you’d be seen up to ${priority} s ahead of newcomers in a line (configured).`;
-    // A quick opening doesn't mean there was no line. They may have been moved past it.
-    const opened = waitedMs === null ? "" : ` Your case opened after ${seconds(waitedMs)} (measured).`;
-    const rush = isRush ? " Your decoys had the same priority." : "";
-    findings.push({ primitive: "Priority", detail, line: effect + opened + rush });
+    const isHeld = priority < 0;
+    const effect = isHeld
+      ? `You smiled last time, so the Lab held a ${-priority}-second calibration period before your session started.`
+      : "You’re mid-session, so you’d be seen ahead of newcomers if there were a line.";
+    // Everyone in a rush has the same priority, so nobody in it was seen ahead of anybody.
+    const outcome = isRush ? " Your decoys had the same priority." : isHeld ? "" : wasThereALine(waitedMs);
+    findings.push({
+      primitive: "Priority",
+      detail,
+      line: effect + outcome,
+      ...(waitedMs !== null && { measured: `started after ${seconds(waitedMs)}` }),
+      rule: isHeld ? `smiled last time: ${-priority} s calibration` : "active sessions: seen first",
+    });
   }
   if (waitedMs !== null && (isRush || waitedMs - holdMs > ORDINARY_START_MS)) {
-    const line = isRush
-      ? admittedAfter(waitedMs, arrival.decoysAdmitted)
-      : `Admitted after ${seconds(waitedMs)} at intake (measured). It admits 20 a minute (configured).`;
-    findings.push({ primitive: "Throttling", detail, line });
+    const line = isRush ? admittedAfter(arrival.decoysAdmitted) : "Admitted after a wait at intake.";
+    const measured = `${seconds(waitedMs)} ${isRush ? "in line" : "at intake"}`;
+    findings.push({ primitive: "Throttling", detail, line, measured, rule: INTAKE_RULE });
   }
   return findings;
 }
 
+/** In between, it could have been a line or only a slow start, so the log doesn't say. */
+function wasThereALine(waitedMs: number | null): string {
+  if (waitedMs === null) return "";
+  if (waitedMs < NO_LINE_MS) return " There wasn’t.";
+  return waitedMs > ORDINARY_START_MS ? " There was, and you were." : "";
+}
+
 /** How a rush went. Everyone in it has the same priority, so a low count is only the line's own doing. */
-function admittedAfter(waitedMs: number, admitted: number | undefined): string {
-  const inLine = `${seconds(waitedMs)} in line (measured).`;
-  if (admitted === undefined) return `Admitted after ${inLine}`;
-  if (admitted >= DECOYS) return `Admitted after ${admitted} decoys, ${inLine}`;
-  return `Admitted after ${admitted} of ${DECOYS} decoys, ${inLine} The order isn’t guaranteed.`;
+function admittedAfter(admitted: number | undefined): string {
+  if (admitted === undefined) return "Admitted after a wait in line.";
+  if (admitted >= DECOYS) return `Admitted after ${admitted} decoys.`;
+  return `Admitted after ${admitted} of ${DECOYS} decoys. The order isn’t guaranteed.`;
 }
 
 export const oneClerk = (): Finding => ({
   primitive: "Concurrency keys",
-  line: "One clerk per case file. Only one task works on your file at a time, so nothing gets written over. (configured)",
+  line: "One clerk per file. Tasks on your file take turns, so nothing gets written over.",
+  rule: "one task per file at a time",
   detail: "grade-laugh · open-assessment",
 });
 
 export const settled = (quietMs: number | null): Finding => ({
   primitive: "Debounce",
-  line:
-    quietMs === null
-      ? "Only your last report was handed over."
-      : `Only your last report was handed over, ${seconds(quietMs)} after it was sent (measured). The rule is 2 s of quiet (configured).`,
+  line: `Your laugh was filed once you’d been quiet for ${QUIET_S} seconds. Only your final report counts.`,
+  ...(quietMs !== null && { measured: `filed ${seconds(quietMs)} after your last report` }),
+  rule: `${QUIET_S} s of quiet`,
   detail: "finish-laugh · submit-final-take",
 });
 
@@ -120,19 +140,22 @@ export const batched = (readings: number): Finding => ({
 
 export const laughArrived = (waitedMs: number | null): Finding => ({
   primitive: "Wait for event",
-  line: waitedMs === null ? "Your laugh arrived." : `Your laugh arrived ${seconds(waitedMs)} after your case opened (measured).`,
+  line: "Your laugh arrived.",
+  ...(waitedMs !== null && { measured: `${seconds(waitedMs)} after your session started` }),
   detail: "grade-laugh · wait-for-evidence",
 });
 
 export const trial2Arrived = (waitedMs: number | null): Finding => ({
   primitive: "Wait for event",
-  line: waitedMs === null ? "Trial 2 arrived." : `Trial 2 arrived after a wait of ${seconds(waitedMs)} (measured).`,
+  line: "Trial 2 arrived.",
+  ...(waitedMs !== null && { measured: `after a wait of ${seconds(waitedMs)}` }),
   detail: "score-take-2 · wait-for-attempt",
 });
 
 export const nothingArrived = (what: "laugh" | "Trial 2", waitedMs: number | null): Finding => ({
   primitive: "Wait for event",
-  line: `${what === "laugh" ? "No laugh" : "No Trial 2"} arrived${waitedMs === null ? "" : ` in ${seconds(waitedMs)} (measured)`}. The Lab stopped waiting.`,
+  line: `${what === "laugh" ? "No laugh" : "No Trial 2"} arrived. The Lab stopped waiting.`,
+  ...(waitedMs !== null && { measured: `waited ${seconds(waitedMs)}` }),
   detail: what === "laugh" ? "grade-laugh · wait-for-evidence" : "score-take-2 · wait-for-attempt",
 });
 
@@ -211,25 +234,29 @@ export const scoredTrial2 = (scores: Record<string, boolean>): Finding => ({
 /** Each of the three writes its own, in its own run. */
 export const startedByCertificate = (detail: string, afterMs: number | null): Finding => ({
   primitive: "Fan-out",
-  line: `certificate.issued started ${detail.split(" ")[0]}${afterMs === null ? "" : ` ${seconds(afterMs)} after it was sent (measured)`}.`,
+  line: `certificate.issued started ${detail.split(" ")[0]}.`,
+  ...(afterMs !== null && { measured: `${seconds(afterMs)} after it was sent` }),
   detail,
 });
 
 export const fellAsleep = (): Finding => ({
   primitive: "Sleep and cancel",
-  line: `The countdown went to sleep for ${HALFTIME_MS / 1000} s (configured).`,
+  line: "The countdown went to sleep.",
+  rule: `${HALFTIME_MS / 1000} s of sleep`,
   detail: "schedule-retake · halftime",
 });
 
 export const wokeUp = (sleptMs: number): Finding => ({
   primitive: "Sleep and cancel",
-  line: `The countdown woke after ${seconds(sleptMs)} (measured), and opened Trial 2.`,
+  line: "The countdown woke, and opened Trial 2.",
+  measured: `woke after ${seconds(sleptMs)}`,
   detail: "schedule-retake · open-take-2",
 });
 
 /** From the route that sent it: a cancelled run can't write anything down. */
 export const sentCancel = (leftMs: number): Finding => ({
   primitive: "Sleep and cancel",
-  line: `You were ready. The Lab sent the countdown its cancellation with ${seconds(leftMs)} left (measured).`,
+  line: "You were ready. The Lab sent the countdown its cancellation.",
+  measured: `sent with ${seconds(leftMs)} left`,
   detail: "retake.started-early → schedule-retake",
 });

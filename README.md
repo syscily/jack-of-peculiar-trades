@@ -141,8 +141,8 @@ way to see it. Failing fast in Trial 1 ends the session. In Trial 2 it doesn't, 
 
 - **Only what happened.** An entry is written inside the step it describes, so it's never a prediction. A retry gets its own
   entry. Running the same attempt twice doesn't.
-- **"Measured" and "configured" are different.** "Woke after 10.0 s (measured)" came from a clock. "2 s of quiet
-  (configured)" is only the setting.
+- **"Measured" and "Rule" are different.** Under the sentence, "MEASURED woke after 10.0 s" came from a clock. "RULE 2 s of
+  quiet" is only the setting.
 - **Flow control shows what could be observed.** Inngest decides these before our code runs, and doesn't say why:
 
 | Entry | What it goes by |
@@ -332,7 +332,7 @@ trainees, then a real session of yours, all into a lane of their own. The page s
   case and gets no grade.
 - **The count is measured.** It's a set of decoy ids, so a step that runs twice counts its decoy once. The page asks for it
   twice a second. When you're let in, `count-decoys-ahead` records it, and that's the number in the log: "Admitted after 29
-  decoys, 14.4 s in line (measured)."
+  decoys", with "MEASURED 14.4 s in line" under it.
 - **Why 29.** A fresh lane lets in 25 together, then one every 3 seconds. Yours is 30th: 5 turns of 3 seconds, less a
   second's pause after the decoys are sent. That's about 14 seconds, or 24 if you smiled last time. It's also why the
   display starts near 4.

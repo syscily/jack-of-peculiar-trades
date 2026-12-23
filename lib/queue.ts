@@ -1,5 +1,8 @@
 import type { AssessmentResponse } from "./types";
 
+/** How many intake lets in a minute, after a small first burst. seat-apprentice's throttle, and what the log says of it. */
+export const INTAKE_PER_MINUTE = 20;
+
 /** How long an assessment may wait in line before it expires. */
 export const LONGEST_WAIT_S = 60;
 

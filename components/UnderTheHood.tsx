@@ -70,7 +70,7 @@ export function UnderTheHood({ progress, isRestored = false, onRush, refusal }: 
   );
 }
 
-function Entry({ entry: { at, primitive, line, detail }, isNew }: { entry: LogEntry; isNew: boolean }) {
+function Entry({ entry: { at, primitive, line, measured, rule, detail }, isNew }: { entry: LogEntry; isNew: boolean }) {
   // Only what it was when it turned up matters. It doesn't type twice.
   const [isTyping, setIsTyping] = useState(isNew);
   return (
@@ -79,6 +79,21 @@ function Entry({ entry: { at, primitive, line, detail }, isNew }: { entry: LogEn
       <span className="pill">{primitive}</span>
       <div>
         <p>{isTyping ? <Typed onDone={() => setIsTyping(false)}>{line}</Typed> : line}</p>
+        {(measured || rule) && (
+          <p className="basis">
+            {measured && (
+              <>
+                <span>Measured</span> {measured}
+              </>
+            )}
+            {measured && rule && <span> · </span>}
+            {rule && (
+              <>
+                <span>Rule</span> {rule}
+              </>
+            )}
+          </p>
+        )}
         <code>{detail}</code>
       </div>
     </li>

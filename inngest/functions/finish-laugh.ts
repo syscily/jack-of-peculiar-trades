@@ -1,4 +1,4 @@
-import { finalTake } from "@/lib/reports";
+import { finalTake, QUIET_S } from "@/lib/reports";
 import { inngest } from "../client";
 import { evidenceSubmitted, laughReported } from "../events";
 
@@ -10,7 +10,7 @@ export const finishLaugh = inngest.createFunction(
     // Debounce: each report restarts the clock. Only the last gets here, so each covers the whole laugh so far.
     debounce: {
       key: "event.data.assessmentId", // each assessment settles on its own
-      period: "2s", // 2 quiet seconds = the laugh is over
+      period: `${QUIET_S}s`, // this much quiet = the laugh is over
       timeout: "15s", // a never-ending stream still gets graded
     },
   },

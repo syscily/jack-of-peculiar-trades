@@ -278,7 +278,8 @@ export function Workshop() {
 
   // The display stays up through 3, 2, 1, so there's time to read how it went.
   const isInLine = line !== null && !canStart && ["opening", "advised", "in line", "countdown"].includes(phase);
-  const outcome = progress?.log?.find(({ primitive }) => primitive === "Throttling")?.line;
+  const admission = progress?.log?.find(({ primitive }) => primitive === "Throttling");
+  const outcome = admission && [admission.line, admission.measured && `${admission.measured}.`].filter(Boolean).join(" ");
   const isWatching = phase === "countdown" || phase === "laughing";
   const secondsRecorded = TAKE_MS / 1000 - secondsLeft;
   const isReviewing = !canStart && (phase === "reviewing" || phase === "submitting" || phase === "submitted");
