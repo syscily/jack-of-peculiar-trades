@@ -4,7 +4,7 @@ import { ONE_CLERK } from "../concurrency";
 import { assessmentDismissed } from "../events";
 
 /**
- * Writes down why no certificate was issued, if nobody has: check-evidence does so itself when it fails fast. This is
+ * Writes down why no Results were issued, if nobody has: check-evidence does so itself when it fails fast. This is
  * for the unexpected. grade-laugh's onFailure can't do it, because it runs outside the clerk's line.
  */
 export const recordDismissal = inngest.createFunction(

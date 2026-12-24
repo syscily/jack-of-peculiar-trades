@@ -3,12 +3,12 @@ import { fetchAssessment, POLL_MS } from "@/lib/guild-api";
 import { wasReplaced } from "@/lib/progress";
 import type { AssessmentResponse } from "@/lib/types";
 
-/** A little longer than the scorer waits for take 2. */
+/** A little longer than the scorer waits for Trial 2. */
 const GIVE_UP_MS = 180_000;
 /** The last entries in the Instrument log are written just after the session finishes, so the page looks once more. */
 const LAST_LOOK_MS = 3_000;
 
-/** Follows an assessment until the panel is done with it, take 2 included. */
+/** Follows an assessment until the Review Board is done with it, Trial 2 included. */
 export function useAssessmentProgress(assessmentId: string | null): AssessmentResponse | null {
   const [progress, setProgress] = useState<AssessmentResponse | null>(null);
 

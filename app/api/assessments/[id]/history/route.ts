@@ -1,7 +1,7 @@
 import { getFile, getHistory } from "@/lib/store";
 import type { HistoryResponse } from "@/lib/types";
 
-/** The same apprentice's marks before this assessment, for the report card. The page asks once, when they're saved. */
+/** The same trainee's marks before this assessment, for the Results. The page asks once, when they're saved. */
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { assessment } = await getFile(id);

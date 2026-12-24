@@ -9,7 +9,7 @@ import { inngest } from "../client";
 import { ONE_CLERK } from "../concurrency";
 import { assignmentAttempted } from "../events";
 
-/** Agent evals, part 3: grade-laugh defers this scorer, which waits for take 2 and credits the halftime tip. */
+/** Agent evals, part 3: grade-laugh defers this scorer, which waits for Trial 2 and credits the Technician's note. */
 export const scoreTake2 = createScorer(
   inngest,
   {
@@ -22,7 +22,7 @@ export const scoreTake2 = createScorer(
     const tries = { attempt: attemptNumber, maxAttempts, runId: ownRunId };
     const note = (stepId: string, finding: Finding) => noteInLog(assessmentId, { ...tries, stepId }, finding);
 
-    // Credits take 1's run, and the kind of tip it was given.
+    // Credits Trial 1's run, and the kind of tip it was given.
     const { runId, experiment } = parents[0];
     const writeScores = (scores: Record<string, boolean>) =>
       step.run("write-scores", async () => {
@@ -32,7 +32,7 @@ export const scoreTake2 = createScorer(
         if (experiment) await note("write-scores", scoredTrial2(scores));
       });
 
-    // The page offers take 2 only once it sees this: an event sent before the wait starts is missed.
+    // The page offers Trial 2 only once it sees this: an event sent before the wait starts is missed.
     const waitingSince = await step.run("open-assignment", async () => {
       await saveStepStatus(assessmentId, "wait-for-attempt", "waiting");
       return Date.now();
@@ -44,7 +44,7 @@ export const scoreTake2 = createScorer(
       timeout: process.env.ATTEMPT_TIMEOUT ?? "2m",
     });
 
-    // No take 2 means we don't know if the tip worked, so the other scores stay empty rather than false.
+    // No Trial 2 means we don't know if the tip worked, so the other scores stay empty rather than false.
     if (!attempt) {
       await step.run("note-absence", async () => {
         await note("note-absence", nothingArrived("Trial 2", between(waitingSince, Date.now())));

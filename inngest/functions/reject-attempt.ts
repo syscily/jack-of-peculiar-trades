@@ -7,8 +7,8 @@ import { inngest } from "../client";
 import { attemptRejected } from "../events";
 
 /**
- * Fail fast, for take 2. The page has already been told, so this checks the sample again, writes down why, and stops.
- * It's a run of its own because score-take-2 has to go on waiting: take 2 may be repeated.
+ * Fail fast, for Trial 2. The page has already been told, so this checks the sample again, writes down why, and stops.
+ * It's a run of its own because score-take-2 has to go on waiting: Trial 2 may be repeated.
  */
 export const rejectAttempt = inngest.createFunction(
   { id: "reject-attempt", triggers: [attemptRejected] },

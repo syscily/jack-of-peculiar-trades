@@ -7,7 +7,7 @@ import { parseEvidence } from "@/lib/validate";
 /** Far more than an honest take needs. */
 const MAX_CHARACTERS = 20_000;
 
-/** Take 2 has been measured: hand the numbers to the waiting scorer. */
+/** Trial 2 has been measured: hand the numbers to the waiting scorer. */
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const body = await request.json().catch(() => null);

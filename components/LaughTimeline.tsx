@@ -15,7 +15,7 @@ const percent = (level: number) => `${Math.round(level * 100)}%`;
 
 type Props = { readings: Reading[]; maxSmile: number; maxSmileAtMs: number };
 
-/** How the take went, second by second. The certificate's own smile decides whether there was one. */
+/** How the take went, second by second. The smile in the Results decides whether there was one. */
 export function LaughTimeline({ readings, maxSmile, maxSmileAtMs }: Props) {
   const smiledAt = maxSmile >= SMILE_THRESHOLD ? (firstSmileAt(readings) ?? maxSmileAtMs) : null;
   const laughs = readings.map(({ elapsedMs, laugh }) => ({ ms: elapsedMs, level: laugh }));

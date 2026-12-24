@@ -18,7 +18,7 @@ import type {
 } from "./types";
 
 /*
- * Everything the guild remembers. Uses Upstash Redis when its env vars are set,
+ * Everything the Lab remembers. Uses Upstash Redis when its env vars are set,
  * and plain memory otherwise. Memory is fine for `pnpm dev`, but on Vercel each
  * server instance has its own, so deploys need Redis.
  *
@@ -93,7 +93,7 @@ export async function addNote(assessmentId: string, note: AssessmentNotes): Prom
   await write(notesKey(assessmentId), { ...(await read<AssessmentNotes>(notesKey(assessmentId))), ...note });
 }
 
-/** What a certificate's listener says about itself. Kept beside the file, so it needs no clerk. */
+/** What one of the listeners for the Results says about itself. Kept beside the file, so it needs no clerk. */
 export async function saveListenerReport(listener: Listener, id: string, report: ListenerReport): Promise<void> {
   await write(listenerKey(id, listener), report);
 }
@@ -154,7 +154,7 @@ export async function getFile(assessmentId: string): Promise<FileAndNotes> {
 const GRADED = "tally:graded";
 const KEPT_STRAIGHT_FACE = "tally:kept-straight-face";
 
-/** Counts one certificate, by its id, so counting it again changes nothing. The count is kept for good. */
+/** Counts one session's Results, by id, so counting them again changes nothing. The count is kept for good. */
 export async function countCertificate(assessmentId: string, keptStraightFace: boolean): Promise<Tally> {
   const laughs = await addToSet(GRADED, assessmentId);
   const straightFaces = await (keptStraightFace ? addToSet(KEPT_STRAIGHT_FACE, assessmentId) : sizeOfSet(KEPT_STRAIGHT_FACE));
@@ -172,14 +172,14 @@ async function sizeOfSet(key: string): Promise<number> {
   return redis ? redis.scard(key) : ((memory().get(key) as Set<string> | undefined)?.size ?? 0);
 }
 
-/** One apprentice's assessments, in the order they were issued. */
+/** One trainee's assessments, in the order they were issued. */
 const historyKey = (apprenticeId: string) => `progress:${apprenticeId}`;
 /** The marks for each of them, by assessment id. */
 const marksKey = (apprenticeId: string) => `progress-marks:${apprenticeId}`;
 
 type Entry = { assessmentId: string; issuedAt: number; marks: Marks };
 
-/** Adds one assessment to its apprentice's history. The first entry for an id stays, so adding it again changes nothing. */
+/** Adds one assessment to its trainee's history. The first entry for an id stays, so adding it again changes nothing. */
 export async function saveToHistory(apprenticeId: string, assessmentId: string, issuedAt: number, marks: Marks): Promise<void> {
   if (!redis) {
     const history = (memory().get(historyKey(apprenticeId)) as Entry[] | undefined) ?? [];
@@ -197,7 +197,7 @@ export async function saveToHistory(apprenticeId: string, assessmentId: string, 
     .exec();
 }
 
-/** The marks this apprentice got before this assessment, oldest first. */
+/** The marks this trainee got before this assessment, oldest first. */
 export async function getHistory(apprenticeId: string, assessmentId: string): Promise<Marks[]> {
   const history = await readHistory(apprenticeId);
   const current = history.findIndex((entry) => entry.assessmentId === assessmentId);
@@ -217,7 +217,7 @@ async function readHistory(apprenticeId: string): Promise<Omit<Entry, "issuedAt"
   return ids.flatMap((assessmentId) => (marks?.[assessmentId] ? { assessmentId, marks: marks[assessmentId] } : []));
 }
 
-/** Notes that this apprentice has begun an assessment, and returns the id of their last one, if any. */
+/** Notes that this trainee has begun an assessment, and returns the id of their last one, if any. */
 export async function recordVisit(apprenticeId: string, assessmentId: string): Promise<string | null> {
   const key = `last-assessment:${apprenticeId}`;
   const last = await read<string>(key);

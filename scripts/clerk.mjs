@@ -1,4 +1,4 @@
-// Runs two assessments at once and skips halftime in the first. Then dismisses a third while its timeline is being
+// Runs two assessments at once and skips the countdown in the first. Then dismisses a third while its timeline is being
 // saved. See "Watch the clerk" in the README.
 import { Inngest } from "inngest";
 

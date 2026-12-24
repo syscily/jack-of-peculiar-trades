@@ -1,4 +1,4 @@
-// Fills the line, then lets one mid-practice and one ordinary apprentice join it at the same moment, 8 times. Takes
+// Fills the line, then lets one mid-practice and one ordinary trainee join it at the same moment, 8 times. Takes
 // about 2 and a half minutes. See "Watch the line" in the README.
 import { Inngest } from "inngest";
 

@@ -4,7 +4,7 @@ import type { ListenerReport, Marks } from "@/lib/types";
 
 const TRIES = 5;
 
-/** The apprentice's earlier marks, once record-progress is done. Null until then: the report card doesn't wait. */
+/** The trainee's earlier marks, once record-progress is done. Null until then: the Results don't wait. */
 export function useHistory(assessmentId: string, report: ListenerReport | undefined): Marks[] | null {
   const [earlier, setEarlier] = useState<Marks[] | null>(null);
   // If it gave up, only this assessment is missing, and that one is left out of the comparison anyway.

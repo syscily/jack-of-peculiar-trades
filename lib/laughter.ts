@@ -15,7 +15,7 @@ export const LAUGH_THRESHOLD = 0.02;
 
 export type Hearing = { laughConfidence: number | null; heardInstead: string | null };
 
-/** Used when the sound couldn't be classified. The panel then goes by loudness alone. */
+/** Used when the sound couldn't be classified. The Review Board then goes by loudness alone. */
 export const UNVERIFIED: Hearing = { laughConfidence: null, heardInstead: null };
 
 /** Judges a take from what was heard in each second of it: the most laugh-like second counts. */

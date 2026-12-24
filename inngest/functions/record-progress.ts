@@ -5,9 +5,9 @@ import { saveListenerReport, saveToHistory } from "@/lib/store";
 import { inngest } from "../client";
 import { certificateIssued } from "../events";
 
-/** Each apprentice is graded on their own curve: their own history, never anyone else's. */
+/** Each trainee is graded on their own curve: their own history, never anyone else's. */
 export const recordProgress = inngest.createFunction(
-  // No ONE_CLERK: this writes the apprentice's history, not the assessment file.
+  // No ONE_CLERK: this writes the trainee's history, not the assessment file.
   { id: "record-progress", triggers: [certificateIssued] },
   async ({ event, step, runId, attempt, maxAttempts }) => {
     const { assessmentId, apprenticeId, deadpanScore, straightFacePoints, laughterPoints } = event.data;

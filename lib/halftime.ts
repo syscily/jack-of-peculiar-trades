@@ -1,9 +1,9 @@
 import type { Direction } from "./assignment";
 
-/** How long the coach has before take 2. */
+/** How long the countdown to Trial 2 lasts. */
 export const HALFTIME_MS = 10_000;
 
-/** What the coach says at halftime is an experiment: does a tip about the assignment beat a general one? */
+/** The Technician's note is an experiment: does a tip about the assignment beat a general one? */
 export const TAILORED_TIPS: Record<Direction, string[]> = {
   louder: [
     "Louder, please. The microphone is not easily impressed.",
@@ -45,7 +45,7 @@ export function pickTip(tips: string[], random: () => number = Math.random): str
   return tips[Math.floor(random() * tips.length)];
 }
 
-/** Whole seconds left until the stored wake time. Never more than halftime itself, in case this device's clock is off. */
+/** Whole seconds left until the stored wake time. Never more than the countdown itself, in case this device's clock is off. */
 export function secondsLeft(wakeAt: string, now: number): number {
   const ms = Math.min(HALFTIME_MS, Math.max(0, Date.parse(wakeAt) - now));
   return Math.ceil(ms / 1000);

@@ -12,7 +12,7 @@ const LOUDEST_DB = -20;
 const FULL_CONFIDENCE = 0.5;
 
 /**
- * How sure the panel is that it was a laugh, from 0 to 1. A recognized laugh gets at least half, because YAMNet is
+ * How sure the Review Board is that it was a laugh, from 0 to 1. A recognized laugh gets at least half, because YAMNet is
  * shy about real ones. Goes by loudness if YAMNet couldn't run. Anything else was dismissed before it got here.
  */
 export function laughCertainty(laugh: Laugh): number {

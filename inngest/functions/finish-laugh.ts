@@ -2,7 +2,7 @@ import { finalTake, QUIET_S } from "@/lib/reports";
 import { inngest } from "../client";
 import { evidenceSubmitted, laughReported } from "../events";
 
-/** Decides when a laugh is over, then hands its last report to the waiting panel. */
+/** Decides when a laugh is over, then hands its last report to the waiting Review Board. */
 export const finishLaugh = inngest.createFunction(
   {
     id: "finish-laugh",
@@ -15,7 +15,7 @@ export const finishLaugh = inngest.createFunction(
     },
   },
   async ({ event, step }) => {
-    // Safe to repeat: the panel waits for one of these, and nothing hears a second.
+    // Safe to repeat: the Review Board waits for one of these, and nothing hears a second.
     await step.sendEvent("submit-final-take", evidenceSubmitted.create({ ...finalTake(event.data), lastReportAt: event.ts }));
   },
 );

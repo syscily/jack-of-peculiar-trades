@@ -66,7 +66,7 @@ export function roomLoudness(frames: Frame[]): number {
   return median(frames.map((frame) => frame.rmsDb));
 }
 
-/** From here up, it's loud enough to be the laugh. The -30 cap forgives apprentices who start during the countdown. */
+/** From here up, it's loud enough to be the laugh. The -30 cap forgives trainees who start during the countdown. */
 export function laughLine(roomDb: number): number {
   return Math.max(-50, Math.min(roomDb, -30) + 8);
 }

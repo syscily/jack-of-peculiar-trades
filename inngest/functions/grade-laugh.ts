@@ -74,7 +74,7 @@ export const gradeLaugh = inngest.createFunction(
       }),
     );
 
-    // Wait for event: the run pauses here, using no compute, until this apprentice has laughed.
+    // Wait for event: the run pauses here, using no compute, until this trainee has laughed.
     const submitted = await step.waitForEvent("wait-for-evidence", {
       event: evidenceSubmitted,
       match: "data.assessmentId", // only this assessment's laugh
@@ -216,7 +216,7 @@ export const gradeLaugh = inngest.createFunction(
       showStep(assessmentId, "issue-certificate", tries, () => saveAssessment(assessmentId, { verdict, status: "issued" })),
     );
 
-    // Fan-out: anything that should happen after a certificate listens for this event. Grading doesn't wait for any of it.
+    // Fan-out: anything that should happen after the Results are issued listens for this event. Grading doesn't wait for any of it.
     await step.sendEvent(
       "announce-certificate",
       certificateIssued.create(
@@ -230,7 +230,7 @@ export const gradeLaugh = inngest.createFunction(
           keptStraightFace: maxSmile < SMILE_THRESHOLD,
           tip,
         },
-        // Same certificate, same id: duplicates are ignored for 24 hours.
+        // Same Results, same id: duplicates are ignored for 24 hours.
         { id: `certificate-${assessmentId}` },
       ),
     );

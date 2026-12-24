@@ -21,7 +21,7 @@ export function whyUngradeable(sent: SentEvidence): string | null {
   return null;
 }
 
-/** The same for take 2, which also needs whatever its assignment measures. */
+/** The same for Trial 2, which also needs whatever its assignment measures. */
 export function whyAttemptUngradeable(sent: SentEvidence, trait: Trait): string | null {
   return whyUngradeable(sent) ?? (valueOf(trait, parseEvidence(sent)) === null ? "missing or broken data" : null);
 }
@@ -34,7 +34,7 @@ const GUILD_WORDING = new Map([
   ["no face in view", "Sample rejected: no face in view. The Lab needs to see you not smiling."],
 ]);
 
-/** Puts a reason in the guild's words. Anything unexpected is our fault, and its details stay in Inngest. */
+/** Puts a reason in the Lab's words. Anything unexpected is our fault, and its details stay in Inngest. */
 export function explainDismissal(reason: string): string {
   if (reason.startsWith("sounded like ")) return `Sample rejected: ${reason.replace("sounded like", "contaminated with")}.`;
   return GUILD_WORDING.get(reason) ?? "The Lab has mislaid your sample. That was our doing, not yours.";

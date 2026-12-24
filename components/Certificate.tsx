@@ -11,7 +11,7 @@ import { useSeen } from "./use-seen";
 type Issued = NonNullable<AssessmentResponse["assessment"]>;
 
 type Extras = {
-  /** Take 2's card, beside take 1's. */
+  /** Trial 2's card, beside Trial 1's. */
   children?: ReactNode;
   /** The button for a new session, once this one is complete. */
   restart?: ReactNode;
@@ -21,12 +21,12 @@ type Extras = {
 
 type CertificateProps = Extras & { assessment: Issued; progressReport?: ListenerReport };
 
-/** Shows the report card at once, and adds the progress when record-progress has saved it. */
+/** Shows the Results at once, and adds the progress when record-progress has saved it. */
 export function Certificate({ progressReport, ...rest }: CertificateProps) {
   return <ReportCard {...rest} earlier={useHistory(rest.assessment.assessmentId, progressReport) ?? []} />;
 }
 
-/** Take 1's marks: with no earlier ones, nothing is said about progress. */
+/** Trial 1's marks: with no earlier ones, nothing is said about progress. */
 export function ReportCard({ assessment, earlier, children, restart, isNew = false }: Extras & { assessment: Issued; earlier: Marks[] }) {
   const { laugh, laughCertainty = 0, maxSmile = 0, maxSmileAtMs = 0, deadpanScore = 0, timeline, verdict, attempt } = assessment;
   const marks = marksFor({ maxSmile, laughCertainty, deadpanScore });

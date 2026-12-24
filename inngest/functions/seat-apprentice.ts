@@ -4,8 +4,8 @@ import { inngest } from "../client";
 import { assessmentOpened, assessmentStarted } from "../events";
 
 // Who goes when (seconds):
-//   smiled last time         → -10  held for the guild's advice, even if mid-practice
-//   mid-practice, no smile   → +60  jumps the line when the panel is busy
+//   smiled last time         → -10  held for the calibration period, even if mid-practice
+//   mid-practice, no smile   → +60  jumps the line when the Lab is busy
 //   everyone else            →   0
 // priorityFor in lib/priority.ts mirrors this for the page, so change both together.
 export const PRIORITY_RULE = "event.data.smiledLastTime ? -10 : (event.data.midPractice ? 60 : 0)";

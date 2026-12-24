@@ -28,7 +28,7 @@ export type Smile = {
 /** Everything the browser sends about one take. */
 export type Evidence = { laugh: Laugh; smile: Smile };
 
-/** Sent every second during take 1. Always covers the whole laugh so far, since only the last one is graded. */
+/** Sent every second during Trial 1. Always covers the whole laugh so far, since only the last one is graded. */
 export type LaughReport = Evidence & { elapsedMs: number; isFinal: boolean; reading: Reading };
 
 /** One point on the timeline: how the second before it went. Levels are from 0 to 1. */
@@ -56,7 +56,7 @@ export type AssessmentStatus = "waiting" | "grading" | "issued" | "dismissed";
 
 export type StepStatus = "running" | "waiting" | "completed" | "retrying" | "failed" | "failed fast" | "timed out" | "unavailable";
 
-/** Everything the guild has written down about one assessment. */
+/** Everything the Lab has written down about one assessment. */
 export type Assessment = {
   assessmentId: string;
   apprenticeId: string;
@@ -72,19 +72,19 @@ export type Assessment = {
   attempt?: Attempt;
   /** How the take went, second by second. */
   timeline?: Timeline;
-  /** When halftime ends, as an ISO time. */
+  /** When the countdown ends, as an ISO time. */
   wakeAt?: string;
-  /** What the coach says at halftime. */
+  /** The Technician's note, shown during the countdown. */
   tip?: string;
-  /** How take 2 was opened: by the countdown, or by an apprentice who couldn't wait. */
+  /** How Trial 2 was opened: by the countdown, or by a trainee who couldn't wait. */
   take2?: "opened" | "started early";
-  /** The same apprentice has since started another assessment. */
+  /** The same trainee has since started another assessment. */
   replaced?: boolean;
   /** Shown before the take to someone who smiled last time. */
   advice?: string[];
   /** They had just finished another assessment. */
   midPractice?: true;
-  /** Why no certificate was issued. */
+  /** Why no Results were issued. */
   dismissal?: string;
 };
 
@@ -102,7 +102,7 @@ export type Tries = { attempt: number; maxAttempts?: number; runId?: string };
 /** The functions that certificate.issued starts. */
 export type Listener = "schedule-retake" | "tally-certificates" | "record-progress";
 
-/** The guild's running count. */
+/** The Lab's running count. */
 export type Tally = { laughs: number; straightFaces: number };
 
 /** One assessment's points: overall out of 100, the face out of 70 and the laugh out of 30. */
@@ -125,5 +125,5 @@ export type AssessmentResponse = {
   log?: LogEntry[];
 };
 
-/** What GET /api/assessments/[id]/history returns: the same apprentice's earlier marks, oldest first. */
+/** What GET /api/assessments/[id]/history returns: the same trainee's earlier marks, oldest first. */
 export type HistoryResponse = { earlier: Marks[] };

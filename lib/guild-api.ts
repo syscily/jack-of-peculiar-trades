@@ -20,7 +20,7 @@ export async function startAssessment(practice: Practice, rush = false): Promise
   return post<Started>("/api/assessments", { ...practice, ...(rush && { rush }) }, TOO_MANY);
 }
 
-/** Waits for the panel to open an assessment, and says so if there's a line. */
+/** Waits for the Lab to open an assessment, and says so if there's a line. */
 export async function waitForPanel({ assessmentId, advice }: Started, onLine: () => void): Promise<void> {
   const startedAt = Date.now();
   const holdMs = advice ? ADVICE_MS : 0;
@@ -51,28 +51,28 @@ export function watchLine(assessmentId: string, show: (admitted: number) => void
   };
 }
 
-/** Reports on take 1 so far. The last report is the one that gets graded. */
+/** Reports on Trial 1 so far. The last report is the one that gets graded. */
 export async function reportLaugh(assessmentId: string, report: LaughReport): Promise<void> {
   await post(`/api/assessments/${assessmentId}/evidence`, report);
 }
 
-/** Skips the rest of halftime. */
+/** Skips the rest of the countdown. */
 export async function startRetakeEarly(assessmentId: string): Promise<void> {
   await post(`/api/assessments/${assessmentId}/ready`, {});
 }
 
-/** Hands over take 2. */
+/** Hands over Trial 2. */
 export async function submitAttempt(assessmentId: string, evidence: Evidence): Promise<void> {
   await post(`/api/assessments/${assessmentId}/attempt`, evidence);
 }
 
-/** Null if the guild couldn't be reached this time; ask again later. */
+/** Null if the Lab couldn't be reached this time; ask again later. */
 export async function fetchAssessment(assessmentId: string): Promise<AssessmentResponse | null> {
   const response = await fetch(`/api/assessments/${assessmentId}`, { cache: "no-store" }).catch(() => null);
   return response?.ok ? response.json() : null;
 }
 
-/** The marks this apprentice got before this assessment. Null if the guild couldn't be reached. */
+/** The marks this trainee got before this assessment. Null if the Lab couldn't be reached. */
 export async function fetchHistory(assessmentId: string): Promise<HistoryResponse | null> {
   const response = await fetch(`/api/assessments/${assessmentId}/history`, { cache: "no-store" }).catch(() => null);
   return response?.ok ? response.json() : null;

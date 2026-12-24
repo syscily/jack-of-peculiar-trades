@@ -18,7 +18,7 @@ export type LiveSigns = { trace: number[]; isLaughing: boolean; isSmiling: boole
 export const levelOf = ({ rmsDb }: Frame) => Math.min(1, Math.max(0, (rmsDb + 60) / 50));
 
 export function liveSigns({ frames, smileTimeline }: Take, roomDb: number): LiveSigns {
-  // Steadied as the panel does it, so one odd frame doesn't set off the alarm. The newest has no neighbor yet.
+  // Steadied as the Review Board does it, so one odd frame doesn't set off the alarm. The newest has no neighbor yet.
   const steadied = steady(smileTimeline.slice(-3)).at(-2);
   return {
     trace: frames.slice(-TRACE_POINTS).map(levelOf),

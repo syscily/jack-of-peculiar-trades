@@ -49,7 +49,7 @@ import { useLabRecords } from "./use-lab-records";
 
 const PANEL_PATIENCE_MS = 45_000;
 
-/** Remembered for this tab, so a refresh at halftime picks up where it left off. */
+/** Remembered for this tab, so a refresh during the countdown picks up where it left off. */
 const CERTIFICATE_KEY = "jack.lastCertificate";
 
 export function Workshop() {
@@ -112,7 +112,7 @@ export function Workshop() {
   const rejections = (progress?.log ?? []).filter(({ detail }) => detail.startsWith("reject-attempt"));
   const trial2Rejection = canStart && take === 2 && error && rejections.length > oldRejections ? error : null;
 
-  // Fetch the models while the apprentice reads the page. The face goes first: it's needed sooner.
+  // Fetch the models while the trainee reads the page. The face goes first: it's needed sooner.
   useEffect(() => {
     const ignore = () => {}; // whichever fails is tried again when it's needed
     void loadFaceModel()
@@ -138,14 +138,14 @@ export function Workshop() {
     if (finishedTake) rememberTake(finishedTake, smiled);
   }, [finishedTake, smiled]);
 
-  // Start take 2 when it opens, but only for someone who is here: browsers want a click before they allow sound.
+  // Start Trial 2 when it opens, but only for someone who is here: browsers want a click before they allow sound.
   useEffect(() => {
     if (!offersTake2) return;
     const start = () => {
       if (take2StartedFor.current === assessmentId || document.hidden || !navigator.userActivation?.hasBeenActive) return;
       if (specimensAreOpen.current) return; // they'll find its button when they close it
       take2StartedFor.current = assessmentId;
-      video.current?.closest("section")?.scrollIntoView(); // they may be reading the certificate below
+      video.current?.closest("section")?.scrollIntoView(); // they may be reading the Results below
       void record(2);
     };
     start();
@@ -153,7 +153,7 @@ export function Workshop() {
     return () => document.removeEventListener("visibilitychange", start);
   }, [offersTake2, assessmentId]);
 
-  // Let go of the camera and microphone if the apprentice leaves mid-laugh.
+  // Let go of the camera and microphone if the trainee leaves mid-laugh.
   useEffect(() => () => senses.current?.close(), []);
 
   // The button that starts a trial goes away with it, and would take a keyboard user's place on the page along.
@@ -162,7 +162,7 @@ export function Workshop() {
     if (!canStart && isFocusLost) status.current?.focus({ preventScroll: true });
   }, [canStart]);
 
-  // Hand over the evidence once the panel is listening: an event sent earlier would be missed.
+  // Hand over the evidence once the Review Board is listening: an event sent earlier would be missed.
   useEffect(() => {
     if (phase !== "submitting" || !assessmentId || !evidence || !readyForEvidence) return;
     const submit = take === 1 ? reportLaugh : submitAttempt;
@@ -177,7 +177,7 @@ export function Workshop() {
       });
   }, [phase, take, assessmentId, evidence, readyForEvidence]);
 
-  // If the panel goes quiet, let the apprentice try again instead of waiting forever.
+  // If the Review Board goes quiet, let the trainee try again instead of waiting forever.
   useEffect(() => {
     if (settled || (phase !== "submitting" && phase !== "submitted")) return;
     const timer = setTimeout(() => {
@@ -326,7 +326,7 @@ export function Workshop() {
   function startTake2Early() {
     if (!assessmentId) return;
     take2StartedFor.current = assessmentId;
-    void startRetakeEarly(assessmentId).catch(() => {}); // if this gets lost, the countdown opens take 2 instead
+    void startRetakeEarly(assessmentId).catch(() => {}); // if this gets lost, the countdown opens Trial 2 instead
     void record(2);
   }
 

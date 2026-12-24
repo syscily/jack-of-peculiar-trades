@@ -1,7 +1,7 @@
 import { type Assignment, inUnits } from "@/lib/assignment";
 import { describeProtocol } from "@/lib/protocol-copy";
 
-/** What take 2 asks for, shown beside the countdown. */
+/** What Trial 2 asks for, shown beside the countdown. */
 export function ProtocolCard({ assignment, tip }: { assignment?: Assignment; tip?: string }) {
   return (
     <div className="adjustment">

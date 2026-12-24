@@ -4,7 +4,7 @@ import { MissingHead } from "./MissingHead";
 
 type Props = { assignment?: Assignment; attempt?: Attempt; message?: string; tip?: string };
 
-/** Take 2's card: a hit, a miss, or a message saying why there's neither. */
+/** Trial 2's card: a hit, a miss, or a message saying why there's neither. */
 export function AssignmentReport({ assignment, attempt, message, tip }: Props) {
   const { name, asked } = describeProtocol(assignment);
   return (

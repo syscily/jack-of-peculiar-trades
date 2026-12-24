@@ -4,7 +4,7 @@ import { sentCancel } from "@/lib/instrument-log";
 import { noteInLog } from "@/lib/note-in-log";
 import { addNote, getFile } from "@/lib/store";
 
-/** The apprentice can't wait: cancel the countdown and open take 2 now. */
+/** The trainee can't wait: cancel the countdown and open Trial 2 now. */
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const body = await request.json().catch(() => null);

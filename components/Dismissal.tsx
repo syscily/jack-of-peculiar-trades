@@ -8,7 +8,7 @@ type Props = {
   isNew: boolean;
 };
 
-/** Shown instead of a certificate when there was nothing to grade. */
+/** Shown instead of the Results when there was nothing to grade. */
 export function Dismissal({ reason = "", isRejected, isNew }: Props) {
   return (
     <section className="panel dismissal" aria-labelledby="dismissal-heading">

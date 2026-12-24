@@ -51,7 +51,7 @@ export function reportEverySecond(send: () => Promise<void>): () => Promise<void
 
 type Submission = { assessmentId: string; apprenticeId: string; laugh: unknown; smile: unknown };
 
-/** What the panel gets from the last report, final or not. It decides for itself whether that can be graded. */
+/** What the Review Board gets from the last report, final or not. It decides for itself whether that can be graded. */
 export function finalTake({ assessmentId, apprenticeId, laugh, smile }: Submission): Submission {
   return { assessmentId, apprenticeId, laugh: laugh ? { ...UNKNOWN, ...laugh } : null, smile: restoreTimeline(smile) };
 }

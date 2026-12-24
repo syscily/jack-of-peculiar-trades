@@ -4,10 +4,10 @@ import type { Evidence, Laugh, Smile } from "./types";
 
 export type Trait = "loudness" | "length" | "mouth";
 
-/** Homework after take 1: change one thing about the laugh. */
+/** Homework after Trial 1: change one thing about the laugh. */
 export type Assignment = { trait: Trait; before: number; target: number };
 
-/** How take 2 went. A hit reaches the target with a straight face; anything else is a miss. */
+/** How Trial 2 went. A hit reaches the target with a straight face; anything else is a miss. */
 export type Attempt = { after: number; reached: boolean; smiledAtMs: number | null; hit: boolean };
 
 type Ruler = {
@@ -53,7 +53,7 @@ export function chooseAssignment({ loudDb, durationMs }: Laugh, mouth: number | 
   return choices.reduce((most, next) => (next.extreme > most.extreme ? next : most)).assignment;
 }
 
-/** Grades take 2 against the assignment. */
+/** Grades Trial 2 against the assignment. */
 export function gradeAttempt({ trait, before, target }: Assignment, laugh: Laugh, smile: Smile): Attempt {
   const after = valueOf(trait, { laugh, smile }) ?? before;
   // Compared as shown on the page, so a take can't miss a target it appears to have reached.
@@ -74,13 +74,13 @@ export function explain({ trait, target }: Assignment, { after, reached, smiledA
   return reached ? "You reached the target with a straight face." : `${capitalize(missedBy)}.`;
 }
 
-/** What changed since take 1, such as "6 dB louder". */
+/** What changed since Trial 1, such as "6 dB louder". */
 export function changeSince({ trait, before }: Assignment, after: number): string {
   if (rounded(trait, after) === rounded(trait, before)) return "no change";
   return `${distance(trait, before, after)} ${COMPARATIVES[trait][after > before ? "up" : "down"]}`;
 }
 
-/** Partial credit: did take 2 go at least half a step the right way? Smiling doesn't matter, and nor does the target. */
+/** Partial credit: did Trial 2 go at least half a step the right way? Smiling doesn't matter, and nor does the target. */
 export function movedToward({ trait, before, target }: Assignment, after: number): boolean {
   const { step, toScale } = RULERS[trait];
   const moved = (toScale(after) - toScale(before)) * Math.sign(target - before);

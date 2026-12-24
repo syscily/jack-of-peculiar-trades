@@ -8,7 +8,7 @@ import { inngest } from "../client";
 import { ONE_CLERK } from "../concurrency";
 import { assessmentStarted, certificateIssued, retakeStartedEarly } from "../events";
 
-/** Halftime: gives the apprentice ten seconds with the coach's tip, then opens take 2. */
+/** The countdown: gives the trainee ten seconds with the Technician's note, then opens Trial 2. */
 export const scheduleRetake = inngest.createFunction(
   {
     id: "schedule-retake",

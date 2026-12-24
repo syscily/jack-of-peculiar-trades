@@ -8,7 +8,7 @@ const LEVER_MS = 250;
 
 type Props = { wakeAt: string; onReady: () => void };
 
-/** Counts down to the time schedule-retake wakes up. That run opens take 2, not this clock. */
+/** Counts down to the time schedule-retake wakes up. That run opens Trial 2, not this clock. */
 export function Halftime({ wakeAt, onReady }: Props) {
   const [now, setNow] = useState(() => Date.now());
   const [isPulled, setIsPulled] = useState(false);
@@ -19,7 +19,7 @@ export function Halftime({ wakeAt, onReady }: Props) {
     return () => clearInterval(timer);
   }, []);
 
-  // If the countdown opens take 2 while the lever is on its way down, there's nothing left to cancel.
+  // If the countdown opens Trial 2 while the lever is on its way down, there's nothing left to cancel.
   useEffect(() => () => clearTimeout(lever.current), []);
 
   function pull() {

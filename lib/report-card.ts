@@ -41,7 +41,7 @@ export type Comparison = {
   sinceLast: { straightFace: string; laughter: string };
 };
 
-/** Compares an assessment with the same apprentice's earlier ones, oldest first. Null on a first assessment. */
+/** Compares an assessment with the same trainee's earlier ones, oldest first. Null on a first assessment. */
 export function compare(now: Marks, earlier: Marks[]): Comparison | null {
   const first = earlier.at(0);
   const last = earlier.at(-1);

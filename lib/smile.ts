@@ -1,7 +1,7 @@
 /** One look at the face, from 0 to 1. The mouth's opening is left out by sessions from before it was read. */
 export type SmileReading = { atMs: number; smile: number; mouth?: number };
 
-/** From here up (on a scale of 0 to 1), the panel calls it a smile. */
+/** From here up (on a scale of 0 to 1), the Review Board calls it a smile. */
 export const SMILE_THRESHOLD = 0.4;
 
 /** Swaps each reading for the middle one of itself and its neighbors, so one odd frame can't convict. */

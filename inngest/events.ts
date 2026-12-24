@@ -18,7 +18,7 @@ type AssessmentStarted = {
   isDecoy?: boolean;
 };
 
-/** Sent when the apprentice presses Start. */
+/** Sent when the trainee presses Start. */
 export const assessmentStarted = eventType("assessment.started", {
   schema: staticSchema<AssessmentStarted>(),
 });
@@ -48,7 +48,7 @@ type LaughReported = {
   smile: unknown;
 };
 
-/** Sent every second while the apprentice laughs. Each report covers the whole laugh so far. */
+/** Sent every second while the trainee laughs. Each report covers the whole laugh so far. */
 export const laughReported = eventType("laugh.reported", {
   schema: staticSchema<LaughReported>(),
 });
@@ -71,7 +71,7 @@ export const evidenceSubmitted = eventType("evidence.submitted", {
 type AssessmentDismissed = {
   assessmentId: string;
   apprenticeId: string;
-  /** In the guild's words, ready to show. */
+  /** In the Lab's words, ready to show. */
   reason: string;
 };
 
@@ -87,7 +87,7 @@ type AssignmentAttempted = {
   smile: Smile;
 };
 
-/** Sent when take 2, the assignment, has been measured in the browser. */
+/** Sent when Trial 2, the assignment, has been measured in the browser. */
 export const assignmentAttempted = eventType("assignment.attempted", {
   schema: staticSchema<AssignmentAttempted>(),
 });
@@ -102,7 +102,7 @@ type AttemptRejected = {
   smile?: unknown;
 };
 
-/** Sent when take 2 can't be graded. The scorer isn't listening for this, so it goes on waiting. */
+/** Sent when Trial 2 can't be graded. The scorer isn't listening for this, so it goes on waiting. */
 export const attemptRejected = eventType("attempt.rejected", {
   schema: staticSchema<AttemptRejected>(),
 });
@@ -117,11 +117,11 @@ type CertificateIssued = {
   laughterPoints: number;
   verdict: string;
   keptStraightFace: boolean;
-  /** What the coach says at halftime. */
+  /** The Technician's note, shown during the countdown. */
   tip: string;
 };
 
-/** Sent when the panel has reached its verdict. Carries all that its listeners need. */
+/** Sent when the Review Board has reached its verdict. Carries all that its listeners need. */
 export const certificateIssued = eventType("certificate.issued", {
   schema: staticSchema<CertificateIssued>(),
 });
@@ -131,7 +131,7 @@ type RetakeStartedEarly = {
   apprenticeId: string;
 };
 
-/** Sent when the apprentice is ready for take 2 before halftime is over. */
+/** Sent when the trainee is ready for Trial 2 before the countdown is over. */
 export const retakeStartedEarly = eventType("retake.started-early", {
   schema: staticSchema<RetakeStartedEarly>(),
 });

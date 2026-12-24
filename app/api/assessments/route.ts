@@ -5,7 +5,7 @@ import { decoys, HEAD_START_MS, laneOf, REFUSALS } from "@/lib/rush";
 import { isUuid } from "@/lib/validate";
 import { addNote, claimRush, recordVisit } from "@/lib/store";
 
-/** The apprentice pressed Start: wake the panel. */
+/** The trainee pressed Start: wake the Review Board. */
 export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
   const apprenticeId = body?.apprenticeId;
